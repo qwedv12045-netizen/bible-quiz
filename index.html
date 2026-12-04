@@ -538,6 +538,14 @@
             return catKey === 'movie' || catKey === 'person' || catKey === 'chosung';
         }
 
+        // 영화 장면: 사진(img)이 있으면 사진을, 없으면 기존 글씨 카드(svg)를 보여줌
+        function renderMovieVisual(q) {
+            if (q && q.img) {
+                return `<img src="${q.img}" alt="영화 장면" class="w-full max-h-[60vh] object-contain bg-black" loading="eager">`;
+            }
+            return (q && q.svg) || '';
+        }
+
         const DIFFICULTY_CONFIG = {
             easy: {
                 id: 'easy',
@@ -616,112 +624,152 @@
             movie: {
                 easy: [
                     {
-                        title: "기생충",
-                        aliases: ["기생충", "parasite"],
-                        text: "힌트: 2019년 개봉 · 아카데미 4관왕 · “너는 다 계획이 있구나”",
-                        reference: "영화 장면 정답: 《기생충》 (2019)",
-                        explanation: "반지하 가족과 박 사장 네 가족의 만남을 그린 봉준호 감독의 작품입니다.",
-                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><rect x="30" y="25" width="340" height="160" rx="14" fill="#1e293b" stroke="#f59e0b" stroke-width="2"/><text x="200" y="75" fill="#fbbf24" font-size="22" font-weight="900" text-anchor="middle">🍑 복숭아 알레르기 & 짜파구리</text><text x="200" y="112" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">“아들아, 너는 다 계획이 있구나”</text><text x="200" y="148" fill="#94a3b8" font-size="12" text-anchor="middle">반지하 창문 밖 소독차 연기</text></svg>`
-                    },
-                    {
-                        title: "범죄도시",
-                        aliases: ["범죄도시", "범죄도시1", "범죄도시2", "범죄도시3", "범죄도시4"],
-                        text: "힌트: 마동석 주연 · “진실의 방으로”, “혼자야? 어, 아직 싱글이야”",
-                        reference: "영화 장면 정답: 《범죄도시》",
-                        explanation: "괴물 형사 마석도의 통쾌한 맨주먹 액션 시리즈입니다.",
-                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#18181b"/><text x="200" y="78" fill="#f87171" font-size="24" font-weight="900" text-anchor="middle">👊 “진실의 방으로”</text><text x="200" y="116" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">“내 누군지 아니?” / “어, 아직 싱글이야”</text><text x="200" y="152" fill="#a1a1aa" font-size="12" text-anchor="middle">금천서 강력반 형사 마석도</text></svg>`
+                        title: "쿵푸팬더",
+                        aliases: ["쿵푸팬더", "쿵후팬더", "쿵푸팬더4", "kungfupanda"],
+                        img: "movie-images/m01.webp",
+                        text: "힌트: 드림웍스 애니메이션 · 용의 전사 · 만두를 좋아하는 판다",
+                        reference: "영화 장면 정답: 《쿵푸팬더》",
+                        explanation: "국수집 아들 판다 '포'가 용의 전사가 되어 가는 드림웍스 애니메이션 시리즈입니다."
                     },
                     {
                         title: "타이타닉",
                         aliases: ["타이타닉", "titanic"],
-                        text: "힌트: 1997년 개봉 · 뱃머리에서 두 팔을 벌린 명장면 · 빙산 충돌",
+                        img: "movie-images/m02.jpg",
+                        text: "힌트: 1997년 개봉 · 뱃머리 명장면 · 빙산 충돌",
                         reference: "영화 장면 정답: 《타이타닉》 (1997)",
-                        explanation: "초호화 여객선 타이타닉호에서 피어난 잭과 로즈의 운명적인 사랑 이야기입니다.",
-                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0c4a6e"/><text x="200" y="78" fill="#7dd3fc" font-size="23" font-weight="900" text-anchor="middle">🚢 석양 아래 뱃머리에서 두 팔 벌리기</text><text x="200" y="116" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">“I'm the king of the world!” · 푸른 다이아몬드 목걸이</text><text x="200" y="152" fill="#bae6fd" font-size="12" text-anchor="middle">1912년 북대서양 초호화 여객선</text></svg>`
+                        explanation: "초호화 여객선 타이타닉호에서 피어난 잭과 로즈의 운명적인 사랑 이야기입니다."
                     },
                     {
-                        title: "겨울왕국",
-                        aliases: ["겨울왕국", "frozen"],
-                        text: "힌트: 디즈니 애니메이션 · 얼음 궁전 · 눈사람 올라프",
-                        reference: "영화 장면 정답: 《겨울왕국》",
-                        explanation: "얼음 마법을 가진 언니 엘사와 동생 안나의 모험을 그린 디즈니 명작입니다.",
-                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#172554"/><text x="200" y="78" fill="#93c5fd" font-size="23" font-weight="900" text-anchor="middle">❄️ 얼음 성 계단 & 눈사람 올라프</text><text x="200" y="116" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">“Let It Go~” · 아렌델 왕국의 두 자매</text><text x="200" y="152" fill="#bfdbfe" font-size="12" text-anchor="middle">당근 코를 가진 여름을 좋아하는 눈사람</text></svg>`
+                        title: "기생충",
+                        aliases: ["기생충", "parasite"],
+                        img: "movie-images/m10.jpg",
+                        text: "힌트: 2019년 개봉 · 봉준호 감독 · 반지하 와이파이",
+                        reference: "영화 장면 정답: 《기생충》 (2019)",
+                        explanation: "반지하 가족과 박 사장 네 가족의 만남을 그린 아카데미 4관왕 작품입니다."
                     },
                     {
-                        title: "극한직업",
-                        aliases: ["극한직업"],
-                        text: "힌트: 2019년 개봉 · 마약반 형사들의 위장 창업 · 치킨 맛집",
-                        reference: "영화 장면 정답: 《극한직업》 (2019)",
-                        explanation: "잠복 수사를 위해 인수한 치킨집이 전국 맛집이 되어버린 코미디 영화입니다.",
-                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#451a03"/><text x="200" y="78" fill="#fbbf24" font-size="22" font-weight="900" text-anchor="middle">🍗 “지금까지 이런 맛은 없었다”</text><text x="200" y="116" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">“이것은 갈비인가 통닭인가, 수원 왕갈비 통닭입니다”</text><text x="200" y="152" fill="#fde68a" font-size="12" text-anchor="middle">낮에는 치킨장사, 밤에는 잠복근무</text></svg>`
+                        title: "피노키오",
+                        aliases: ["피노키오", "pinocchio"],
+                        img: "movie-images/m07.jpg",
+                        text: "힌트: 디즈니 고전 애니메이션 · 거짓말하면 코가 길어지는 나무 인형",
+                        reference: "영화 장면 정답: 《피노키오》 (1940)",
+                        explanation: "제페토 할아버지가 만든 나무 인형이 진짜 소년이 되기까지의 모험을 그린 디즈니 고전입니다."
                     },
                     {
-                        title: "명량",
-                        aliases: ["명량"],
-                        text: "힌트: 2014년 개봉 · 최민식 주연 · 12척의 배로 330척 왜군 격파",
-                        reference: "영화 장면 정답: 《명량》 (2014)",
-                        explanation: "1597년 명량해전을 다룬 대한민국 역대 박스오피스 1위 영화입니다.",
-                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><text x="200" y="78" fill="#38bdf8" font-size="22" font-weight="900" text-anchor="middle">⚓ “신에게는 아직 12척의 배가 남아있사옵니다”</text><text x="200" y="116" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">울돌목의 회오리 물살과 대장선</text><text x="200" y="152" fill="#94a3b8" font-size="12" text-anchor="middle">충무공 이순신 장군 해전</text></svg>`
+                        title: "백설공주",
+                        aliases: ["백설공주", "백설공주와일곱난쟁이", "일곱난쟁이", "snowwhite"],
+                        img: "movie-images/m19.jpg",
+                        text: "힌트: 디즈니 최초의 장편 애니메이션 · 일곱 난쟁이 · 독사과",
+                        reference: "영화 장면 정답: 《백설공주와 일곱 난쟁이》 (1937)",
+                        explanation: "디즈니 최초의 장편 애니메이션으로, 일곱 난쟁이가 일터로 향하는 장면입니다."
+                    },
+                    {
+                        title: "반지의제왕",
+                        aliases: ["반지의제왕", "lordoftherings", "lotr"],
+                        img: "movie-images/m18.jpg",
+                        text: "힌트: 판타지 3부작 · “마이 프레셔스~”",
+                        reference: "영화 장면 정답: 《반지의 제왕》",
+                        explanation: "절대반지를 파괴하기 위한 여정을 그린 판타지 3부작으로, 사진 속 인물은 골룸입니다."
+                    },
+                    {
+                        title: "미션임파서블",
+                        aliases: ["미션임파서블", "missionimpossible", "미임파", "미션임파서블파이널레코닝"],
+                        img: "movie-images/m17.jpg",
+                        text: "힌트: 톰 크루즈 주연 · 대역 없는 아찔한 스턴트 · 이단 헌트",
+                        reference: "영화 장면 정답: 《미션 임파서블》",
+                        explanation: "IMF 요원 이단 헌트의 활약을 그린 첩보 액션 시리즈입니다."
                     }
                 ],
                 medium: [
                     {
-                        title: "인터스텔라",
-                        aliases: ["인터스텔라", "interstellar"],
-                        text: "힌트: 2014년 개봉 · 크리스토퍼 놀란 감독 · 책장 뒤 모스부호",
-                        reference: "영화 장면 정답: 《인터스텔라》 (2014)",
-                        explanation: "거대한 파도의 행성과 5차원 책장 공간 장면으로 유명한 SF 명작입니다.",
-                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#090d16"/><text x="200" y="78" fill="#fbbf24" font-size="22" font-weight="900" text-anchor="middle">🪐 거대 블랙홀 가르강튀아 & 5차원 책장</text><text x="200" y="116" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">“우리는 답을 찾을 것이다, 늘 그랬듯이”</text><text x="200" y="152" fill="#94a3b8" font-size="12" text-anchor="middle">1시간이 지구 시간으로 7년인 물의 행성</text></svg>`
+                        title: "다크나이트",
+                        aliases: ["다크나이트", "thedarkknight", "darkknight", "배트맨"],
+                        img: "movie-images/m12.jpg",
+                        text: "힌트: 2008년 개봉 · 크리스토퍼 놀란 감독 · “Why so serious?”",
+                        reference: "영화 장면 정답: 《다크 나이트》 (2008)",
+                        explanation: "히스 레저의 조커 연기로 전설이 된 배트맨 3부작의 두 번째 작품입니다."
                     },
                     {
-                        title: "살인의추억",
-                        aliases: ["살인의추억"],
-                        text: "힌트: 2003년 개봉 · 봉준호 감독 · 비 오는 밤 라디오 신청곡",
-                        reference: "영화 장면 정답: 《살인의 추억》 (2003)",
-                        explanation: "송강호 배우의 마지막 카메라 정면 응시 엔딩으로 유명한 작품입니다.",
-                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#1e293b"/><text x="200" y="78" fill="#38bdf8" font-size="22" font-weight="900" text-anchor="middle">🌧️ “밥은 먹고 다니냐?” · 비 오는 밤 기찻길</text><text x="200" y="116" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">붉은 옷과 라디오 〈우울한 편지〉</text><text x="200" y="152" fill="#94a3b8" font-size="12" text-anchor="middle">터널 앞 절규와 마지막 엔딩 눈빛</text></svg>`
+                        title: "라라랜드",
+                        aliases: ["라라랜드", "lalaland"],
+                        img: "movie-images/m14.jpg",
+                        text: "힌트: 2016년 개봉 · 뮤지컬 영화 · 노란 드레스와 LA의 노을",
+                        reference: "영화 장면 정답: 《라라랜드》 (2016)",
+                        explanation: "배우 지망생 미아와 재즈 피아니스트 세바스찬의 꿈과 사랑을 그린 뮤지컬 영화입니다."
                     },
                     {
-                        title: "베테랑",
-                        aliases: ["베테랑"],
-                        text: "힌트: 2015년 개봉 · 황정민·유아인 주연 · 맷돌 손잡이",
-                        reference: "영화 장면 정답: 《베테랑》 (2015)",
-                        explanation: "광역수사대 서도철 형사와 안하무인 재벌 3세 조태오의 대결을 그린 액션 영화입니다.",
-                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#1f2937"/><text x="200" y="78" fill="#fbbf24" font-size="23" font-weight="900" text-anchor="middle">😤 “어이가 없네?”</text><text x="200" y="116" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">“우리가 돈이 없지 가오가 없냐!”</text><text x="200" y="152" fill="#d1d5db" font-size="12" text-anchor="middle">맷돌 손잡이(어이)를 설명하는 장면</text></svg>`
+                        title: "토르",
+                        aliases: ["토르", "토르천둥의신", "thor"],
+                        img: "movie-images/m04.jpg",
+                        text: "힌트: 마블 영화 · 천둥의 신과 망치 묠니르 · 동생 로키",
+                        reference: "영화 장면 정답: 《토르: 천둥의 신》 (2011)",
+                        explanation: "아스가르드의 왕자 토르가 무지개다리 비프로스트 위에서 동생 로키와 맞서는 장면입니다."
                     },
                     {
-                        title: "관상",
-                        aliases: ["관상"],
-                        text: "힌트: 2013년 개봉 · 송강호·이정재 주연 · 수양대군 등장씬",
-                        reference: "영화 장면 정답: 《관상》 (2013)",
-                        explanation: "천재 관상가 내경이 계유정난의 소용돌이에 휘말리는 사극 영화입니다.",
-                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#291d12"/><text x="200" y="78" fill="#fbbf24" font-size="22" font-weight="900" text-anchor="middle">🐺 “내가 왕이 될 상인가?”</text><text x="200" y="116" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">사냥터에서 걸어 나오는 수양대군과 이리의 상</text><text x="200" y="152" fill="#fde68a" font-size="12" text-anchor="middle">파도만 보았지 바람을 보지 못했소</text></svg>`
+                        title: "너의이름은",
+                        aliases: ["너의이름은", "yourname", "kiminonawa"],
+                        img: "movie-images/m11.jpg",
+                        text: "힌트: 신카이 마코토 감독 · 몸이 바뀐 두 고등학생 · 붉은 끈",
+                        reference: "영화 장면 정답: 《너의 이름은.》 (2016)",
+                        explanation: "도시 소년 타키와 시골 소녀 미츠하의 몸이 바뀌며 시작되는 일본 애니메이션입니다."
+                    },
+                    {
+                        title: "보헤미안랩소디",
+                        aliases: ["보헤미안랩소디", "bohemianrhapsody", "보랩"],
+                        img: "movie-images/m20.jpg",
+                        text: "힌트: 2018년 개봉 · 록밴드 퀸 · 라이브 에이드 공연",
+                        reference: "영화 장면 정답: 《보헤미안 랩소디》 (2018)",
+                        explanation: "프레디 머큐리와 밴드 퀸의 이야기로, 1985년 웸블리 라이브 에이드 공연이 클라이맥스입니다."
+                    },
+                    {
+                        title: "터미네이터2",
+                        aliases: ["터미네이터2", "터미네이터", "terminator2", "terminator", "t2"],
+                        img: "movie-images/m03.jpg",
+                        text: "힌트: 1991년 개봉 · 아놀드 슈워제네거 · “I'll be back”",
+                        reference: "영화 장면 정답: 《터미네이터 2: 심판의 날》 (1991)",
+                        explanation: "용광로 속으로 가라앉으며 엄지를 치켜세우는 마지막 장면으로 유명한 SF 액션 명작입니다."
                     }
                 ],
                 hard: [
                     {
-                        title: "쇼생크탈출",
-                        aliases: ["쇼생크탈출", "theshawshankredemption"],
-                        text: "힌트: 1994년 명작 · 성경책 속 작은 망치 · 폭우 속 두 팔 벌린 자유",
-                        reference: "영화 장면 정답: 《쇼생크 탈출》 (1994)",
-                        explanation: "19년간 성경책에 숨긴 작은 망치로 벽을 파서 탈옥에 성공하는 감동 명작입니다.",
-                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#1e293b"/><text x="200" y="78" fill="#38bdf8" font-size="21" font-weight="900" text-anchor="middle">📖 성경책 속 숨겨진 작은 망치</text><text x="200" y="116" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">폭우 쏟아지는 밤 하수관 밖에서 두 팔 벌린 해방</text><text x="200" y="152" fill="#94a3b8" font-size="12" text-anchor="middle">앤디 듀프레인과 친구 레드</text></svg>`
+                        title: "트루먼쇼",
+                        aliases: ["트루먼쇼", "thetrumanshow", "trumanshow"],
+                        img: "movie-images/m06.jpg",
+                        text: "힌트: 1998년 개봉 · 짐 캐리 주연 · 내 인생이 생방송 리얼리티 쇼?",
+                        reference: "영화 장면 정답: 《트루먼 쇼》 (1998)",
+                        explanation: "평생 거대한 세트장에서 살아온 트루먼이 하늘 벽 끝의 문을 열고 나가는 엔딩 장면입니다."
                     },
                     {
-                        title: "헤어질결심",
-                        aliases: ["헤어질결심"],
-                        text: "힌트: 2022년 개봉 · 박찬욱 감독 · “마침내”, “붕괴”",
-                        reference: "영화 장면 정답: 《헤어질 결심》 (2022)",
-                        explanation: "형사 해준과 용의자 서래의 미묘한 감정을 그린 칸 영화제 감독상 수상작입니다.",
-                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f292e"/><text x="200" y="78" fill="#2dd4bf" font-size="21" font-weight="900" text-anchor="middle">🌊 밀물 들어오는 바닷가 & 녹음기</text><text x="200" y="116" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">“내가 그렇게 나쁩니까?” / “마침내”</text><text x="200" y="152" fill="#99f6e4" font-size="12" text-anchor="middle">산과 바다, 그리고 미결 사건</text></svg>`
+                        title: "1917",
+                        aliases: ["1917", "천구백십칠"],
+                        img: "movie-images/m09.jpg",
+                        text: "힌트: 2019년 개봉 · 샘 멘데스 감독 · 원테이크처럼 찍은 1차 세계대전 영화",
+                        reference: "영화 장면 정답: 《1917》 (2019)",
+                        explanation: "공격 중지 명령을 전하기 위해 전장을 가로질러 달리는 병사의 이야기입니다."
                     },
                     {
-                        title: "이터널선샤인",
-                        aliases: ["이터널선샤인"],
-                        text: "힌트: 2004년 개봉 · 아픈 연애 기억을 지워주는 회사 ‘라쿠나’",
-                        reference: "영화 장면 정답: 《이터널 선샤인》 (2004)",
-                        explanation: "조엘과 클레멘타인이 몬탁 해변의 얼음 위에서 별자리를 바라보는 장면으로 유명한 멜로 명작입니다.",
-                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0c4a6e"/><text x="200" y="82" fill="#7dd3fc" font-size="21" font-weight="900" text-anchor="middle">❄️ 몬탁 해변의 얼음 위 별자리</text><text x="200" y="118" fill="#ffffff" font-size="14" font-weight="bold" text-anchor="middle">기억을 지울수록 더 선명해지는 사랑</text><text x="200" y="154" fill="#bae6fd" font-size="12" text-anchor="middle">파란 머리 클레멘타인 & 조엘</text></svg>`
+                        title: "듄",
+                        aliases: ["듄", "듄파트2", "듄2", "dune", "dune2", "duneparttwo"],
+                        img: "movie-images/m13.jpg",
+                        text: "힌트: 티모시 샬라메 주연 · 사막 행성 아라키스 · 모래벌레",
+                        reference: "영화 장면 정답: 《듄: 파트 2》 (2024)",
+                        explanation: "폴 아트레이데스가 프레멘 군중 앞에서 연설하는 장면입니다."
+                    },
+                    {
+                        title: "마션",
+                        aliases: ["마션", "themartian", "martian"],
+                        img: "movie-images/m15.jpg",
+                        text: "힌트: 2015년 개봉 · 맷 데이먼 주연 · 화성에서 감자 키우기",
+                        reference: "영화 장면 정답: 《마션》 (2015)",
+                        explanation: "화성에 홀로 남겨진 식물학자 마크 와트니의 생존기를 그린 SF 영화입니다."
+                    },
+                    {
+                        title: "말아톤",
+                        aliases: ["말아톤", "마라톤"],
+                        img: "movie-images/m16.jpg",
+                        text: "힌트: 2005년 개봉 · 조승우 주연 · “초원이 다리는 백만 불짜리 다리”",
+                        reference: "영화 장면 정답: 《말아톤》 (2005)",
+                        explanation: "자폐성 장애를 가진 청년 초원이가 마라톤 완주에 도전하는 감동 실화 영화입니다."
                     }
                 ]
             },
@@ -2244,7 +2292,7 @@
             const q = activeQuestions[movieCurrentIndex];
             if (!q) return;
             document.getElementById('host-movie-q-num').textContent = `문제 ${movieCurrentIndex + 1} / ${activeQuestions.length}`;
-            document.getElementById('host-movie-visual').innerHTML = q.svg || '';
+            document.getElementById('host-movie-visual').innerHTML = renderMovieVisual(q);
             document.getElementById('host-movie-hint').textContent = q.text;
             const ansEl = document.getElementById('host-movie-answer');
             if (ansEl) {
@@ -2670,7 +2718,7 @@
             const movieControls = document.getElementById('movie-chat-controls');
 
             if (isChatCategory(selectedCategory)) {
-                movieVis.innerHTML = q.svg || '';
+                movieVis.innerHTML = renderMovieVisual(q);
                 movieVis.classList.remove('hidden');
                 document.getElementById('player-verse-text').textContent = q.text;
                 bibleControls.classList.add('hidden');
