@@ -31,6 +31,7 @@
     <script>window.mqtt || document.write('<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"><\/script>');</script>
     <!-- Canvas Confetti -->
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="questions-extra.js?v=q25"></script>
     
     <style>
         body {
@@ -255,7 +256,7 @@
                     <div id="difficulty-section" class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2.5">
                         <div class="flex items-center justify-between">
                             <span class="text-xs font-black text-amber-400 uppercase tracking-wider">2. 난이도 선택</span>
-                            <span id="difficulty-desc-badge" class="text-xs text-slate-300 font-medium">10문제 · 제한시간 없음 · 문제당 100점</span>
+                            <span id="difficulty-desc-badge" class="text-xs text-slate-300 font-medium">25문제 · 제한시간 없음 · 문제당 100점</span>
                         </div>
                         <div class="grid grid-cols-3 gap-2">
                             <button id="diff-btn-easy" onclick="selectDifficulty('easy')" class="p-2.5 rounded-xl border-2 border-emerald-500 bg-emerald-500/20 text-white font-black text-sm transition-all flex flex-col items-center gap-0.5">
@@ -298,7 +299,7 @@
 
                     <div class="flex flex-col sm:flex-row gap-3">
                         <button id="btn-start-game" onclick="startGame()" class="flex-1 py-4 rounded-xl btn-gold text-slate-950 font-black text-lg shadow-lg">
-                            퀴즈 시작하기 (✝️ 성경 · 🌱 쉬움 · 10문제)
+                            퀴즈 시작하기 (✝️ 성경 · 🌱 쉬움 · 25문제)
                         </button>
                     </div>
                 </div>
@@ -577,29 +578,29 @@
             easy: {
                 id: 'easy',
                 label: '🌱 쉬움',
-                count: 10,
+                count: 25,
                 timeLimit: 0,
                 points: 100,
                 penalty: 0,
-                desc: '10문제 · 제한시간 없음 · 문제당 100점'
+                desc: '25문제 · 제한시간 없음 · 문제당 100점'
             },
             medium: {
                 id: 'medium',
                 label: '🔥 중간',
-                count: 15,
+                count: 25,
                 timeLimit: 15,
                 points: 150,
                 penalty: 0,
-                desc: '15문제 · 문제당 15초 · 문제당 150점'
+                desc: '25문제 · 문제당 15초 · 문제당 150점'
             },
             hard: {
                 id: 'hard',
                 label: '💀 어려움',
-                count: 20,
+                count: 25,
                 timeLimit: 8,
                 points: 200,
                 penalty: 50,
-                desc: '20문제 · 8초 초스피드 · 정답 +200 / 오답 -50점'
+                desc: '25문제 · 8초 초스피드 · 정답 +200 / 오답 -50점'
             }
         };
 
@@ -629,23 +630,23 @@
                     { text: "아내를 얻는 자는 복을 얻고 여호와께 은총을 받는 자니라", isBible: true, reference: "잠언 18장 22절 (개역개정)", explanation: "개역개정 잠언 18장 22절에 나오는 실제 성경 구절입니다." },
                     { text: "누구든지 일하기 싫어하거든 먹지도 말게 하라", isBible: true, reference: "데살로니가후서 3장 10절 (개역개정)", explanation: "데살로니가후서 3장 10절에 기록된 사도 바울의 권면입니다." },
                     { text: "마음의 즐거움은 양약이라도 심령의 근심은 뼈를 마르게 하느니라", isBible: true, reference: "잠언 17장 22절 (개역개정)", explanation: "개역개정 잠언 17장 22절의 실제 말씀입니다." },
-                    { text: "철 연장이 무디어졌는데 날을 갈지 아니하면 힘이 더 드느니라", isBible: true, reference: "전도서 10장 10절 (개역개정)", explanation: "개역개정 전도서 10장 10절에 실제로 나오는 지혜의 말씀입니다." },
+                    { text: "철 연장이 무디어졌는데도 날을 갈지 아니하면 힘이 더 드느니라", isBible: true, reference: "전도서 10장 10절 (개역개정)", explanation: "개역개정 전도서 10장 10절에 실제로 나오는 지혜의 말씀입니다." },
                     { text: "웃음은 마음의 보약이요 감사하는 입술은 영혼을 살찌우느니라", isBible: false, reference: "성경에 없는 말 (지어낸 문장)", explanation: "잠언 17장 22절을 변형하여 지어낸 문장입니다." },
                     { text: "인내는 쓰나 그 열매는 지극히 달콤하리라", isBible: false, reference: "성경에 없는 말 (고전 격언)", explanation: "성경이 아니라 고대 철학자의 격언에서 유래한 말입니다." },
                     { text: "작은 일에 충성하지 아니하는 자는 결코 큰일을 감당하지 못하느니라", isBible: false, reference: "성경에 없는 말 (변형된 문장)", explanation: "누가복음 16장 10절을 바꾼 문장입니다." },
                     { text: "겸손은 모든 미덕의 어머니요 교만은 모든 죄악의 아버지니라", isBible: false, reference: "성경에 없는 말 (지어낸 문장)", explanation: "잠언의 대조법 형식을 빌려 지어낸 가짜 구절입니다." }
                 ],
                 hard: [
-                    { text: "이른 아침에 큰 소리로 자기 이웃을 축복하면 도리어 저주 같이 여기게 되리라", isBible: true, reference: "잠언 27장 14절 (개역개정)", explanation: "실제 개역개정 잠언 27장 14절에 있는 구절입니다." },
+                    { text: "이른 아침에 큰 소리로 그의 이웃을 축복하면 도리어 저주 같이 여기게 되리라", isBible: true, reference: "잠언 27장 14절 (개역개정)", explanation: "실제 개역개정 잠언 27장 14절에 있는 구절입니다." },
                     { text: "그러므로 무엇이든지 남에게 대접을 받고자 하는 대로 너희도 남을 대접하라", isBible: true, reference: "마태복음 7장 12절 (개역개정)", explanation: "흔히 '황금률'이라 불리는 예수님의 가르침(마태복음 7장 12절)입니다." },
                     { text: "너희는 뱀 같이 지혜롭고 비둘기 같이 순결하라", isBible: true, reference: "마태복음 10장 16절 (개역개정)", explanation: "예수님께서 제자들을 파송하시며 하신 실제 말씀입니다." },
                     { text: "유순한 대답은 분노를 쉬게 하여도 과격한 말은 노를 격동하느니라", isBible: true, reference: "잠언 15장 1절 (개역개정)", explanation: "부드러운 말의 힘을 가르치는 잠언 15장 1절 말씀입니다." },
                     { text: "너는 네 떡을 물 위에 던져라 여러 날 후에 도로 찾으리라", isBible: true, reference: "전도서 11장 1절 (개역개정)", explanation: "전도서 11장 1절에 실제로 기록된 말씀입니다." },
                     { text: "돈은 일만 악의 뿌리가 되나니 이것을 탐내는 자들은 미혹을 받느니라", isBible: false, reference: "함정 문장! (디모데전서 6장 10절 변형)", explanation: "원문은 '돈을 사랑함이 일만 악의 뿌리가 되나니'(딤전 6:10)입니다. 돈 자체가 아니라 '돈을 사랑함'이 문제라고 말합니다." },
                     { text: "너희 원수를 용서하며 너희를 핍박하는 자를 위하여 축복하라", isBible: false, reference: "함정 문장! (마태복음 5장 44절 변형)", explanation: "원문은 '너희 원수를 사랑하며 너희를 박해하는 자를 위하여 기도하라'(마 5:44)입니다." },
-                    { text: "주의 말씀은 내 발에 빛이요 내 길에 등불이니이다", isBible: false, reference: "함정 문장! (시편 119편 105절 변형)", explanation: "원문은 '내 발에 등이요 내 길에 빛이니이다'입니다." },
+                    { text: "주의 말씀의 맛이 어찌 그리 단지요 내 입에 젖보다 더 다니이다", isBible: false, reference: "함정 문장! (시편 119편 103절 변형)", explanation: "개역개정 원문은 '주의 말씀의 맛이 어찌 그리 단지요 내 입에 꿀보다 더 다니이다'(시 119:103)입니다." },
                     { text: "믿음은 바라는 것들의 실상이요 보이지 않는 것들의 확증이니라", isBible: false, reference: "함정 문장! (히브리서 11장 1절 변형)", explanation: "원문은 '보이지 않는 것들의 증거니'(히 11:1)입니다." },
-                    { text: "무릇 지킬 만한 것보다 더욱 네 입술을 지키라 생명의 근원이 이에서 남이니라", isBible: false, reference: "함정 문장! (잠언 4장 23절 변형)", explanation: "원문은 '네 마음을 지키라'(잠 4:23)입니다." }
+                    { text: "무릇 지킬 만한 것보다 더욱 네 입술을 지키라 생명의 근원이 이에서 남이니라", isBible: false, reference: "함정 문장! (잠언 4장 23절 변형)", explanation: "개역개정 원문은 '모든 지킬 만한 것 중에 더욱 네 마음을 지키라 생명의 근원이 이에서 남이니라'(잠 4:23)입니다." }
                 ]
             },
             movie: {
@@ -1266,6 +1267,63 @@
             }
         };
 
+        // ------------------------------------------
+        // 추가 문제 은행(questions-extra.js) 합치기
+        // - 같은 문제가 여러 난이도에 들어가지 않도록 전체 중복을 제거
+        // ------------------------------------------
+        const CHO_LIST = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+        function escSvg(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+        function toChosung(display) {
+            return display.split(' ').map(word => [...word].map(ch => {
+                const c = ch.charCodeAt(0);
+                return (c >= 0xAC00 && c <= 0xD7A3) ? CHO_LIST[Math.floor((c - 0xAC00) / 588)] : ch.toUpperCase();
+            }).join(' ')).join('   ');
+        }
+        function chosungSvg(display, genre, diffKey) {
+            const cho = toChosung(display);
+            const letters = display.replace(/\s/g, '').length;
+            const fs = letters <= 2 ? 56 : letters <= 3 ? 52 : letters <= 4 ? 46 : letters <= 5 ? 40 : letters <= 6 ? 34 : letters <= 8 ? 28 : 22;
+            const head = diffKey === 'hard' ? '🎬 고난도 초성 퀴즈' : '🎬 영화 초성 퀴즈';
+            return `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><rect x="25" y="25" width="350" height="160" rx="16" fill="#1e293b" stroke="#f59e0b" stroke-width="3"/><text x="200" y="62" fill="#fbbf24" font-size="14" font-weight="bold" text-anchor="middle">${head} (${letters}글자)</text><text x="200" y="128" fill="#ffffff" font-size="${fs}" font-weight="900" text-anchor="middle" xml:space="preserve">${escSvg(cho)}</text><text x="200" y="165" fill="#94a3b8" font-size="12" text-anchor="middle">${escSvg(genre)}</text></svg>`;
+        }
+        function personSvg(diffKey, reference) {
+            const tag = { easy: '🌱 쉬운 인물 퀴즈', medium: '🔥 인물 퀴즈', hard: '💀 고난도 인물 퀴즈' }[diffKey] || '👤 인물 퀴즈';
+            const sub = String(reference || '').split('·')[0].trim();
+            return `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#1e293b"/><circle cx="200" cy="82" r="34" fill="#334155"/><text x="200" y="96" font-size="38" text-anchor="middle">👤</text><text x="200" y="150" fill="#fbbf24" font-size="20" font-weight="900" text-anchor="middle">${tag}</text><text x="200" y="178" fill="#94a3b8" font-size="12" text-anchor="middle">${escSvg(sub)} · 나는 누구일까요?</text></svg>`;
+        }
+        (function mergeExtraQuestions() {
+            const extra = window.EXTRA_QUESTIONS;
+            if (!extra) return;
+            const build = {
+                bible: (x) => ({ text: x[0], isBible: !!x[1], reference: x[2], explanation: x[3] }),
+                person: (x, d) => ({ title: x[0], aliases: x[1], text: x[2], reference: x[3], explanation: x[4], svg: personSvg(d, x[3]) }),
+                chosung: (x, d) => ({
+                    title: x[0].replace(/\s/g, ''),
+                    aliases: x[1],
+                    text: '힌트: ' + x[2],
+                    reference: `초성: ${toChosung(x[0])} → 《${x[0]}》`,
+                    explanation: x[4],
+                    svg: chosungSvg(x[0], x[3], d)
+                })
+            };
+            Object.keys(build).forEach(cat => {
+                const bank = QUESTION_BANK[cat];
+                const keyOf = (q) => normalizeKey(cat === 'bible' ? q.text : q.title);
+                const seen = new Set();
+                ['easy', 'medium', 'hard'].forEach(d => (bank[d] || []).forEach(q => seen.add(keyOf(q))));
+                ['easy', 'medium', 'hard'].forEach(d => {
+                    ((extra[cat] || {})[d] || []).forEach(x => {
+                        const q = build[cat](x, d);
+                        const k = keyOf(q);
+                        if (seen.has(k)) { console.warn('[문제 중복 제외]', cat, d, k); return; }
+                        seen.add(k);
+                        bank[d].push(q);
+                    });
+                });
+            });
+        })();
+        function normalizeKey(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9가-힣]/g, ''); }
+
         // ==========================================
         // 2. 앱 전역 상태 및 실시간 P2P 통신(PeerJS)
         // ==========================================
@@ -1302,7 +1360,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-3-movie28';
+        const QUIZ_VER = '2026-12-mqtt-4-q25';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -1807,7 +1865,7 @@
         }
 
         // 영화 장면 퀴즈는 난이도 없이 전체 문제에서 한 번에 출제
-        const MOVIE_GAME_COUNT = 30;
+        const MOVIE_GAME_COUNT = 25;
         function isNoDifficultyCategory(catKey) {
             return catKey === 'movie';
         }
@@ -1825,14 +1883,38 @@
             return (DIFFICULTY_CONFIG[diffKey] || DIFFICULTY_CONFIG.easy).label;
         }
 
+        // 이전 게임에 나온 문제는 다음 게임에서 최대한 빼고 출제 (이 기기에 기록)
+        const SEEN_STORE_KEY = 'quiz-seen-v1';
+        function questionKey(q) { return normalizeKey(q.title || q.text); }
+        function loadSeen() { try { return JSON.parse(localStorage.getItem(SEEN_STORE_KEY)) || {}; } catch (e) { return {}; } }
+        function saveSeen(all) { try { localStorage.setItem(SEEN_STORE_KEY, JSON.stringify(all)); } catch (e) {} }
+        function pickFreshQuestions(pool, count, historyKey) {
+            const all = loadSeen();
+            let seen = new Set(all[historyKey] || []);
+            const fresh = shuffleArray(pool.filter(q => !seen.has(questionKey(q))));
+            let picked;
+            if (fresh.length >= count) {
+                picked = fresh.slice(0, count);
+            } else {
+                // 안 나온 문제를 다 쓰면 기록을 새로 시작
+                const freshKeys = new Set(fresh.map(questionKey));
+                const rest = shuffleArray(pool.filter(q => !freshKeys.has(questionKey(q))));
+                picked = shuffleArray(fresh.concat(rest.slice(0, count - fresh.length)));
+                seen = new Set();
+            }
+            picked.forEach(q => seen.add(questionKey(q)));
+            all[historyKey] = [...seen];
+            saveSeen(all);
+            return picked;
+        }
+
         function pickQuestionsForGame(catKey, diffKey) {
             if (isNoDifficultyCategory(catKey)) {
-                return shuffleArray(allMovieQuestions()).slice(0, MOVIE_GAME_COUNT);
+                return pickFreshQuestions(allMovieQuestions(), gameQuestionCount(catKey, diffKey), 'movie');
             }
             const catBank = QUESTION_BANK[catKey] || QUESTION_BANK.bible;
             const pool = catBank[diffKey] || catBank.easy;
-            const targetCount = Math.min(DIFFICULTY_CONFIG[diffKey].count, pool.length);
-            return shuffleArray(pool).slice(0, targetCount);
+            return pickFreshQuestions(pool, gameQuestionCount(catKey, diffKey), `${catKey}:${diffKey}`);
         }
 
         function normalizeTitle(str) {
@@ -2244,7 +2326,7 @@
                         name: finalName,
                         score: 0,
                         progress: 0,
-                        total: latestRoomData.questions.length || Math.min(DIFFICULTY_CONFIG[selectedDifficulty].count, (QUESTION_BANK[selectedCategory][selectedDifficulty] || []).length),
+                        total: (latestRoomData.questions || []).length || gameQuestionCount(selectedCategory, selectedDifficulty),
                         finished: false,
                         connected: true
                     };
@@ -2329,7 +2411,7 @@
                 name: name,
                 score: 0,
                 progress: 0,
-                total: DIFFICULTY_CONFIG[selectedDifficulty].count,
+                total: gameQuestionCount(selectedCategory, selectedDifficulty),
                 finished: false,
                 isBot: true
             };
