@@ -1,0 +1,2966 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>진짜를 찾아라! - 성경 진위 & 영화 채팅 퀴즈</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Noto Serif KR & Noto Sans KR -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Serif+KR:wght@500;700;900&display=swap" rel="stylesheet">
+    <!-- QRCode.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- MQTT.js (무료 공용 중계 서버를 통한 실시간 통신) -->
+    <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+    <script>window.mqtt || document.write('<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"><\/script>');</script>
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: radial-gradient(circle at top, #1e293b 0%, #0f172a 100%);
+            color: #f8fafc;
+            min-height: 100vh;
+            min-height: 100dvh;
+            overflow-x: hidden;
+        }
+        button { touch-action: manipulation; }
+        .serif-font {
+            font-family: 'Noto Serif KR', serif;
+        }
+        .glass-card {
+            background: rgba(30, 41, 59, 0.75);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.2);
+        }
+        .gold-gradient {
+            background: linear-gradient(135deg, #fde68a 0%, #d97706 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .btn-gold {
+            background: linear-gradient(135deg, #f59e0b 0%, #b45309 100%);
+            transition: all 0.2s ease;
+        }
+        .btn-gold:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(245, 158, 11, 0.4);
+        }
+        .btn-gold:active {
+            transform: translateY(0);
+        }
+        @keyframes pulse-border {
+            0%, 100% { border-color: rgba(245, 158, 11, 0.4); }
+            50% { border-color: rgba(245, 158, 11, 1); }
+        }
+        .animate-pulse-border {
+            animation: pulse-border 2s infinite;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center p-4 sm:p-6">
+
+    <!-- 상단 헤더 -->
+    <header class="w-full max-w-4xl flex justify-between items-center mb-6">
+        <div class="flex items-center gap-2 cursor-pointer" onclick="requestHome()">
+            <div id="header-icon" class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 text-xl font-bold">
+                ✝
+            </div>
+            <div>
+                <h1 class="text-lg sm:text-xl font-black tracking-tight text-white">진짜를 찾아라!</h1>
+                <p id="header-subtitle" class="text-xs text-slate-400">개역개정 성경 진위 & 영화 채팅 퀴즈</p>
+            </div>
+        </div>
+        <div id="connection-badge" class="px-3 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-slate-500"></span>
+            대기 중
+        </div>
+    </header>
+
+    <!-- 메인 컨테이너 -->
+    <main id="app-container" class="w-full max-w-4xl">
+        
+        <!-- 1. 초기 선택 화면 (홈) -->
+        <section id="view-home" class="glass-card rounded-3xl p-6 sm:p-10 text-center space-y-8">
+            <div class="space-y-3">
+                <span class="inline-block px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-bold tracking-wider">
+                    BIBLE & MOVIE LIVE QUIZ
+                </span>
+                <h2 class="text-3xl sm:text-4xl font-black serif-font leading-tight">
+                    이 말씀, <span class="gold-gradient">진짜(O)</span>일까요<br>아니면 <span class="text-rose-400">지어낸 말(X)</span>일까요?
+                </h2>
+                <p class="text-slate-300 text-sm sm:text-base max-w-lg mx-auto">
+                    QR 코드를 스캔해 여러 명이 함께 즐기는 <strong>개역개정 성경 진위 퀴즈</strong>와 <strong>영화 채팅 선착순 퀴즈</strong>입니다!
+                </p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl mx-auto">
+                <!-- 호스트(진행자) 버튼 -->
+                <button onclick="createRoom()" class="group p-6 rounded-2xl bg-slate-800/80 hover:bg-slate-800 border-2 border-slate-700 hover:border-amber-500/70 transition-all text-left flex flex-col justify-between space-y-4">
+                    <div class="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
+                        📺
+                    </div>
+                    <div>
+                        <h3 class="text-xl font-bold text-white mb-1">퀴즈 방 만들기 (진행자)</h3>
+                        <p class="text-xs text-slate-400 leading-relaxed">
+                            QR 코드를 띄우고 주제(성경 / 영화)와 난이도를 정해 여러 명과 진행합니다.
+                        </p>
+                    </div>
+                </button>
+
+                <!-- 참가자 버튼 -->
+                <button onclick="showJoinView()" class="group p-6 rounded-2xl bg-slate-800/80 hover:bg-slate-800 border-2 border-slate-700 hover:border-emerald-500/70 transition-all text-left flex flex-col justify-between space-y-4">
+                    <div class="w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
+                        📱
+                    </div>
+                    <div>
+                        <h3 class="text-xl font-bold text-white mb-1">참가자로 입장하기</h3>
+                        <p class="text-xs text-slate-400 leading-relaxed">
+                            방 코드를 입력하고 이름을 등록해 실시간 퀴즈에 참여합니다.
+                        </p>
+                    </div>
+                </button>
+            </div>
+
+            <!-- 혼자 바로 시험하기 박스 (성경 디자인 통일) -->
+            <div class="max-w-2xl mx-auto p-5 rounded-2xl bg-slate-900/80 border border-amber-500/30 space-y-3">
+                <div class="flex items-center justify-center gap-2">
+                    <span class="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 text-xs font-black">SOLO TEST MODE</span>
+                    <span class="text-sm font-bold text-white">QR 연결 없이 지금 바로 문제 풀어보기</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <button onclick="startSoloTest('bible', 'easy')" class="py-3.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-500/50 text-amber-300 font-black text-sm transition-all flex items-center justify-center gap-2">
+                        <span class="text-lg">✝️</span>
+                        <span>성경 퀴즈 바로 시험하기</span>
+                    </button>
+                    <button onclick="startSoloTest('movie', 'easy')" class="py-3.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-500/50 text-amber-300 font-black text-sm transition-all flex items-center justify-center gap-2">
+                        <span class="text-lg">🎬</span>
+                        <span>영화 장면 퀴즈 시험하기</span>
+                    </button>
+                    <button onclick="startSoloTest('person', 'easy')" class="py-3.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-500/50 text-amber-300 font-black text-sm transition-all flex items-center justify-center gap-2">
+                        <span class="text-lg">👤</span>
+                        <span>인물 퀴즈 바로 시험하기</span>
+                    </button>
+                    <button onclick="startSoloTest('chosung', 'easy')" class="py-3.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-500/50 text-amber-300 font-black text-sm transition-all flex items-center justify-center gap-2">
+                        <span class="text-lg">🔠</span>
+                        <span>초성 영화 퀴즈 시험하기</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. 참가자 입장 화면 -->
+        <section id="view-join" class="hidden glass-card rounded-3xl p-6 sm:p-10 max-w-md mx-auto space-y-6">
+            <div class="text-center space-y-2">
+                <h2 class="text-2xl font-black text-white">퀴즈 방 입장하기</h2>
+                <p class="text-sm text-slate-400">화면에 표시된 방 번호와 사용할 이름을 입력하세요.</p>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 uppercase mb-1.5">방 코드 (4자리)</label>
+                    <input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" id="input-room-code" maxlength="4" placeholder="예: 1234"
+                        class="w-full px-4 py-3.5 rounded-xl bg-slate-900/90 border border-slate-700 focus:border-amber-500 focus:outline-none text-center text-2xl font-black tracking-widest text-amber-400 uppercase">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 uppercase mb-1.5">이름 (닉네임)</label>
+                    <input type="text" id="input-player-name" maxlength="10" placeholder="예: 다윗, 한나, 베드로"
+                        class="w-full px-4 py-3.5 rounded-xl bg-slate-900/90 border border-slate-700 focus:border-amber-500 focus:outline-none text-center text-lg font-bold text-white">
+                </div>
+                <p id="join-status" class="text-xs text-center min-h-[1rem] text-slate-400"></p>
+                <button id="btn-join" onclick="joinRoom()" class="w-full py-4 rounded-xl btn-gold text-slate-950 font-black text-lg shadow-lg">
+                    입장 완료
+                </button>
+                <button onclick="resetToHome()" class="w-full py-2.5 rounded-xl text-slate-400 hover:text-white text-sm font-medium">
+                    뒤로 가기
+                </button>
+            </div>
+        </section>
+
+        <!-- 3. 호스트 대기실 (QR 코드, 주제 선택, 난이도 선택 및 참가자 목록) -->
+        <section id="view-host-lobby" class="hidden glass-card rounded-3xl p-6 sm:p-8 space-y-6">
+            <div class="flex flex-col md:flex-row gap-8 items-start">
+                <!-- 왼쪽: QR 코드 카드 -->
+                <div class="w-full md:w-1/3 bg-white rounded-2xl p-6 text-slate-900 flex flex-col items-center text-center shadow-xl">
+                    <span class="text-xs font-black tracking-wider text-amber-600 uppercase mb-1">SCAN TO JOIN</span>
+                    <h3 class="text-lg font-black mb-3">QR 찍고 참가등록!</h3>
+                    <div id="qrcode-container" class="p-2 bg-white rounded-xl border-2 border-slate-100 mb-3 flex items-center justify-center"></div>
+                    <div class="w-full bg-slate-100 rounded-xl py-2 px-3">
+                        <span class="text-xs text-slate-500 block">직접 입장 코드</span>
+                        <span id="host-room-code" class="text-3xl font-black tracking-widest text-slate-900">----</span>
+                    </div>
+                    <button onclick="copyInviteLink()" class="mt-3 text-xs font-bold text-slate-500 hover:text-slate-800 underline">
+                        참여 링크 복사하기
+                    </button>
+                    <div class="mt-3 w-full text-left space-y-1.5">
+                        <p id="qr-url-text" class="text-[10px] text-slate-500 break-all leading-snug"></p>
+                        <div id="url-warning" class="hidden p-2 rounded-lg bg-rose-50 border border-rose-200 text-[11px] text-rose-700 leading-snug"></div>
+                        <details class="text-[11px] text-slate-500">
+                            <summary class="cursor-pointer font-bold">QR이 안 열려요 (주소 직접 입력)</summary>
+                            <div class="mt-1.5 flex gap-1">
+                                <input id="input-base-url" type="url" inputmode="url" autocomplete="off" placeholder="https://내주소.netlify.app/" class="flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-slate-300 text-xs text-slate-900">
+                                <button type="button" onclick="applyCustomBaseUrl()" class="px-2 py-1.5 rounded-lg bg-slate-800 text-white text-xs font-bold shrink-0">적용</button>
+                            </div>
+                        </details>
+                    </div>
+                </div>
+
+                <!-- 오른쪽: 주제 선택, 난이도 선택 및 실시간 참가자 명단 -->
+                <div class="w-full md:w-2/3 flex flex-col justify-between space-y-4">
+                    <!-- 퀴즈 주제(항목) 선택 영역: 성경 / 영화 / 인물 / 초성영화 -->
+                    <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-black text-amber-400 uppercase tracking-wider">1. 퀴즈 주제(항목) 선택 (총 4종목)</span>
+                            <span id="category-desc-badge" class="text-xs text-slate-300 font-medium">개역개정 성경 구절 진위 퀴즈</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <button type="button" id="cat-btn-bible" onclick="selectCategory('bible')" class="p-3 rounded-xl border-2 border-amber-500 bg-amber-500/20 text-white font-black text-sm transition-all flex items-center justify-center gap-2">
+                                <span class="text-xl">✝️</span>
+                                <span>성경 (개역개정)</span>
+                            </button>
+                            <button type="button" id="cat-btn-movie" onclick="selectCategory('movie')" class="p-3 rounded-xl border-2 border-slate-700 bg-slate-800/60 hover:border-slate-500 text-slate-300 font-black text-sm transition-all flex items-center justify-center gap-2">
+                                <span class="text-xl">🎬</span>
+                                <span>영화 장면</span>
+                            </button>
+                            <button type="button" id="cat-btn-person" onclick="selectCategory('person')" class="p-3 rounded-xl border-2 border-slate-700 bg-slate-800/60 hover:border-slate-500 text-slate-300 font-black text-sm transition-all flex items-center justify-center gap-2">
+                                <span class="text-xl">👤</span>
+                                <span>인물 퀴즈</span>
+                            </button>
+                            <button type="button" id="cat-btn-chosung" onclick="selectCategory('chosung')" class="p-3 rounded-xl border-2 border-slate-700 bg-slate-800/60 hover:border-slate-500 text-slate-300 font-black text-sm transition-all flex items-center justify-center gap-2">
+                                <span class="text-xl">🔠</span>
+                                <span>초성 영화</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 난이도 3단계 선택 영역 -->
+                    <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-black text-amber-400 uppercase tracking-wider">2. 난이도 선택</span>
+                            <span id="difficulty-desc-badge" class="text-xs text-slate-300 font-medium">10문제 · 제한시간 없음 · 문제당 100점</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button id="diff-btn-easy" onclick="selectDifficulty('easy')" class="p-2.5 rounded-xl border-2 border-emerald-500 bg-emerald-500/20 text-white font-black text-sm transition-all flex flex-col items-center gap-0.5">
+                                <span>🌱 쉬움</span>
+                                <span class="text-[11px] font-normal text-emerald-300">초급 · 시간무제한</span>
+                            </button>
+                            <button id="diff-btn-medium" onclick="selectDifficulty('medium')" class="p-2.5 rounded-xl border-2 border-slate-700 bg-slate-800/60 hover:border-amber-500/50 text-slate-300 font-black text-sm transition-all flex flex-col items-center gap-0.5">
+                                <span>🔥 중간</span>
+                                <span class="text-[11px] font-normal text-slate-400">중급 · 15초 제한</span>
+                            </button>
+                            <button id="diff-btn-hard" onclick="selectDifficulty('hard')" class="p-2.5 rounded-xl border-2 border-slate-700 bg-slate-800/60 hover:border-rose-500/50 text-slate-300 font-black text-sm transition-all flex flex-col items-center gap-0.5">
+                                <span>💀 어려움</span>
+                                <span class="text-[11px] font-normal text-slate-400">상급 · 8초 · 감점</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 참가자 명단 -->
+                    <div>
+                        <div class="flex items-center justify-between mb-2.5">
+                            <div>
+                                <h3 class="text-lg font-black text-white flex items-center gap-2">
+                                    등록된 참가자
+                                    <span id="player-count-badge" class="px-2.5 py-0.5 rounded-full bg-amber-500 text-slate-950 text-xs font-black">0명</span>
+                                </h3>
+                                <p class="text-xs text-slate-400 mt-0.5">✕ 버튼을 누르면 해당 참가자를 방에서 추방할 수 있습니다.</p>
+                            </div>
+                            <button onclick="addDemoBot()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-medium text-slate-300">
+                                + 테스트 참가자 추가
+                            </button>
+                        </div>
+
+                        <div id="lobby-players-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 min-h-[120px] max-h-[200px] overflow-y-auto p-3 rounded-2xl bg-slate-900/60 border border-slate-800">
+                            <div class="col-span-full flex flex-col items-center justify-center text-slate-500 py-6 text-sm">
+                                <span>아직 등록된 참가자가 없습니다.</span>
+                                <span class="text-xs mt-1">스마트폰 카메라로 왼쪽 QR 코드를 스캔해주세요!</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <button id="btn-start-game" onclick="startGame()" class="flex-1 py-4 rounded-xl btn-gold text-slate-950 font-black text-lg shadow-lg">
+                            퀴즈 시작하기 (✝️ 성경 · 🌱 쉬움 · 10문제)
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. 참가자 대기실 -->
+        <section id="view-player-lobby" class="hidden glass-card rounded-3xl p-8 max-w-md mx-auto text-center space-y-6">
+            <div class="w-20 h-20 rounded-full bg-emerald-500/20 border-2 border-emerald-500/50 flex items-center justify-center text-4xl mx-auto animate-bounce">
+                🙌
+            </div>
+            <div class="space-y-2">
+                <span id="player-lobby-cat-badge" class="px-3 py-1 rounded-full bg-slate-800 text-amber-400 text-xs font-bold">✝️ 성경 (개역개정)</span>
+                <h2 id="player-welcome-name" class="text-2xl font-black text-white">환영합니다!</h2>
+                <p class="text-sm text-slate-300">
+                    메인 화면에 내 이름이 떴는지 확인해주세요.<br>진행자가 주제와 난이도를 정하고 퀴즈를 시작하면 문제가 열립니다.
+                </p>
+            </div>
+            <div class="p-4 rounded-2xl bg-slate-900/70 border border-slate-800 text-xs text-slate-400 space-y-1.5 text-left">
+                <p class="font-bold text-slate-200 text-center mb-1">💡 진행 방식 안내</p>
+                <p>• <strong>성경 퀴즈:</strong> 제시된 말씀이 진짜 개역개정 구절이면 [O], 지어낸 말이면 [X]를 선택해 끝까지 풉니다.</p>
+                <p>• <strong>영화·인물·초성 퀴즈:</strong> 힌트를 보고 가장 먼저 채팅으로 정답을 입력한 사람이 선착순 점수를 획득합니다!</p>
+            </div>
+        </section>
+
+        <!-- 5A. 참가자 풀이 화면 (성경 O/X 및 영화 채팅 선착순 공용) -->
+        <section id="view-player-quiz" class="hidden glass-card rounded-3xl p-6 sm:p-10 space-y-6">
+            <div class="flex items-center justify-between gap-4 flex-wrap">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span id="player-quiz-progress" class="px-3 py-1 rounded-lg bg-amber-500/20 text-amber-400 font-black text-sm">
+                        문제 1 / 10
+                    </span>
+                    <span id="player-quiz-cat-badge" class="px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-bold">
+                        ✝️ 성경
+                    </span>
+                    <span id="player-quiz-diff-badge" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold">
+                        🌱 쉬움
+                    </span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <div id="solo-diff-switcher" class="hidden flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-700">
+                        <button onclick="startSoloTest(selectedCategory, 'easy')" id="solo-diff-easy" class="px-2 py-1 rounded-lg text-xs font-bold text-slate-300">쉬움</button>
+                        <button onclick="startSoloTest(selectedCategory, 'medium')" id="solo-diff-medium" class="px-2 py-1 rounded-lg text-xs font-bold text-slate-300">중간</button>
+                        <button onclick="startSoloTest(selectedCategory, 'hard')" id="solo-diff-hard" class="px-2 py-1 rounded-lg text-xs font-bold text-slate-300">어려움</button>
+                    </div>
+                    <div id="player-timer-box" class="hidden px-3 py-1 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-400 font-black text-sm shrink-0">
+                        ⏱ <span id="player-timer-sec">15</span>초
+                    </div>
+                </div>
+            </div>
+
+            <!-- 진행률 바 -->
+            <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+                <div id="player-progress-bar" class="h-full bg-amber-500 transition-all duration-300" style="width: 10%"></div>
+            </div>
+
+            <!-- 문제 카드 -->
+            <div class="p-6 sm:p-8 rounded-2xl bg-slate-900/90 border-2 border-amber-500/30 animate-pulse-border text-center space-y-4">
+                <span id="player-question-prompt" class="text-xs font-bold tracking-widest text-slate-400 uppercase">다음 문장은 성경(개역개정) 구절일까요?</span>
+                <!-- 영화 장면 비주얼 카드 -->
+                <div id="player-movie-visual" class="hidden max-w-md mx-auto rounded-2xl overflow-hidden border-2 border-amber-500/40 shadow-2xl bg-slate-950"></div>
+                <blockquote id="player-verse-text" class="serif-font text-xl sm:text-3xl font-bold text-white leading-relaxed break-keep">
+                    “태초에 하나님이 천지를 창조하시니라”
+                </blockquote>
+            </div>
+
+            <!-- [성경 모드] O / X 선택 버튼 -->
+            <div id="bible-ox-controls" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <button onclick="answerPlayerQuestion(true)" class="p-6 rounded-2xl bg-emerald-600/20 hover:bg-emerald-600/30 active:scale-95 border-2 border-emerald-500/60 hover:border-emerald-400 transition-all flex flex-col items-center justify-center gap-2 group">
+                    <span class="text-4xl font-black text-emerald-400 group-hover:scale-110 transition-transform">O</span>
+                    <span class="text-lg font-black text-white">진짜 성경 구절이다</span>
+                    <span class="text-xs text-emerald-300/80">개역개정 성경에 있는 말씀</span>
+                </button>
+
+                <button onclick="answerPlayerQuestion(false)" class="p-6 rounded-2xl bg-rose-600/20 hover:bg-rose-600/30 active:scale-95 border-2 border-rose-500/60 hover:border-rose-400 transition-all flex flex-col items-center justify-center gap-2 group">
+                    <span class="text-4xl font-black text-rose-400 group-hover:scale-110 transition-transform">X</span>
+                    <span class="text-lg font-black text-white">그냥 지어낸 말이다</span>
+                    <span class="text-xs text-rose-300/80">성경에 없는 말·속담·변형문</span>
+                </button>
+            </div>
+
+            <!-- [영화 / 인물 / 초성영화 모드] 실시간 채팅 선착순 정답 입력 영역 -->
+            <div id="movie-chat-controls" class="hidden space-y-3">
+                <div id="movie-round-winner-banner" class="hidden p-4 rounded-2xl bg-amber-500/20 border-2 border-amber-400 text-center space-y-1">
+                    <p id="movie-round-winner-text" class="text-lg font-black text-amber-300">🎉 선착순 정답자 탄생!</p>
+                    <p id="movie-round-answer-text" class="text-sm text-white font-bold">정답: 《기생충》</p>
+                </div>
+
+                <!-- 실시간 채팅 로그 -->
+                <div id="player-movie-chat-log" class="h-36 overflow-y-auto p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-1.5 text-sm">
+                    <p class="text-xs text-slate-500 text-center py-2">가장 먼저 정확한 정답을 채팅으로 입력하면 선착순 점수 획득!</p>
+                </div>
+
+                <!-- 채팅 입력 폼 -->
+                <form onsubmit="submitMovieChat(event)" class="flex gap-2">
+                    <input type="text" id="input-movie-chat" autocomplete="off" placeholder="정답을 빠르게 입력하세요!"
+                        class="flex-1 px-4 py-3.5 rounded-xl bg-slate-900 border-2 border-amber-500/50 focus:border-amber-400 focus:outline-none text-white font-bold text-base">
+                    <button type="submit" class="px-6 py-3.5 rounded-xl btn-gold text-slate-950 font-black text-base shrink-0 shadow-lg">
+                        전송
+                    </button>
+                </form>
+                <button id="btn-solo-skip" type="button" onclick="soloSkipChatQuestion()" class="hidden w-full py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-slate-300 text-sm font-bold">정답 모르겠어요 · 넘기기 ⏭</button>
+            </div>
+        </section>
+
+        <!-- 5B. 참가자 제출 완료 대기 화면 -->
+        <section id="view-player-submitted" class="hidden glass-card rounded-3xl p-8 max-w-md mx-auto text-center space-y-6">
+            <div class="w-20 h-20 rounded-full bg-amber-500/20 border-2 border-amber-500/50 flex items-center justify-center text-4xl mx-auto">
+                ✅
+            </div>
+            <div class="space-y-2">
+                <h2 class="text-2xl font-black text-white">모든 문제 풀이 완료!</h2>
+                <p id="player-submitted-status" class="text-sm text-slate-300">
+                    다른 참가자들이 풀이를 마칠 때까지 잠시 기다려주세요...
+                </p>
+            </div>
+            <div class="p-4 rounded-2xl bg-slate-900/70 border border-slate-800 text-xs text-slate-400">
+                모든 참가자가 완료하면 자동으로 전체 정답과 최종 순위가 공개됩니다!
+            </div>
+        </section>
+
+        <!-- 5C. 진행자(호스트) 대형 실시간 점수판 & 영화 실시간 채팅 관제 화면 -->
+        <section id="view-host-scoreboard" class="hidden glass-card rounded-3xl p-6 sm:p-8 space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-800">
+                <div>
+                    <div class="flex items-center gap-2 mb-1">
+                        <span class="px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-400 text-xs font-black animate-pulse">● LIVE SCOREBOARD</span>
+                        <span id="host-live-cat-badge" class="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold">✝️ 성경</span>
+                        <span id="host-live-diff-badge" class="px-2.5 py-0.5 rounded-full bg-slate-800 text-amber-400 text-xs font-bold">🌱 쉬움</span>
+                    </div>
+                    <h2 class="text-2xl sm:text-3xl font-black text-white">실시간 점수 현황판</h2>
+                </div>
+                <div class="flex items-center gap-3 flex-wrap">
+                    <div id="host-finished-summary" class="px-4 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm font-bold text-slate-300">
+                        완료: <span class="text-emerald-400 font-black">0</span> / 0명
+                    </div>
+                    <button onclick="forceFinishQuiz()" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm shadow-lg">
+                        지금 마감 및 정답 공개
+                    </button>
+                </div>
+            </div>
+
+            <!-- [영화 모드 전용] 진행자 대형 문제 + 실시간 채팅 중계 패널 -->
+            <div id="host-movie-live-panel" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-4 p-4 rounded-2xl bg-slate-900/90 border border-amber-500/40">
+                <div class="space-y-2 text-center">
+                    <div class="flex items-center justify-between">
+                        <span id="host-movie-q-num" class="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-400 text-xs font-black">문제 1 / 10</span>
+                        <button id="btn-host-next" onclick="hostNextMovieQuestion()" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-amber-500/40 text-amber-300 text-xs font-bold">
+                            다음 문제로 넘기기 →
+                        </button>
+                    </div>
+                    <div id="host-movie-visual" class="rounded-xl overflow-hidden border border-slate-700"></div>
+                    <p id="host-movie-hint" class="text-sm font-bold text-white break-keep"></p>
+                    <button type="button" onclick="toggleHostAnswer()" class="px-3 py-1 rounded-lg bg-slate-800 border border-slate-600 text-slate-300 text-xs font-bold">🔑 정답 보기/숨기기 (진행자용)</button>
+                    <p id="host-movie-answer" class="hidden text-sm font-black text-amber-300"></p>
+                </div>
+                <div class="flex flex-col justify-between bg-slate-950/90 rounded-xl p-3 border border-slate-800">
+                    <div class="text-xs font-black text-amber-400 pb-2 border-b border-slate-800 flex justify-between">
+                        <span>💬 참가자 실시간 채팅창 (선착순 정답)</span>
+                        <span id="host-movie-winner-status" class="text-emerald-400">정답 대기 중...</span>
+                    </div>
+                    <div id="host-movie-chat-log" class="h-44 overflow-y-auto py-2 space-y-1.5 text-sm">
+                        <p class="text-xs text-slate-500 text-center py-4">참가자들이 스마트폰에서 입력한 채팅이 여기에 실시간으로 뜹니다.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 대형 실시간 점수판 리스트 -->
+            <div id="host-live-scoreboard-list" class="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+                <!-- 실시간 점수 카드 동적 생성 -->
+            </div>
+        </section>
+
+        <!-- 6. 최종 결과, 순위표 및 전체 문제 정답·해설 화면 -->
+        <section id="view-results" class="hidden glass-card rounded-3xl p-6 sm:p-10 space-y-8">
+            <div class="text-center space-y-2">
+                <span class="inline-block px-3 py-1 rounded-full bg-amber-500/20 text-amber-400 text-xs font-black">FINAL RESULTS & ANSWERS</span>
+                <h2 class="text-3xl sm:text-4xl font-black text-white">최종 순위 및 전체 정답 공개! 🎉</h2>
+                <p id="results-subtitle" class="text-sm text-slate-400">퀴즈 최종 결과와 문제별 정답 및 해설입니다.</p>
+            </div>
+
+            <!-- 최종 순위표 -->
+            <div class="space-y-3 max-w-2xl mx-auto">
+                <h3 class="text-lg font-black text-amber-400 flex items-center gap-2">🏆 최종 순위</h3>
+                <div id="final-leaderboard-list" class="space-y-2.5"></div>
+            </div>
+
+            <!-- 전체 문제 정답 및 해설 목록 -->
+            <div class="space-y-4 pt-4 border-t border-slate-800">
+                <h3 class="text-lg font-black text-white flex items-center gap-2">📖 출제 문제 전체 정답 및 해설</h3>
+                <div id="all-answers-review-list" class="space-y-3 max-h-[500px] overflow-y-auto pr-1"></div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-center gap-3 pt-4">
+                <button id="btn-retry-solo" onclick="startSoloTest(selectedCategory, selectedDifficulty)" class="hidden px-6 py-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-500/50 text-amber-300 font-black text-base shadow-lg">
+                    다시 풀어보기 🔄
+                </button>
+                <button onclick="resetToHome()" class="px-8 py-4 rounded-xl btn-gold text-slate-950 font-black text-base shadow-lg">
+                    처음 화면으로 돌아가기
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 커스텀 알림 토스트 (alert 대체) -->
+    <div id="toast-box" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl bg-slate-900 border border-amber-500/50 text-white text-sm font-bold shadow-2xl transition-all duration-300 opacity-0 pointer-events-none">
+        알림 메시지
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 카테고리(성경 / 영화 / 인물 / 초성영화) & 난이도 설정 및 문제 은행
+        // ==========================================
+        const CATEGORY_CONFIG = {
+            bible: {
+                id: 'bible',
+                label: '✝️ 성경 (개역개정)',
+                shortLabel: '✝️ 성경',
+                icon: '✝',
+                desc: '개역개정 성경 구절 진위 퀴즈',
+                prompt: '다음 문장은 성경(개역개정) 구절일까요?'
+            },
+            movie: {
+                id: 'movie',
+                label: '🎬 영화 장면 (채팅선착순)',
+                shortLabel: '🎬 영화장면',
+                icon: '🎬',
+                desc: '장면을 보고 채팅으로 가장 빨리 제목을 맞히는 게임',
+                prompt: '장면을 보고 영화 제목을 가장 빨리 채팅으로 입력하세요!'
+            },
+            person: {
+                id: 'person',
+                label: '👤 인물 퀴즈 (채팅선착순)',
+                shortLabel: '👤 인물퀴즈',
+                icon: '👤',
+                desc: '성경·역사·위인 힌트를 보고 인물 이름을 맞히는 게임',
+                prompt: '설명을 보고 어떤 인물인지 가장 빨리 채팅으로 입력하세요!'
+            },
+            chosung: {
+                id: 'chosung',
+                label: '🔠 초성 영화 (채팅선착순)',
+                shortLabel: '🔠 초성영화',
+                icon: '🔠',
+                desc: '초성과 힌트를 보고 영화 제목을 맞히는 초스피드 게임',
+                prompt: '초성을 보고 영화 제목을 가장 빨리 채팅으로 입력하세요!'
+            }
+        };
+
+        function isChatCategory(catKey) {
+            return catKey === 'movie' || catKey === 'person' || catKey === 'chosung';
+        }
+
+        const DIFFICULTY_CONFIG = {
+            easy: {
+                id: 'easy',
+                label: '🌱 쉬움',
+                count: 10,
+                timeLimit: 0,
+                points: 100,
+                penalty: 0,
+                desc: '10문제 · 제한시간 없음 · 문제당 100점'
+            },
+            medium: {
+                id: 'medium',
+                label: '🔥 중간',
+                count: 15,
+                timeLimit: 15,
+                points: 150,
+                penalty: 0,
+                desc: '15문제 · 문제당 15초 · 문제당 150점'
+            },
+            hard: {
+                id: 'hard',
+                label: '💀 어려움',
+                count: 20,
+                timeLimit: 8,
+                points: 200,
+                penalty: 50,
+                desc: '20문제 · 8초 초스피드 · 정답 +200 / 오답 -50점'
+            }
+        };
+
+        const QUESTION_BANK = {
+            bible: {
+                easy: [
+                    { text: "태초에 하나님이 천지를 창조하시니라", isBible: true, reference: "창세기 1장 1절 (개역개정)", explanation: "성경의 가장 첫 구절인 창세기 1장 1절 말씀입니다." },
+                    { text: "여호와는 나의 목자시니 내게 부족함이 없으리로다", isBible: true, reference: "시편 23편 1절 (개역개정)", explanation: "다윗의 시로 유명한 시편 23편 1절 말씀입니다." },
+                    { text: "하나님이 세상을 이처럼 사랑하사 독생자를 주셨으니", isBible: true, reference: "요한복음 3장 16절 (개역개정)", explanation: "복음의 핵심이 담긴 요한복음 3장 16절 말씀입니다." },
+                    { text: "내게 능력 주시는 자 안에서 내가 모든 것을 할 수 있느니라", isBible: true, reference: "빌립보서 4장 13절 (개역개정)", explanation: "사도 바울이 고백한 빌립보서 4장 13절 말씀입니다." },
+                    { text: "항상 기뻐하라 쉬지 말고 기도하라 범사에 감사하라", isBible: true, reference: "데살로니가전서 5장 16~18절 (개역개정)", explanation: "그리스도 예수 안에서 우리를 향하신 하나님의 뜻(살전 5:16-18)입니다." },
+                    { text: "구하라 그리하면 너희에게 주실 것이요 찾으라 그리하면 찾아낼 것이요", isBible: true, reference: "마태복음 7장 7절 (개역개정)", explanation: "산상수훈에 나오는 예수님의 가르침(마태복음 7장 7절)입니다." },
+                    { text: "수고하고 무거운 짐 진 자들아 다 내게로 오라 내가 너희를 쉬게 하리라", isBible: true, reference: "마태복음 11장 28절 (개역개정)", explanation: "예수님께서 초청하신 마태복음 11장 28절 말씀입니다." },
+                    { text: "주의 말씀은 내 발에 등이요 내 길에 빛이니이다", isBible: true, reference: "시편 119편 105절 (개역개정)", explanation: "시편 119편 105절에 기록된 말씀입니다." },
+                    { text: "너희는 먼저 그의 나라와 그의 의를 구하라", isBible: true, reference: "마태복음 6장 33절 (개역개정)", explanation: "마태복음 6장 33절 말씀입니다." },
+                    { text: "사랑은 오래 참고 사랑은 온유하며 시기하지 아니하며", isBible: true, reference: "고린도전서 13장 4절 (개역개정)", explanation: "사랑장이라 불리는 고린도전서 13장 4절 말씀입니다." },
+                    { text: "가는 말이 고와야 오는 말이 곱다", isBible: false, reference: "성경에 없는 말 (한국 속담)", explanation: "성경 말씀이 아닌 우리나라의 대표적인 전통 속담입니다." },
+                    { text: "일찍 일어나는 새가 벌레를 잡는다", isBible: false, reference: "성경에 없는 말 (서양 속담)", explanation: "성경 구절이 아니라 부지런함을 강조하는 서양 속담입니다." },
+                    { text: "천 리 길도 한 걸음부터 시작되느니라", isBible: false, reference: "성경에 없는 말 (노자 도덕경)", explanation: "성경이 아니라 동양 고전 《도덕경》에서 유래한 격언입니다." },
+                    { text: "티끌 모아 태산이 되느니라", isBible: false, reference: "성경에 없는 말 (한국 속담)", explanation: "성경 구절이 아닌 우리나라 속담입니다." }
+                ],
+                medium: [
+                    { text: "네 시작은 미약하였으나 네 나중은 심히 창대하리라", isBible: true, reference: "욥기 8장 7절 (개역개정)", explanation: "실제 개역개정 성경(욥기 8장 7절)에 있는 구절입니다." },
+                    { text: "하늘은 스스로 돕는 자를 돕느니라", isBible: false, reference: "성경에 없는 말 (서양 격언)", explanation: "성경 구절로 많이 착각하는 서양 격언입니다." },
+                    { text: "사람이 마음으로 자기의 길을 계획할지라도 그의 걸음을 인도하시는 이는 여호와시니라", isBible: true, reference: "잠언 16장 9절 (개역개정)", explanation: "개역개정 잠언 16장 9절에 기록된 실제 말씀입니다." },
+                    { text: "두 세 사람이 내 이름으로 모인 곳에는 나도 그들 중에 있느니라", isBible: true, reference: "마태복음 18장 20절 (개역개정)", explanation: "개역개정 마태복음 18장 20절에 기록된 예수님의 말씀입니다." },
+                    { text: "아내를 얻는 자는 복을 얻고 여호와께 은총을 받는 자니라", isBible: true, reference: "잠언 18장 22절 (개역개정)", explanation: "개역개정 잠언 18장 22절에 나오는 실제 성경 구절입니다." },
+                    { text: "누구든지 일하기 싫어하거든 먹지도 말게 하라", isBible: true, reference: "데살로니가후서 3장 10절 (개역개정)", explanation: "데살로니가후서 3장 10절에 기록된 사도 바울의 권면입니다." },
+                    { text: "마음의 즐거움은 양약이라도 심령의 근심은 뼈를 마르게 하느니라", isBible: true, reference: "잠언 17장 22절 (개역개정)", explanation: "개역개정 잠언 17장 22절의 실제 말씀입니다." },
+                    { text: "철 연장이 무디어졌는데 날을 갈지 아니하면 힘이 더 드느니라", isBible: true, reference: "전도서 10장 10절 (개역개정)", explanation: "개역개정 전도서 10장 10절에 실제로 나오는 지혜의 말씀입니다." },
+                    { text: "웃음은 마음의 보약이요 감사하는 입술은 영혼을 살찌우느니라", isBible: false, reference: "성경에 없는 말 (지어낸 문장)", explanation: "잠언 17장 22절을 변형하여 지어낸 문장입니다." },
+                    { text: "인내는 쓰나 그 열매는 지극히 달콤하리라", isBible: false, reference: "성경에 없는 말 (고전 격언)", explanation: "성경이 아니라 고대 철학자의 격언에서 유래한 말입니다." },
+                    { text: "작은 일에 충성하지 아니하는 자는 결코 큰일을 감당하지 못하느니라", isBible: false, reference: "성경에 없는 말 (변형된 문장)", explanation: "누가복음 16장 10절을 바꾼 문장입니다." },
+                    { text: "겸손은 모든 미덕의 어머니요 교만은 모든 죄악의 아버지니라", isBible: false, reference: "성경에 없는 말 (지어낸 문장)", explanation: "잠언의 대조법 형식을 빌려 지어낸 가짜 구절입니다." }
+                ],
+                hard: [
+                    { text: "이른 아침에 큰 소리로 자기 이웃을 축복하면 도리어 저주 같이 여기게 되리라", isBible: true, reference: "잠언 27장 14절 (개역개정)", explanation: "실제 개역개정 잠언 27장 14절에 있는 구절입니다." },
+                    { text: "그러므로 무엇이든지 남에게 대접을 받고자 하는 대로 너희도 남을 대접하라", isBible: true, reference: "마태복음 7장 12절 (개역개정)", explanation: "흔히 '황금률'이라 불리는 예수님의 가르침(마태복음 7장 12절)입니다." },
+                    { text: "너희는 뱀 같이 지혜롭고 비둘기 같이 순결하라", isBible: true, reference: "마태복음 10장 16절 (개역개정)", explanation: "예수님께서 제자들을 파송하시며 하신 실제 말씀입니다." },
+                    { text: "유순한 대답은 분노를 쉬게 하여도 과격한 말은 노를 격동하느니라", isBible: true, reference: "잠언 15장 1절 (개역개정)", explanation: "부드러운 말의 힘을 가르치는 잠언 15장 1절 말씀입니다." },
+                    { text: "너는 네 떡을 물 위에 던져라 여러 날 후에 도로 찾으리라", isBible: true, reference: "전도서 11장 1절 (개역개정)", explanation: "전도서 11장 1절에 실제로 기록된 말씀입니다." },
+                    { text: "돈은 일만 악의 뿌리가 되나니 이것을 탐내는 자들은 미혹을 받느니라", isBible: false, reference: "함정 문장! (디모데전서 6장 10절 변형)", explanation: "원문은 '돈을 사랑함이 일만 악의 뿌리가 되나니'(딤전 6:10)입니다. 돈 자체가 아니라 '돈을 사랑함'이 문제라고 말합니다." },
+                    { text: "너희 원수를 용서하며 너희를 핍박하는 자를 위하여 축복하라", isBible: false, reference: "함정 문장! (마태복음 5장 44절 변형)", explanation: "원문은 '너희 원수를 사랑하며 너희를 박해하는 자를 위하여 기도하라'(마 5:44)입니다." },
+                    { text: "주의 말씀은 내 발에 빛이요 내 길에 등불이니이다", isBible: false, reference: "함정 문장! (시편 119편 105절 변형)", explanation: "원문은 '내 발에 등이요 내 길에 빛이니이다'입니다." },
+                    { text: "믿음은 바라는 것들의 실상이요 보이지 않는 것들의 확증이니라", isBible: false, reference: "함정 문장! (히브리서 11장 1절 변형)", explanation: "원문은 '보이지 않는 것들의 증거니'(히 11:1)입니다." },
+                    { text: "무릇 지킬 만한 것보다 더욱 네 입술을 지키라 생명의 근원이 이에서 남이니라", isBible: false, reference: "함정 문장! (잠언 4장 23절 변형)", explanation: "원문은 '네 마음을 지키라'(잠 4:23)입니다." }
+                ]
+            },
+            movie: {
+                easy: [
+                    {
+                        title: "기생충",
+                        aliases: ["기생충", "parasite"],
+                        text: "힌트: 2019년 개봉 · 아카데미 4관왕 · “너는 다 계획이 있구나”",
+                        reference: "영화 장면 정답: 《기생충》 (2019)",
+                        explanation: "반지하 가족과 박 사장 네 가족의 만남을 그린 봉준호 감독의 작품입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><rect x="30" y="25" width="340" height="160" rx="14" fill="#1e293b" stroke="#f59e0b" stroke-width="2"/><text x="200" y="75" fill="#fbbf24" font-size="22" font-weight="900" text-anchor="middle">🍑 복숭아 알레르기 & 짜파구리</text><text x="200" y="112" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">“아들아, 너는 다 계획이 있구나”</text><text x="200" y="148" fill="#94a3b8" font-size="12" text-anchor="middle">반지하 창문 밖 소독차 연기</text></svg>`
+                    },
+                    {
+                        title: "범죄도시",
+                        aliases: ["범죄도시", "범죄도시1", "범죄도시2", "범죄도시3", "범죄도시4"],
+                        text: "힌트: 마동석 주연 · “진실의 방으로”, “혼자야? 어, 아직 싱글이야”",
+                        reference: "영화 장면 정답: 《범죄도시》",
+                        explanation: "괴물 형사 마석도의 통쾌한 맨주먹 액션 시리즈입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#18181b"/><text x="200" y="78" fill="#f87171" font-size="24" font-weight="900" text-anchor="middle">👊 “진실의 방으로”</text><text x="200" y="116" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">“내 누군지 아니?” / “어, 아직 싱글이야”</text><text x="200" y="152" fill="#a1a1aa" font-size="12" text-anchor="middle">금천서 강력반 형사 마석도</text></svg>`
+                    },
+                    {
+                        title: "타이타닉",
+                        aliases: ["타이타닉", "titanic"],
+                        text: "힌트: 1997년 개봉 · 뱃머리에서 두 팔을 벌린 명장면 · 빙산 충돌",
+                        reference: "영화 장면 정답: 《타이타닉》 (1997)",
+                        explanation: "초호화 여객선 타이타닉호에서 피어난 잭과 로즈의 운명적인 사랑 이야기입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0c4a6e"/><text x="200" y="78" fill="#7dd3fc" font-size="23" font-weight="900" text-anchor="middle">🚢 석양 아래 뱃머리에서 두 팔 벌리기</text><text x="200" y="116" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">“I'm the king of the world!” · 푸른 다이아몬드 목걸이</text><text x="200" y="152" fill="#bae6fd" font-size="12" text-anchor="middle">1912년 북대서양 초호화 여객선</text></svg>`
+                    },
+                    {
+                        title: "겨울왕국",
+                        aliases: ["겨울왕국", "frozen"],
+                        text: "힌트: 디즈니 애니메이션 · 얼음 궁전 · 눈사람 올라프",
+                        reference: "영화 장면 정답: 《겨울왕국》",
+                        explanation: "얼음 마법을 가진 언니 엘사와 동생 안나의 모험을 그린 디즈니 명작입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#172554"/><text x="200" y="78" fill="#93c5fd" font-size="23" font-weight="900" text-anchor="middle">❄️ 얼음 성 계단 & 눈사람 올라프</text><text x="200" y="116" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">“Let It Go~” · 아렌델 왕국의 두 자매</text><text x="200" y="152" fill="#bfdbfe" font-size="12" text-anchor="middle">당근 코를 가진 여름을 좋아하는 눈사람</text></svg>`
+                    },
+                    {
+                        title: "극한직업",
+                        aliases: ["극한직업"],
+                        text: "힌트: 2019년 개봉 · 마약반 형사들의 위장 창업 · 치킨 맛집",
+                        reference: "영화 장면 정답: 《극한직업》 (2019)",
+                        explanation: "잠복 수사를 위해 인수한 치킨집이 전국 맛집이 되어버린 코미디 영화입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#451a03"/><text x="200" y="78" fill="#fbbf24" font-size="22" font-weight="900" text-anchor="middle">🍗 “지금까지 이런 맛은 없었다”</text><text x="200" y="116" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">“이것은 갈비인가 통닭인가, 수원 왕갈비 통닭입니다”</text><text x="200" y="152" fill="#fde68a" font-size="12" text-anchor="middle">낮에는 치킨장사, 밤에는 잠복근무</text></svg>`
+                    },
+                    {
+                        title: "명량",
+                        aliases: ["명량"],
+                        text: "힌트: 2014년 개봉 · 최민식 주연 · 12척의 배로 330척 왜군 격파",
+                        reference: "영화 장면 정답: 《명량》 (2014)",
+                        explanation: "1597년 명량해전을 다룬 대한민국 역대 박스오피스 1위 영화입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><text x="200" y="78" fill="#38bdf8" font-size="22" font-weight="900" text-anchor="middle">⚓ “신에게는 아직 12척의 배가 남아있사옵니다”</text><text x="200" y="116" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">울돌목의 회오리 물살과 대장선</text><text x="200" y="152" fill="#94a3b8" font-size="12" text-anchor="middle">충무공 이순신 장군 해전</text></svg>`
+                    }
+                ],
+                medium: [
+                    {
+                        title: "인터스텔라",
+                        aliases: ["인터스텔라", "interstellar"],
+                        text: "힌트: 2014년 개봉 · 크리스토퍼 놀란 감독 · 책장 뒤 모스부호",
+                        reference: "영화 장면 정답: 《인터스텔라》 (2014)",
+                        explanation: "거대한 파도의 행성과 5차원 책장 공간 장면으로 유명한 SF 명작입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#090d16"/><text x="200" y="78" fill="#fbbf24" font-size="22" font-weight="900" text-anchor="middle">🪐 거대 블랙홀 가르강튀아 & 5차원 책장</text><text x="200" y="116" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">“우리는 답을 찾을 것이다, 늘 그랬듯이”</text><text x="200" y="152" fill="#94a3b8" font-size="12" text-anchor="middle">1시간이 지구 시간으로 7년인 물의 행성</text></svg>`
+                    },
+                    {
+                        title: "살인의추억",
+                        aliases: ["살인의추억"],
+                        text: "힌트: 2003년 개봉 · 봉준호 감독 · 비 오는 밤 라디오 신청곡",
+                        reference: "영화 장면 정답: 《살인의 추억》 (2003)",
+                        explanation: "송강호 배우의 마지막 카메라 정면 응시 엔딩으로 유명한 작품입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#1e293b"/><text x="200" y="78" fill="#38bdf8" font-size="22" font-weight="900" text-anchor="middle">🌧️ “밥은 먹고 다니냐?” · 비 오는 밤 기찻길</text><text x="200" y="116" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">붉은 옷과 라디오 〈우울한 편지〉</text><text x="200" y="152" fill="#94a3b8" font-size="12" text-anchor="middle">터널 앞 절규와 마지막 엔딩 눈빛</text></svg>`
+                    },
+                    {
+                        title: "베테랑",
+                        aliases: ["베테랑"],
+                        text: "힌트: 2015년 개봉 · 황정민·유아인 주연 · 맷돌 손잡이",
+                        reference: "영화 장면 정답: 《베테랑》 (2015)",
+                        explanation: "광역수사대 서도철 형사와 안하무인 재벌 3세 조태오의 대결을 그린 액션 영화입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#1f2937"/><text x="200" y="78" fill="#fbbf24" font-size="23" font-weight="900" text-anchor="middle">😤 “어이가 없네?”</text><text x="200" y="116" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">“우리가 돈이 없지 가오가 없냐!”</text><text x="200" y="152" fill="#d1d5db" font-size="12" text-anchor="middle">맷돌 손잡이(어이)를 설명하는 장면</text></svg>`
+                    },
+                    {
+                        title: "관상",
+                        aliases: ["관상"],
+                        text: "힌트: 2013년 개봉 · 송강호·이정재 주연 · 수양대군 등장씬",
+                        reference: "영화 장면 정답: 《관상》 (2013)",
+                        explanation: "천재 관상가 내경이 계유정난의 소용돌이에 휘말리는 사극 영화입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#291d12"/><text x="200" y="78" fill="#fbbf24" font-size="22" font-weight="900" text-anchor="middle">🐺 “내가 왕이 될 상인가?”</text><text x="200" y="116" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">사냥터에서 걸어 나오는 수양대군과 이리의 상</text><text x="200" y="152" fill="#fde68a" font-size="12" text-anchor="middle">파도만 보았지 바람을 보지 못했소</text></svg>`
+                    }
+                ],
+                hard: [
+                    {
+                        title: "쇼생크탈출",
+                        aliases: ["쇼생크탈출", "theshawshankredemption"],
+                        text: "힌트: 1994년 명작 · 성경책 속 작은 망치 · 폭우 속 두 팔 벌린 자유",
+                        reference: "영화 장면 정답: 《쇼생크 탈출》 (1994)",
+                        explanation: "19년간 성경책에 숨긴 작은 망치로 벽을 파서 탈옥에 성공하는 감동 명작입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#1e293b"/><text x="200" y="78" fill="#38bdf8" font-size="21" font-weight="900" text-anchor="middle">📖 성경책 속 숨겨진 작은 망치</text><text x="200" y="116" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">폭우 쏟아지는 밤 하수관 밖에서 두 팔 벌린 해방</text><text x="200" y="152" fill="#94a3b8" font-size="12" text-anchor="middle">앤디 듀프레인과 친구 레드</text></svg>`
+                    },
+                    {
+                        title: "헤어질결심",
+                        aliases: ["헤어질결심"],
+                        text: "힌트: 2022년 개봉 · 박찬욱 감독 · “마침내”, “붕괴”",
+                        reference: "영화 장면 정답: 《헤어질 결심》 (2022)",
+                        explanation: "형사 해준과 용의자 서래의 미묘한 감정을 그린 칸 영화제 감독상 수상작입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f292e"/><text x="200" y="78" fill="#2dd4bf" font-size="21" font-weight="900" text-anchor="middle">🌊 밀물 들어오는 바닷가 & 녹음기</text><text x="200" y="116" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">“내가 그렇게 나쁩니까?” / “마침내”</text><text x="200" y="152" fill="#99f6e4" font-size="12" text-anchor="middle">산과 바다, 그리고 미결 사건</text></svg>`
+                    },
+                    {
+                        title: "이터널선샤인",
+                        aliases: ["이터널선샤인"],
+                        text: "힌트: 2004년 개봉 · 아픈 연애 기억을 지워주는 회사 ‘라쿠나’",
+                        reference: "영화 장면 정답: 《이터널 선샤인》 (2004)",
+                        explanation: "조엘과 클레멘타인이 몬탁 해변의 얼음 위에서 별자리를 바라보는 장면으로 유명한 멜로 명작입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0c4a6e"/><text x="200" y="82" fill="#7dd3fc" font-size="21" font-weight="900" text-anchor="middle">❄️ 몬탁 해변의 얼음 위 별자리</text><text x="200" y="118" fill="#ffffff" font-size="14" font-weight="bold" text-anchor="middle">기억을 지울수록 더 선명해지는 사랑</text><text x="200" y="154" fill="#bae6fd" font-size="12" text-anchor="middle">파란 머리 클레멘타인 & 조엘</text></svg>`
+                    }
+                ]
+            },
+            person: {
+                easy: [
+                    {
+                        title: "다윗",
+                        aliases: ["다윗", "다윗왕"],
+                        text: "양을 치던 소년 목동으로 물맷돌 하나로 거인 골리앗을 쓰러뜨렸으며, 훗날 이스라엘의 제2대 왕이 된 인물!",
+                        reference: "성경 인물 · 다윗 (사무엘상 17장)",
+                        explanation: "시편의 많은 시를 지었으며 하나님께 '내 마음에 합한 자'라 불린 이스라엘의 왕입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#1e293b"/><text x="200" y="75" fill="#fbbf24" font-size="24" font-weight="900" text-anchor="middle">🪨 물맷돌과 수금의 왕</text><text x="200" y="115" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">“너는 칼과 창으로 내게 나아오거니와”</text><text x="200" y="152" fill="#94a3b8" font-size="12" text-anchor="middle">거인 골리앗을 물리친 목동 출신 왕</text></svg>`
+                    },
+                    {
+                        title: "이순신",
+                        aliases: ["이순신", "충무공", "이순신장군"],
+                        text: "임진왜란 당시 거북선과 학익진 전술로 한산도 대첩과 명량 해전을 승리로 이끈 조선의 명장!",
+                        reference: "한국사 위인 · 충무공 이순신",
+                        explanation: "23전 23승의 불패 신화를 세운 대한민국 대표 위인입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><text x="200" y="75" fill="#38bdf8" font-size="24" font-weight="900" text-anchor="middle">🐢 거북선 · 한산도 · 명량</text><text x="200" y="115" fill="#fde047" font-size="15" font-weight="bold" text-anchor="middle">“필사즉생 필생즉사 (죽고자 하면 살 것이다)”</text><text x="200" y="152" fill="#cbd5e1" font-size="12" text-anchor="middle">광화문 광장 동상의 주인공</text></svg>`
+                    },
+                    {
+                        title: "세종대왕",
+                        aliases: ["세종대왕", "세종", "이도"],
+                        text: "백성을 사랑하는 마음으로 훈민정음(한글)을 창제하고, 장영실과 함께 측우기·해시계를 만든 조선의 제4대 왕!",
+                        reference: "한국사 위인 · 세종대왕",
+                        explanation: "우리나라 1만 원권 지폐의 인물이자 한글을 창제한 성군입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#064e3b"/><text x="200" y="75" fill="#fde68a" font-size="24" font-weight="900" text-anchor="middle">📜 훈민정음 · 측우기 · 자격루</text><text x="200" y="115" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">“나랏말싸미 듕귁에 달아…”</text><text x="200" y="152" fill="#a7f3d0" font-size="12" text-anchor="middle">대한민국 1만 원권 지폐 속 인물</text></svg>`
+                    },
+                    {
+                        title: "모세",
+                        aliases: ["모세"],
+                        text: "이집트(애굽)에서 노예 생활을 하던 이스라엘 백성을 이끌고 지팡이로 홍해를 가른 지도자!",
+                        reference: "성경 인물 · 모세 (출애굽기)",
+                        explanation: "시내산에서 하나님께 십계명 돌판을 받은 위대한 선지자이자 지도자입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#172554"/><text x="200" y="75" fill="#38bdf8" font-size="24" font-weight="900" text-anchor="middle">🌊 지팡이로 갈라진 홍해와 십계명</text><text x="200" y="115" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">떨기나무 불꽃 가운데 부름받은 지도자</text><text x="200" y="152" fill="#93c5fd" font-size="12" text-anchor="middle">출애굽의 영도자</text></svg>`
+                    },
+                    {
+                        title: "에디슨",
+                        aliases: ["에디슨", "토머스에디슨"],
+                        text: "백열전구, 축음기, 영사기 등 1,000여 개가 넘는 발명품을 남긴 미국의 발명왕! “천재는 1%의 영감과 99%의 노력”",
+                        reference: "세계 위인 · 토머스 에디슨",
+                        explanation: "인류의 밤을 밝힌 백열전구 상용화와 전력 시스템을 구축한 발명가입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#27272a"/><text x="200" y="75" fill="#fde047" font-size="24" font-weight="900" text-anchor="middle">💡 백열전구 & 축음기 발명왕</text><text x="200" y="115" fill="#ffffff" font-size="14" font-weight="bold" text-anchor="middle">“천재는 1%의 영감과 99%의 노력으로 이루어진다”</text><text x="200" y="152" fill="#a1a1aa" font-size="12" text-anchor="middle">1,093개의 특허를 보유한 발명가</text></svg>`
+                    },
+                    {
+                        title: "노아",
+                        aliases: ["노아"],
+                        text: "하나님의 명령을 따라 잣나무로 거대한 방주를 짓고, 40주야 대홍수 속에서 가족과 동물들을 구한 의인!",
+                        reference: "성경 인물 · 노아 (창세기 6~9장)",
+                        explanation: "홍수가 끝난 뒤 하나님께서 무지개를 언약의 증표로 보여주신 인물입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0c4a6e"/><text x="200" y="75" fill="#fde047" font-size="24" font-weight="900" text-anchor="middle">🚢 40일 대홍수와 거대한 방주</text><text x="200" y="115" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">비둘기와 감람나무 새 잎사귀, 그리고 무지개</text><text x="200" y="152" fill="#bae6fd" font-size="12" text-anchor="middle">아라랏산에 머문 방주의 주인</text></svg>`
+                    },
+                    {
+                        title: "아인슈타인",
+                        aliases: ["아인슈타인", "알베르트아인슈타인"],
+                        text: "상대성 이론과 질량-에너지 등가원리(E=mc²)를 발표하고, 혀를 내민 사진으로 유명한 천재 물리학자!",
+                        reference: "세계 위인 · 알베르트 아인슈타인",
+                        explanation: "광전효과 규명으로 1921년 노벨 물리학상을 수상한 현대 물리학의 거장입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#1e1b4b"/><text x="200" y="75" fill="#a5b4fc" font-size="26" font-weight="900" text-anchor="middle">⚛️ E = mc² · 상대성 이론</text><text x="200" y="115" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">하얀 헝클어진 머리와 혀 내민 사진</text><text x="200" y="152" fill="#c7d2fe" font-size="12" text-anchor="middle">20세기 최고의 이론물리학자</text></svg>`
+                    },
+                    {
+                        title: "유관순",
+                        aliases: ["유관순", "유관순열사"],
+                        text: "1919년 3·1 운동 당시 충남 천안 아우내 장터에서 태극기를 나누어 주며 대한독립만세를 외친 독립운동가!",
+                        reference: "한국사 위인 · 유관순 열사",
+                        explanation: "이화학당 학생으로 만세운동을 주도하다 서대문형무소에서 순국한 열사입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#1f2937"/><text x="200" y="75" fill="#f87171" font-size="24" font-weight="900" text-anchor="middle">🇰🇷 1919년 아우내 장터 만세운동</text><text x="200" y="115" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">“내 손톱이 빠져 나가고 내 귀와 코가 잘려도…”</text><text x="200" y="152" fill="#d1d5db" font-size="12" text-anchor="middle">이화학당 출신 독립열사</text></svg>`
+                    },
+                    {
+                        title: "베드로",
+                        aliases: ["베드로", "시몬베드로"],
+                        text: "갈릴리 바다의 어부 출신으로 예수님의 수제자가 되었으며, 닭이 울기 전 예수님을 세 번 부인했던 제자!",
+                        reference: "성경 인물 · 사도 베드로",
+                        explanation: "“주는 그리스도시요 살아 계신 하나님의 아들이시니이다”라고 고백한 초대교회의 기둥입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#1e293b"/><text x="200" y="75" fill="#fbbf24" font-size="23" font-weight="900" text-anchor="middle">🎣 갈릴리 어부 출신 예수님 수제자</text><text x="200" y="115" fill="#ffffff" font-size="14" font-weight="bold" text-anchor="middle">“주는 그리스도시요 살아 계신 하나님의 아들이시니이다”</text><text x="200" y="152" fill="#94a3b8" font-size="12" text-anchor="middle">본명 시몬 · 반석이라는 뜻의 이름</text></svg>`
+                    },
+                    {
+                        title: "손흥민",
+                        aliases: ["손흥민"],
+                        text: "잉글랜드 프리미어리그(EPL) 토트넘 홋스퍼에서 주장을 맡았고, 아시아 선수 최초로 프리미어리그 득점왕(2021-22 시즌)에 오른 축구선수!",
+                        reference: "현대 인물 · 축구선수 손흥민",
+                        explanation: "푸스카스상 수상과 EPL 득점왕을 달성한 대한민국 축구 국가대표팀 주장입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#064e3b"/><text x="200" y="75" fill="#fde047" font-size="24" font-weight="900" text-anchor="middle">⚽ 아시아 최초 EPL 득점왕 · 등번호 7번</text><text x="200" y="115" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">찰칵 세리머니 & 70m 폭풍 드리블 푸스카스상</text><text x="200" y="152" fill="#a7f3d0" font-size="12" text-anchor="middle">대한민국 축구 국가대표팀 캡틴</text></svg>`
+                    }
+                ],
+                medium: [
+                    {
+                        title: "솔로몬",
+                        aliases: ["솔로몬", "솔로몬왕"],
+                        text: "하나님께 부귀영화 대신 '듣는 마음(지혜)'을 구하여, 한 아기를 두고 다투는 두 어머니의 진짜 엄마를 판결한 왕!",
+                        reference: "성경 인물 · 솔로몬 왕 (열왕기상 3장)",
+                        explanation: "잠언·전도서·아가를 기록하고 예루살렘 성전을 건축한 지혜의 왕입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#311042"/><text x="200" y="75" fill="#fde047" font-size="24" font-weight="900" text-anchor="middle">👑 일천번제와 지혜의 명판결</text><text x="200" y="115" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">두 어머니와 한 아기 재판 · 잠언의 저자</text><text x="200" y="152" fill="#e9d5ff" font-size="12" text-anchor="middle">다윗의 아들이자 이스라엘의 제3대 왕</text></svg>`
+                    },
+                    {
+                        title: "안중근",
+                        aliases: ["안중근", "안중근의사"],
+                        text: "1909년 중국 하얼빈 역에서 침략의 원흉 이토 히로부미를 저격하고 ‘코레아 우라(대한독립 만세)’를 외친 의사!",
+                        reference: "한국사 위인 · 안중근 의사",
+                        explanation: "단지동맹과 《동양평화론》 집필로 독립정신을 일깨운 의사입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#18181b"/><text x="200" y="75" fill="#f87171" font-size="24" font-weight="900" text-anchor="middle">✋ 1909년 하얼빈 역 의거</text><text x="200" y="115" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">“코레아 우라!” · 뤼순 감옥에서 남긴 유묵</text><text x="200" y="152" fill="#a1a1aa" font-size="12" text-anchor="middle">이토 히로부미를 처단한 독립운동가</text></svg>`
+                    },
+                    {
+                        title: "다니엘",
+                        aliases: ["다니엘"],
+                        text: "바벨론 포로 시절에도 하루 세 번 예루살렘을 향해 창문을 열고 기도하다가 사자굴에 던져졌으나 살아남은 선지자!",
+                        reference: "성경 인물 · 다니엘 (다니엘 6장)",
+                        explanation: "왕의 꿈을 해석하고 끝까지 신앙의 절개를 지킨 선지자입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#451a03"/><text x="200" y="75" fill="#fbbf24" font-size="24" font-weight="900" text-anchor="middle">🦁 사자굴 속에서도 살아남은 기도자</text><text x="200" y="115" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">하루 세 번 예루살렘을 향한 기도</text><text x="200" y="152" fill="#fde68a" font-size="12" text-anchor="middle">느부갓네살 왕의 꿈을 해석한 지혜자</text></svg>`
+                    },
+                    {
+                        title: "링컨",
+                        aliases: ["링컨", "에이브러햄링컨"],
+                        text: "미국 남북전쟁을 승리로 이끌며 노예 해방을 선언하고, “국민의, 국민에 의한, 국민을 위한 정부” 연설을 남긴 대통령!",
+                        reference: "세계 위인 · 에이브러햄 링컨",
+                        explanation: "통나무집에서 태어나 미국의 제16대 대통령이 된 정치가입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#1e293b"/><text x="200" y="75" fill="#38bdf8" font-size="23" font-weight="900" text-anchor="middle">🎩 노예 해방 선언 & 게티즈버그 연설</text><text x="200" y="115" fill="#ffffff" font-size="14" font-weight="bold" text-anchor="middle">“국민의, 국민에 의한, 국민을 위한 정부”</text><text x="200" y="152" fill="#94a3b8" font-size="12" text-anchor="middle">미국 제16대 대통령</text></svg>`
+                    },
+                    {
+                        title: "요셉",
+                        aliases: ["요셉"],
+                        text: "아버지 야곱에게 채색옷을 입어 형들의 시기를 받아 애굽에 종으로 팔렸으나, 훗날 애굽의 총리가 되어 가족을 구한 인물!",
+                        reference: "성경 인물 · 요셉 (창세기 37~50장)",
+                        explanation: "7년 풍년과 7년 흉년의 꿈을 해석해 애굽의 총리 대신이 되었습니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#1e1b4b"/><text x="200" y="75" fill="#fde047" font-size="23" font-weight="900" text-anchor="middle">🌾 채색옷 · 꿈의 해석자 · 애굽 총리</text><text x="200" y="115" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">일곱 살진 암소와 일곱 파리한 암소 꿈 해석</text><text x="200" y="152" fill="#c7d2fe" font-size="12" text-anchor="middle">야곱의 열한 번째 아들</text></svg>`
+                    },
+                    {
+                        title: "신사임당",
+                        aliases: ["신사임당"],
+                        text: "조선 중기의 화가이자 시인으로 《초충도》를 그렸으며, 율곡 이이의 어머니이자 대한민국 5만 원권 지폐의 인물!",
+                        reference: "한국사 위인 · 신사임당",
+                        explanation: "강원도 강릉 오죽헌에서 태어난 조선의 대표 예술가입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#3f2e18"/><text x="200" y="75" fill="#fde68a" font-size="24" font-weight="900" text-anchor="middle">🎨 오죽헌 · 초충도 · 5만 원권 인물</text><text x="200" y="115" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">풀과 벌레를 생생하게 그린 조선의 화가</text><text x="200" y="152" fill="#fcd34d" font-size="12" text-anchor="middle">율곡 이이의 어머니</text></svg>`
+                    },
+                    {
+                        title: "바울",
+                        aliases: ["바울", "사도바울", "사울"],
+                        text: "원래 예수 믿는 자들을 핍박하던 ‘사울’이었으나, 다메섹 도상에서 빛 가운데 예수님을 만난 뒤 이방인의 사도가 된 인물!",
+                        reference: "성경 인물 · 사도 바울",
+                        explanation: "로마서, 고린도전·후서, 빌립보서 등 신약성경의 많은 서신서를 기록했습니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#172554"/><text x="200" y="75" fill="#fde047" font-size="23" font-weight="900" text-anchor="middle">✉️ 다메섹 도상의 회심 & 3차 전도여행</text><text x="200" y="115" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">“나의 달려갈 길과 주 예수께 받은 사명”</text><text x="200" y="152" fill="#93c5fd" font-size="12" text-anchor="middle">신약 서신서 13권을 기록한 이방인의 사도</text></svg>`
+                    },
+                    {
+                        title: "장영실",
+                        aliases: ["장영실"],
+                        text: "관노 출신이었으나 뛰어난 손재주로 세종대왕에게 발탁되어 자격루(물시계), 앙부일구(해시계), 혼천의를 만든 과학자!",
+                        reference: "한국사 위인 · 장영실",
+                        explanation: "조선 세종 시대 과학기술의 황금기를 이끈 천재 발명가입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f292e"/><text x="200" y="75" fill="#2dd4bf" font-size="24" font-weight="900" text-anchor="middle">⏰ 자격루 · 앙부일구 · 혼천의</text><text x="200" y="115" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">물시계와 해시계를 만든 조선 최고의 과학자</text><text x="200" y="152" fill="#99f6e4" font-size="12" text-anchor="middle">세종대왕이 아낀 발명가</text></svg>`
+                    }
+                ],
+                hard: [
+                    {
+                        title: "삭개오",
+                        aliases: ["삭개오"],
+                        text: "여리고의 세리장으로 키가 작아 예수님을 보려고 돌무화과나무(뽕나무) 위에 올라갔다가 예수님을 집에 모신 인물!",
+                        reference: "성경 인물 · 삭개오 (누가복음 19장)",
+                        explanation: "소유의 절반을 가난한 자에게 주고 토색한 것은 네 갑절이나 갚겠다고 결단한 인물입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#064e3b"/><text x="200" y="75" fill="#fde047" font-size="23" font-weight="900" text-anchor="middle">🌳 돌무화과나무 위에 올라간 세리장</text><text x="200" y="115" fill="#ffffff" font-size="14" font-weight="bold" text-anchor="middle">“속히 내려오라 내가 오늘 네 집에 유하여야 하겠다”</text><text x="200" y="152" fill="#a7f3d0" font-size="12" text-anchor="middle">여리고 성에서 구원받은 부자 세리장</text></svg>`
+                    },
+                    {
+                        title: "정약용",
+                        aliases: ["정약용", "다산정약용", "다산"],
+                        text: "수원 화성 축조에 쓰인 ‘거중기’를 설계하고, 유배지 강진에서 《목민심서》와 《경세유표》를 저술한 조선의 실학자!",
+                        reference: "한국사 위인 · 다산 정약용",
+                        explanation: "조선 후기 실학을 집대성한 학자로 수원 화성 설계에 핵심 역할을 했습니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#1e293b"/><text x="200" y="75" fill="#38bdf8" font-size="23" font-weight="900" text-anchor="middle">🏗️ 수원 화성 거중기 & 목민심서</text><text x="200" y="115" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">호(號)는 다산(茶山) · 조선 실학의 집대성자</text><text x="200" y="152" fill="#94a3b8" font-size="12" text-anchor="middle">도르래 원리로 무거운 돌을 들어 올린 거중기</text></svg>`
+                    },
+                    {
+                        title: "기드온",
+                        aliases: ["기드온"],
+                        text: "하나님의 징표를 구하며 양털 뭉치 시험을 두 번 했고, 300명의 용사와 나팔·항아리·횃불만으로 미디안 대군을 물리친 사사!",
+                        reference: "성경 인물 · 사사 기드온 (사사기 6~7장)",
+                        explanation: "시냇가에서 손으로 물을 움켜 핥아 먹은 300명과 함께 승리한 이스라엘의 사사입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#3b1d42"/><text x="200" y="75" fill="#fde047" font-size="23" font-weight="900" text-anchor="middle">🏺 300 용사와 항아리 속 횃불</text><text x="200" y="115" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">이슬 젖은 양털 뭉치 시험 · 나팔 소리</text><text x="200" y="152" fill="#e9d5ff" font-size="12" text-anchor="middle">미디안 군대를 물리친 이스라엘의 사사</text></svg>`
+                    },
+                    {
+                        title: "허준",
+                        aliases: ["허준"],
+                        text: "선조의 명을 받아 동아시아 의학 백과사전인 《동의보감》을 편찬한 조선 최고의 어의(임금의 의사)!",
+                        reference: "한국사 위인 · 구암 허준",
+                        explanation: "유네스코 세계기록유산에 등재된 《동의보감》을 집필한 한의학의 거장입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#14332a"/><text x="200" y="75" fill="#34d399" font-size="24" font-weight="900" text-anchor="middle">🌿 유네스코 등재 의학서 《동의보감》</text><text x="200" y="115" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">선조와 광해군 시대의 명망 높은 어의</text><text x="200" y="152" fill="#a7f3d0" font-size="12" text-anchor="middle">백성을 위한 의학서를 남긴 명의</text></svg>`
+                    },
+                    {
+                        title: "에스더",
+                        aliases: ["에스더"],
+                        text: "페르시아 아하수에로 왕의 왕후가 되어, 하만의 계략으로 멸절 위기에 처한 유다 민족을 구하기 위해 “죽으면 죽으리이다” 외친 여인!",
+                        reference: "성경 인물 · 왕후 에스더 (에스더 4장)",
+                        explanation: "사촌 오빠 모르드개와 함께 3일 금식 기도 후 왕 앞에 나아가 민족을 구원했습니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#4c0519"/><text x="200" y="75" fill="#fde047" font-size="23" font-weight="900" text-anchor="middle">👸 “죽으면 죽으리이다”</text><text x="200" y="115" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">페르시아의 왕후 · 부림절의 유래</text><text x="200" y="152" fill="#fecdd3" font-size="12" text-anchor="middle">금식 기도 후 민족을 살린 믿음의 여인</text></svg>`
+                    },
+                    {
+                        title: "갈릴레이",
+                        aliases: ["갈릴레이", "갈릴레오", "갈릴레오갈릴레이"],
+                        text: "망원경으로 목성의 위성을 관측하고 지동설을 지지했으며, 재판정을 나오며 “그래도 지구는 돈다”고 말했다고 전해지는 과학자!",
+                        reference: "세계 위인 · 갈릴레오 갈릴레이",
+                        explanation: "근대 관측 천문학과 과학 혁명의 아버지로 불리는 이탈리아의 천문학자입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><text x="200" y="75" fill="#38bdf8" font-size="23" font-weight="900" text-anchor="middle">🔭 “그래도 지구는 돈다”</text><text x="200" y="115" fill="#ffffff" font-size="15" font-weight="bold" text-anchor="middle">천체 망원경과 지동설 · 피사의 사탑 실험</text><text x="200" y="152" fill="#94a3b8" font-size="12" text-anchor="middle">이탈리아의 천문학자이자 물리학자</text></svg>`
+                    }
+                ]
+            },
+            chosung: {
+                easy: [
+                    {
+                        title: "기생충",
+                        aliases: ["기생충"],
+                        text: "힌트: 2019년 아카데미 4관왕 · 봉준호 감독 · 송강호 주연",
+                        reference: "초성: ㄱ ㅅ ㅊ → 《기생충》",
+                        explanation: "반지하 가족과 부잣집 가족의 만남을 그린 봉준호 감독의 천만 영화입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><rect x="35" y="25" width="330" height="160" rx="16" fill="#1e293b" stroke="#f59e0b" stroke-width="3"/><text x="200" y="62" fill="#fbbf24" font-size="14" font-weight="bold" text-anchor="middle">🎬 영화 초성 퀴즈 (3글자)</text><text x="200" y="128" fill="#ffffff" font-size="52" font-weight="900" letter-spacing="16" text-anchor="middle">ㄱ ㅅ ㅊ</text><text x="200" y="165" fill="#94a3b8" font-size="12" text-anchor="middle">드라마 · 스릴러 (2019)</text></svg>`
+                    },
+                    {
+                        title: "범죄도시",
+                        aliases: ["범죄도시"],
+                        text: "힌트: 마동석 주연 · “진실의 방으로” · 대한민국 대표 액션 시리즈",
+                        reference: "초성: ㅂ ㅈ ㄷ ㅅ → 《범죄도시》",
+                        explanation: "괴물 형사 마석도의 통쾌한 액션 영화입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><rect x="35" y="25" width="330" height="160" rx="16" fill="#1e293b" stroke="#f59e0b" stroke-width="3"/><text x="200" y="62" fill="#fbbf24" font-size="14" font-weight="bold" text-anchor="middle">🎬 영화 초성 퀴즈 (4글자)</text><text x="200" y="128" fill="#ffffff" font-size="46" font-weight="900" letter-spacing="12" text-anchor="middle">ㅂ ㅈ ㄷ ㅅ</text><text x="200" y="165" fill="#94a3b8" font-size="12" text-anchor="middle">범죄 · 액션 시리즈</text></svg>`
+                    },
+                    {
+                        title: "겨울왕국",
+                        aliases: ["겨울왕국"],
+                        text: "힌트: 디즈니 애니메이션 · 엘사와 안나 · “Let It Go”",
+                        reference: "초성: ㄱ ㅇ ㅇ ㄱ → 《겨울왕국》",
+                        explanation: "아렌델 왕국의 자매 엘사와 안나의 모험을 그린 디즈니 명작입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><rect x="35" y="25" width="330" height="160" rx="16" fill="#1e293b" stroke="#f59e0b" stroke-width="3"/><text x="200" y="62" fill="#fbbf24" font-size="14" font-weight="bold" text-anchor="middle">🎬 영화 초성 퀴즈 (4글자)</text><text x="200" y="128" fill="#ffffff" font-size="46" font-weight="900" letter-spacing="12" text-anchor="middle">ㄱ ㅇ ㅇ ㄱ</text><text x="200" y="165" fill="#94a3b8" font-size="12" text-anchor="middle">애니메이션 · 뮤지컬</text></svg>`
+                    },
+                    {
+                        title: "극한직업",
+                        aliases: ["극한직업"],
+                        text: "힌트: 류승룡 주연 · 수원 왕갈비 통닭 · 천만 코미디 영화",
+                        reference: "초성: ㄱ ㅎ ㅈ ㅇ → 《극한직업》",
+                        explanation: "잠복수사 중 치킨집이 대박 난 마약반 형사들의 이야기입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><rect x="35" y="25" width="330" height="160" rx="16" fill="#1e293b" stroke="#f59e0b" stroke-width="3"/><text x="200" y="62" fill="#fbbf24" font-size="14" font-weight="bold" text-anchor="middle">🎬 영화 초성 퀴즈 (4글자)</text><text x="200" y="128" fill="#ffffff" font-size="46" font-weight="900" letter-spacing="12" text-anchor="middle">ㄱ ㅎ ㅈ ㅇ</text><text x="200" y="165" fill="#94a3b8" font-size="12" text-anchor="middle">코미디 · 액션 (2019)</text></svg>`
+                    },
+                    {
+                        title: "타이타닉",
+                        aliases: ["타이타닉"],
+                        text: "힌트: 레오나르도 디카프리오 주연 · 초호화 여객선 침몰 로맨스",
+                        reference: "초성: ㅌ ㅇ ㅌ ㄴ → 《타이타닉》",
+                        explanation: "1912년 북대서양 빙산 충돌 사고를 배경으로 한 제임스 카메론 감독의 명작입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><rect x="35" y="25" width="330" height="160" rx="16" fill="#1e293b" stroke="#f59e0b" stroke-width="3"/><text x="200" y="62" fill="#fbbf24" font-size="14" font-weight="bold" text-anchor="middle">🎬 영화 초성 퀴즈 (4글자)</text><text x="200" y="128" fill="#ffffff" font-size="46" font-weight="900" letter-spacing="12" text-anchor="middle">ㅌ ㅇ ㅌ ㄴ</text><text x="200" y="165" fill="#94a3b8" font-size="12" text-anchor="middle">로맨스 · 재난 (1997)</text></svg>`
+                    },
+                    {
+                        title: "부산행",
+                        aliases: ["부산행"],
+                        text: "힌트: 공유·마동석 주연 · KTX 열차 안 좀비 블록버스터",
+                        reference: "초성: ㅂ ㅅ ㅎ → 《부산행》",
+                        explanation: "서울역에서 출발한 부산행 KTX 안에서 벌어지는 좀비 재난 영화입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><rect x="35" y="25" width="330" height="160" rx="16" fill="#1e293b" stroke="#f59e0b" stroke-width="3"/><text x="200" y="62" fill="#fbbf24" font-size="14" font-weight="bold" text-anchor="middle">🎬 영화 초성 퀴즈 (3글자)</text><text x="200" y="128" fill="#ffffff" font-size="52" font-weight="900" letter-spacing="16" text-anchor="middle">ㅂ ㅅ ㅎ</text><text x="200" y="165" fill="#94a3b8" font-size="12" text-anchor="middle">액션 · 스릴러 (2016)</text></svg>`
+                    },
+                    {
+                        title: "어벤져스",
+                        aliases: ["어벤져스"],
+                        text: "힌트: 아이언맨 · 캡틴 아메리카 · 타노스 핑거 스냅",
+                        reference: "초성: ㅇ ㅂ ㅈ ㅅ → 《어벤져스》",
+                        explanation: "마블 시네마틱 유니버스(MCU) 히어로 총출동 시리즈입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><rect x="35" y="25" width="330" height="160" rx="16" fill="#1e293b" stroke="#f59e0b" stroke-width="3"/><text x="200" y="62" fill="#fbbf24" font-size="14" font-weight="bold" text-anchor="middle">🎬 영화 초성 퀴즈 (4글자)</text><text x="200" y="128" fill="#ffffff" font-size="46" font-weight="900" letter-spacing="12" text-anchor="middle">ㅇ ㅂ ㅈ ㅅ</text><text x="200" y="165" fill="#94a3b8" font-size="12" text-anchor="middle">SF · 슈퍼히어로</text></svg>`
+                    },
+                    {
+                        title: "해리포터",
+                        aliases: ["해리포터"],
+                        text: "힌트: 호그와트 마법학교 · 이마의 번개 흉터 · 퀴디치",
+                        reference: "초성: ㅎ ㄹ ㅍ ㅌ → 《해리 포터》",
+                        explanation: "J.K. 롤링 원작의 전 세계적 판타지 영화 시리즈입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><rect x="35" y="25" width="330" height="160" rx="16" fill="#1e293b" stroke="#f59e0b" stroke-width="3"/><text x="200" y="62" fill="#fbbf24" font-size="14" font-weight="bold" text-anchor="middle">🎬 영화 초성 퀴즈 (4글자)</text><text x="200" y="128" fill="#ffffff" font-size="46" font-weight="900" letter-spacing="12" text-anchor="middle">ㅎ ㄹ ㅍ ㅌ</text><text x="200" y="165" fill="#94a3b8" font-size="12" text-anchor="middle">판타지 · 모험</text></svg>`
+                    }
+                ],
+                medium: [
+                    {
+                        title: "인터스텔라",
+                        aliases: ["인터스텔라"],
+                        text: "힌트: 크리스토퍼 놀란 감독 · 블랙홀 가르강튀아 · 웜홀 우주 탐사",
+                        reference: "초성: ㅇ ㅌ ㅅ ㅌ ㄹ → 《인터스텔라》",
+                        explanation: "인류의 새 거주지를 찾기 위해 우주로 떠나는 SF 대작입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><rect x="35" y="25" width="330" height="160" rx="16" fill="#1e293b" stroke="#f59e0b" stroke-width="3"/><text x="200" y="62" fill="#fbbf24" font-size="14" font-weight="bold" text-anchor="middle">🎬 영화 초성 퀴즈 (5글자)</text><text x="200" y="128" fill="#ffffff" font-size="40" font-weight="900" letter-spacing="10" text-anchor="middle">ㅇ ㅌ ㅅ ㅌ ㄹ</text><text x="200" y="165" fill="#94a3b8" font-size="12" text-anchor="middle">SF · 우주 (2014)</text></svg>`
+                    },
+                    {
+                        title: "살인의추억",
+                        aliases: ["살인의추억"],
+                        text: "힌트: 봉준호 감독 · 송강호 주연 · “밥은 먹고 다니냐?”",
+                        reference: "초성: ㅅ ㅇ ㅇ ㅊ ㅇ → 《살인의 추억》",
+                        explanation: "1980년대 화성 연쇄살인사건을 다룬 명작입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><rect x="35" y="25" width="330" height="160" rx="16" fill="#1e293b" stroke="#f59e0b" stroke-width="3"/><text x="200" y="62" fill="#fbbf24" font-size="14" font-weight="bold" text-anchor="middle">🎬 영화 초성 퀴즈 (5글자)</text><text x="200" y="128" fill="#ffffff" font-size="40" font-weight="900" letter-spacing="10" text-anchor="middle">ㅅ ㅇ ㅇ ㅊ ㅇ</text><text x="200" y="165" fill="#94a3b8" font-size="12" text-anchor="middle">범죄 · 미스터리 (2003)</text></svg>`
+                    },
+                    {
+                        title: "서울의봄",
+                        aliases: ["서울의봄"],
+                        text: "힌트: 황정민·정우성 주연 · 1979년 12월 12일 군사반란",
+                        reference: "초성: ㅅ ㅇ ㅇ ㅂ → 《서울의 봄》",
+                        explanation: "2023년 개봉해 1,300만 관객을 동원한 현대사 영화입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><rect x="35" y="25" width="330" height="160" rx="16" fill="#1e293b" stroke="#f59e0b" stroke-width="3"/><text x="200" y="62" fill="#fbbf24" font-size="14" font-weight="bold" text-anchor="middle">🎬 영화 초성 퀴즈 (4글자)</text><text x="200" y="128" fill="#ffffff" font-size="46" font-weight="900" letter-spacing="12" text-anchor="middle">ㅅ ㅇ ㅇ ㅂ</text><text x="200" y="165" fill="#94a3b8" font-size="12" text-anchor="middle">드라마 · 현대사 (2023)</text></svg>`
+                    },
+                    {
+                        title: "신과함께",
+                        aliases: ["신과함께", "신과함께죄와벌"],
+                        text: "힌트: 주호민 웹툰 원작 · 하정우·차태현 주연 · 49일 동안 7개의 지옥 재판",
+                        reference: "초성: ㅅ ㄱ ㅎ ㄲ → 《신과함께》",
+                        explanation: "저승 삼차사와 망자 김자홍의 49일 지옥 재판을 그린 쌍천만 영화입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><rect x="35" y="25" width="330" height="160" rx="16" fill="#1e293b" stroke="#f59e0b" stroke-width="3"/><text x="200" y="62" fill="#fbbf24" font-size="14" font-weight="bold" text-anchor="middle">🎬 영화 초성 퀴즈 (4글자)</text><text x="200" y="128" fill="#ffffff" font-size="46" font-weight="900" letter-spacing="12" text-anchor="middle">ㅅ ㄱ ㅎ ㄲ</text><text x="200" y="165" fill="#94a3b8" font-size="12" text-anchor="middle">판타지 · 드라마 (2017)</text></svg>`
+                    },
+                    {
+                        title: "국제시장",
+                        aliases: ["국제시장"],
+                        text: "힌트: 황정민 주연 · 6·25 흥남철수부터 파독 광부·간호사까지 아버지의 일대기",
+                        reference: "초성: ㄱ ㅈ ㅅ ㅈ → 《국제시장》",
+                        explanation: "부산 국제시장 ‘꽃분이네’를 지키며 살아온 아버지 세대의 이야기입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><rect x="35" y="25" width="330" height="160" rx="16" fill="#1e293b" stroke="#f59e0b" stroke-width="3"/><text x="200" y="62" fill="#fbbf24" font-size="14" font-weight="bold" text-anchor="middle">🎬 영화 초성 퀴즈 (4글자)</text><text x="200" y="128" fill="#ffffff" font-size="46" font-weight="900" letter-spacing="12" text-anchor="middle">ㄱ ㅈ ㅅ ㅈ</text><text x="200" y="165" fill="#94a3b8" font-size="12" text-anchor="middle">드라마 · 가족 (2014)</text></svg>`
+                    },
+                    {
+                        title: "암살",
+                        aliases: ["암살"],
+                        text: "힌트: 전지현·이정재·하정우 주연 · 1933년 경성 친일파 암살 작전",
+                        reference: "초성: ㅇ ㅅ → 《암살》",
+                        explanation: "최동훈 감독의 일제강점기 독립군 액션 대작입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><rect x="35" y="25" width="330" height="160" rx="16" fill="#1e293b" stroke="#f59e0b" stroke-width="3"/><text x="200" y="62" fill="#fbbf24" font-size="14" font-weight="bold" text-anchor="middle">🎬 영화 초성 퀴즈 (2글자)</text><text x="200" y="128" fill="#ffffff" font-size="56" font-weight="900" letter-spacing="24" text-anchor="middle">ㅇ ㅅ</text><text x="200" y="165" fill="#94a3b8" font-size="12" text-anchor="middle">액션 · 시대극 (2015)</text></svg>`
+                    },
+                    {
+                        title: "베테랑",
+                        aliases: ["베테랑"],
+                        text: "힌트: 황정민·유아인 주연 · “어이가 없네?”, “우리가 돈이 없지 가오가 없냐?”",
+                        reference: "초성: ㅂ ㅌ ㄹ → 《베테랑》",
+                        explanation: "서도철 형사와 재벌 3세 조태오의 한판 승부를 그린 류승완 감독 영화입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><rect x="35" y="25" width="330" height="160" rx="16" fill="#1e293b" stroke="#f59e0b" stroke-width="3"/><text x="200" y="62" fill="#fbbf24" font-size="14" font-weight="bold" text-anchor="middle">🎬 영화 초성 퀴즈 (3글자)</text><text x="200" y="128" fill="#ffffff" font-size="52" font-weight="900" letter-spacing="16" text-anchor="middle">ㅂ ㅌ ㄹ</text><text x="200" y="165" fill="#94a3b8" font-size="12" text-anchor="middle">범죄 · 액션 (2015)</text></svg>`
+                    },
+                    {
+                        title: "인사이드아웃",
+                        aliases: ["인사이드아웃"],
+                        text: "힌트: 픽사 애니메이션 · 기쁨이, 슬픔이, 버럭이, 까칠이, 소심이",
+                        reference: "초성: ㅇ ㅅ ㅇ ㄷ ㅇ ㅇ → 《인사이드 아웃》",
+                        explanation: "머릿속 감정 컨트롤 본부의 다섯 감정을 의인화한 감동 애니메이션입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><rect x="35" y="25" width="330" height="160" rx="16" fill="#1e293b" stroke="#f59e0b" stroke-width="3"/><text x="200" y="62" fill="#fbbf24" font-size="14" font-weight="bold" text-anchor="middle">🎬 영화 초성 퀴즈 (6글자)</text><text x="200" y="128" fill="#ffffff" font-size="34" font-weight="900" letter-spacing="8" text-anchor="middle">ㅇ ㅅ ㅇ ㄷ ㅇ ㅇ</text><text x="200" y="165" fill="#94a3b8" font-size="12" text-anchor="middle">애니메이션 · 가족</text></svg>`
+                    }
+                ],
+                hard: [
+                    {
+                        title: "쇼생크탈출",
+                        aliases: ["쇼생크탈출"],
+                        text: "힌트: 1994년 명작 · 억울한 누명을 쓴 은행 부지점장의 19년 탈옥기",
+                        reference: "초성: ㅅ ㅅ ㅋ ㅌ ㅊ → 《쇼생크 탈출》",
+                        explanation: "영화 팬들에게 역대 최고의 감동 명작 중 하나로 손꼽히는 작품입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><rect x="35" y="25" width="330" height="160" rx="16" fill="#1e293b" stroke="#f59e0b" stroke-width="3"/><text x="200" y="62" fill="#fbbf24" font-size="14" font-weight="bold" text-anchor="middle">🎬 고난도 초성 퀴즈 (5글자)</text><text x="200" y="128" fill="#ffffff" font-size="40" font-weight="900" letter-spacing="10" text-anchor="middle">ㅅ ㅅ ㅋ ㅌ ㅊ</text><text x="200" y="165" fill="#94a3b8" font-size="12" text-anchor="middle">드라마 (1994)</text></svg>`
+                    },
+                    {
+                        title: "헤어질결심",
+                        aliases: ["헤어질결심"],
+                        text: "힌트: 박찬욱 감독 · 탕웨이·박해일 주연 · “마침내”",
+                        reference: "초성: ㅎ ㅇ ㅈ ㄱ ㅅ → 《헤어질 결심》",
+                        explanation: "칸 영화제 감독상을 수상한 수사 멜로 드라마입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><rect x="35" y="25" width="330" height="160" rx="16" fill="#1e293b" stroke="#f59e0b" stroke-width="3"/><text x="200" y="62" fill="#fbbf24" font-size="14" font-weight="bold" text-anchor="middle">🎬 고난도 초성 퀴즈 (5글자)</text><text x="200" y="128" fill="#ffffff" font-size="40" font-weight="900" letter-spacing="10" text-anchor="middle">ㅎ ㅇ ㅈ ㄱ ㅅ</text><text x="200" y="165" fill="#94a3b8" font-size="12" text-anchor="middle">멜로 · 미스터리 (2022)</text></svg>`
+                    },
+                    {
+                        title: "이터널선샤인",
+                        aliases: ["이터널선샤인"],
+                        text: "힌트: 짐 캐리·케이트 윈슬렛 주연 · 아픈 연애 기억을 지워주는 회사 ‘라쿠나’",
+                        reference: "초성: ㅇ ㅌ ㄴ ㅅ ㅅ ㅇ → 《이터널 선샤인》",
+                        explanation: "재개봉할 때마다 큰 사랑을 받는 로맨스 명작입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><rect x="35" y="25" width="330" height="160" rx="16" fill="#1e293b" stroke="#f59e0b" stroke-width="3"/><text x="200" y="62" fill="#fbbf24" font-size="14" font-weight="bold" text-anchor="middle">🎬 고난도 초성 퀴즈 (6글자)</text><text x="200" y="128" fill="#ffffff" font-size="34" font-weight="900" letter-spacing="8" text-anchor="middle">ㅇ ㅌ ㄴ ㅅ ㅅ ㅇ</text><text x="200" y="165" fill="#94a3b8" font-size="12" text-anchor="middle">로맨스 · SF (2004)</text></svg>`
+                    },
+                    {
+                        title: "택시운전사",
+                        aliases: ["택시운전사"],
+                        text: "힌트: 송강호·토마스 크레취만 주연 · 1980년 5월 광주로 향한 서울 택시기사",
+                        reference: "초성: ㅌ ㅅ ㅇ ㅈ ㅅ → 《택시운전사》",
+                        explanation: "독일 기자 위르겐 힌츠페터와 택시기사 김사복의 실화를 바탕으로 한 천만 영화입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><rect x="35" y="25" width="330" height="160" rx="16" fill="#1e293b" stroke="#f59e0b" stroke-width="3"/><text x="200" y="62" fill="#fbbf24" font-size="14" font-weight="bold" text-anchor="middle">🎬 고난도 초성 퀴즈 (5글자)</text><text x="200" y="128" fill="#ffffff" font-size="40" font-weight="900" letter-spacing="10" text-anchor="middle">ㅌ ㅅ ㅇ ㅈ ㅅ</text><text x="200" y="165" fill="#94a3b8" font-size="12" text-anchor="middle">드라마 · 현대사 (2017)</text></svg>`
+                    },
+                    {
+                        title: "왕의남자",
+                        aliases: ["왕의남자"],
+                        text: "힌트: 감우성·이준기·정진영 주연 · 조선 연산군 시대 광대 장생과 공길의 줄타기",
+                        reference: "초성: ㅇ ㅇ ㄴ ㅈ → 《왕의 남자》",
+                        explanation: "사극 최초로 천만 관객을 돌파한 이준익 감독의 대표작입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><rect x="35" y="25" width="330" height="160" rx="16" fill="#1e293b" stroke="#f59e0b" stroke-width="3"/><text x="200" y="62" fill="#fbbf24" font-size="14" font-weight="bold" text-anchor="middle">🎬 고난도 초성 퀴즈 (4글자)</text><text x="200" y="128" fill="#ffffff" font-size="46" font-weight="900" letter-spacing="12" text-anchor="middle">ㅇ ㅇ ㄴ ㅈ</text><text x="200" y="165" fill="#94a3b8" font-size="12" text-anchor="middle">사극 · 드라마 (2005)</text></svg>`
+                    },
+                    {
+                        title: "도둑들",
+                        aliases: ["도둑들"],
+                        text: "힌트: 김윤석·김혜수·이정재·전지현 주연 · 마카오 카지노의 다이아몬드 ‘태양의 눈물’",
+                        reference: "초성: ㄷ ㄷ ㄷ → 《도둑들》",
+                        explanation: "한국과 홍콩의 10인 도둑들이 펼치는 케이퍼 무비 천만 영화입니다.",
+                        svg: `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#0f172a"/><rect x="35" y="25" width="330" height="160" rx="16" fill="#1e293b" stroke="#f59e0b" stroke-width="3"/><text x="200" y="62" fill="#fbbf24" font-size="14" font-weight="bold" text-anchor="middle">🎬 고난도 초성 퀴즈 (3글자)</text><text x="200" y="128" fill="#ffffff" font-size="52" font-weight="900" letter-spacing="16" text-anchor="middle">ㄷ ㄷ ㄷ</text><text x="200" y="165" fill="#94a3b8" font-size="12" text-anchor="middle">범죄 · 액션 (2012)</text></svg>`
+                    }
+                ]
+            }
+        };
+
+        // ==========================================
+        // 2. 앱 전역 상태 및 실시간 P2P 통신(PeerJS)
+        // ==========================================
+        let peer = null;
+        let hostConn = null;
+        let clientConns = {};
+        let isP2PReady = false;
+
+        let currentRole = null;
+        let currentRoomCode = null;
+        let playerId = null;
+        let playerName = null;
+        let selectedCategory = 'bible';
+        let selectedDifficulty = 'easy';
+        let latestRoomData = null;
+
+        let activeQuestions = [];
+        let playerCurrentIndex = 0;
+        let playerAnswers = [];
+        let playerScore = 0;
+        let questionTimerInterval = null;
+        let questionTimeLeft = 0;
+
+        // 영화 라운드 동기화 상태
+        let movieCurrentIndex = 0;
+        let movieRoundWinner = null; // { name, title }
+        let movieChatMessages = [];
+
+        const PEER_PREFIX = "bible-movie-quiz-";
+
+        // ==========================================
+        // 실시간 통신: 무료 공용 MQTT 서버(WebSocket) 중계 방식
+        // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
+        // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
+        // ==========================================
+        const QUIZ_VER = '2026-12-mqtt-1';
+        const MQ_NS = 'biblequiz-9c1f/';
+        const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
+            'wss://broker.emqx.io:8084/mqtt',
+            'wss://broker.hivemq.com:8884/mqtt',
+            'wss://test.mosquitto.org:8081'
+        ];
+
+        function mqId() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); }
+
+        class MqEmitter {
+            constructor() { this._h = {}; }
+            on(e, f) { (this._h[e] = this._h[e] || []).push(f); return this; }
+            emit(e, ...a) { (this._h[e] || []).slice().forEach(f => { try { f(...a); } catch (err) { console.error(err); } }); }
+        }
+
+        class MqConn extends MqEmitter {
+            constructor(peer, side) {
+                super();
+                this.peer = peer; this.side = side;
+                this.open = false; this.id = null; this.b = null;
+                this.lastSeen = Date.now(); this.lastHost = Date.now();
+            }
+            send(msg) { this.peer._connSend(this, msg); }
+            close() { this.peer._connClose(this); }
+        }
+
+        class MqPeer extends MqEmitter {
+            constructor(id) {
+                super();
+                this.destroyed = false;
+                this.disconnected = false;
+                this._seen = []; this._seenSet = new Set();
+                this._timers = [];
+                if (typeof id === 'string' && id) {
+                    this.mode = 'host';
+                    this.code = id.slice(PEER_PREFIX.length);
+                    this.ns = MQ_NS + this.code;
+                    this.hid = mqId();
+                    this.conns = {};
+                    this.brokers = [];
+                    this.opened = false;
+                    this.collided = false;
+                    setTimeout(() => this._startHost(), 0);
+                } else {
+                    this.mode = 'client';
+                    this.cid = 'c' + mqId();
+                    this.conn = null;
+                    this.anyConnected = false;
+                    this._pending = null;
+                    setTimeout(() => { if (!this.destroyed) this.emit('open', this.cid); }, 0);
+                }
+            }
+
+            _dup(id) {
+                if (!id) return false;
+                if (this._seenSet.has(id)) return true;
+                this._seenSet.add(id); this._seen.push(id);
+                if (this._seen.length > 400) this._seenSet.delete(this._seen.shift());
+                return false;
+            }
+            _every(fn, ms) { const t = setInterval(fn, ms); this._timers.push(t); return t; }
+            _clearTimers() { this._timers.forEach(clearInterval); this._timers = []; }
+            _raw(b, topic, env, opts) {
+                try { if (b && b.c && b.ok !== false) b.c.publish(topic, JSON.stringify(env), opts || { qos: 1 }); } catch (e) {}
+            }
+            reconnect() { /* mqtt.js가 자동으로 재연결합니다 */ }
+
+            // ---------- 진행자(호스트) ----------
+            _startHost() {
+                if (this.destroyed) return;
+                const ns = this.ns;
+                this.brokers = BROKERS.map((url, idx) => {
+                    const b = { url, idx, ok: false, announced: false, checking: false, c: null };
+                    let c;
+                    try {
+                        c = mqtt.connect(url, {
+                            clientId: 'bqh_' + mqId(), clean: true, reconnectPeriod: 2000, connectTimeout: 8000, keepalive: 20,
+                            will: { topic: ns + '/up', payload: JSON.stringify({ up: 0 }), qos: 1, retain: true }
+                        });
+                    } catch (e) { return b; }
+                    b.c = c;
+                    c.on('connect', () => {
+                        if (this.destroyed) return;
+                        b.ok = true;
+                        c.subscribe([ns + '/up', ns + '/h'], { qos: 1 });
+                        if (!b.announced) {
+                            // 같은 방 번호를 쓰는 진행자가 이미 있는지 먼저 확인한 뒤 방을 알립니다
+                            b.checking = true;
+                            setTimeout(() => {
+                                if (this.destroyed || !b.ok) return;
+                                b.checking = false;
+                                if (!this.collided) this._announce(b);
+                            }, 1100);
+                        } else {
+                            this._announce(b); // 재연결 시 다시 알림
+                        }
+                        this._updateState();
+                    });
+                    const down = () => { b.ok = false; this._updateState(); };
+                    c.on('close', down);
+                    c.on('offline', down);
+                    c.on('error', () => {});
+                    c.on('message', (topic, payload) => this._hostMsg(b, topic, payload));
+                    return b;
+                });
+                this._every(() => this._hostTick(), 5000);
+                setTimeout(() => {
+                    if (!this.destroyed && !this.opened && !this.collided) this.emit('error', { type: 'server-error' });
+                }, 12000);
+            }
+            _announce(b) {
+                b.announced = true;
+                try { b.c.publish(this.ns + '/up', JSON.stringify({ up: 1, h: this.hid, t: Date.now() }), { qos: 1, retain: true }); } catch (e) {}
+                if (!this.opened) { this.opened = true; this.emit('open', this.code); }
+            }
+            _updateState() {
+                if (this.destroyed || this.mode !== 'host') return;
+                const anyOk = this.brokers.some(b => b.ok && b.announced);
+                if (!anyOk && this.opened && !this.disconnected) { this.disconnected = true; this.emit('disconnected'); }
+                else if (anyOk && this.disconnected) { this.disconnected = false; this.emit('open', this.code); }
+            }
+            _hostMsg(b, topic, payload) {
+                if (this.destroyed) return;
+                let env; try { env = JSON.parse(payload.toString()); } catch (e) { return; }
+                if (!env || typeof env !== 'object') return;
+                if (topic === this.ns + '/up') {
+                    if (b.checking && env.up === 1 && env.h !== this.hid && !this.collided) {
+                        this.collided = true;
+                        this.emit('error', { type: 'unavailable-id' });
+                    }
+                    return;
+                }
+                if (topic !== this.ns + '/h') return;
+                if (this._dup(env.i)) return;
+                const cid = env.c;
+                if (!cid) return;
+                let conn = this.conns[cid];
+                if (!conn) {
+                    const isJoin = env.t === 'm' && env.d && env.d.type === 'JOIN';
+                    if (!isJoin) {
+                        // 모르는 참가자(연결이 한 번 끊겼던 사람 등)의 메시지 → 다시 입장하도록 알려줌
+                        if (env.t !== 'bye') this._raw(b, this.ns + '/c/' + cid, { i: mqId(), t: 'bye' });
+                        return;
+                    }
+                    conn = new MqConn(this, 'host');
+                    conn.id = cid; conn.open = true; conn.b = b;
+                    this.conns[cid] = conn;
+                    this.emit('connection', conn);
+                }
+                conn.b = b;
+                conn.lastSeen = Date.now();
+                if (env.t === 'm') conn.emit('data', env.d);
+                else if (env.t === 'bye') this._dropConn(conn, false);
+            }
+            _hostTick() {
+                const now = Date.now();
+                this.brokers.forEach(b => {
+                    if (b.ok) this._raw(b, this.ns + '/all', { i: mqId(), t: 'hb' }, { qos: 0 });
+                });
+                Object.values(this.conns).forEach(conn => { if (now - conn.lastSeen > 20000) this._dropConn(conn, false); });
+            }
+            _dropConn(conn, sendBye) {
+                if (this.conns[conn.id] === conn) delete this.conns[conn.id];
+                if (!conn.open) return;
+                conn.open = false;
+                if (sendBye) this._raw(conn.b, this.ns + '/c/' + conn.id, { i: mqId(), t: 'bye' });
+                conn.emit('close');
+            }
+            broadcast(payload) {
+                const env = { i: mqId(), t: 'm', d: payload };
+                this.brokers.forEach(b => { if (b.ok) this._raw(b, this.ns + '/all', env); });
+            }
+
+            // ---------- 참가자(클라이언트) ----------
+            connect(target) {
+                const code = String(target).slice(PEER_PREFIX.length);
+                this.code = code;
+                this.ns = MQ_NS + code;
+                const conn = new MqConn(this, 'client');
+                this.conn = conn;
+                this.anyConnected = false;
+                setTimeout(() => this._clientTry(conn, 0), 0);
+                return conn;
+            }
+            _clientTry(conn, idx) {
+                if (this.destroyed || this.conn !== conn) return;
+                if (idx >= BROKERS.length) {
+                    this.emit('error', { type: this.anyConnected ? 'peer-unavailable' : 'network' });
+                    return;
+                }
+                const ns = this.ns, url = BROKERS[idx];
+                const b = { c: null, ok: true, idx };
+                let done = false, subOk = false, upSeen = false, c = null, connTm = null, upTm = null;
+
+                const fail = () => {
+                    if (done) return;
+                    done = true;
+                    clearTimeout(connTm); clearTimeout(upTm);
+                    try { if (c) c.end(true); } catch (e) {}
+                    this._clientTry(conn, idx + 1);
+                };
+                const ready = () => {
+                    if (done || this.destroyed || !subOk || !upSeen) return;
+                    done = true;
+                    clearTimeout(connTm); clearTimeout(upTm);
+                    conn.b = b; conn.open = true; conn.lastHost = Date.now();
+                    this._every(() => { if (conn.open) this._raw(b, ns + '/h', { i: mqId(), c: this.cid, t: 'hb' }); }, 5000);
+                    this._every(() => { if (conn.open && Date.now() - conn.lastHost > 22000) this._clientClose(conn, false); }, 5000);
+                    conn.emit('open');
+                };
+
+                connTm = setTimeout(fail, 7000);
+                try {
+                    c = mqtt.connect(url, { clientId: 'bqc_' + this.cid + '_' + idx, clean: true, reconnectPeriod: 0, connectTimeout: 6000, keepalive: 20 });
+                } catch (e) { fail(); return; }
+                b.c = c;
+                this._pending = c;
+
+                c.on('connect', () => {
+                    if (done) return;
+                    this.anyConnected = true;
+                    clearTimeout(connTm);
+                    upTm = setTimeout(fail, 2500); // 이 서버에 진행자가 없으면 다음 서버를 시도
+                    c.subscribe([ns + '/up', ns + '/c/' + this.cid, ns + '/all'], { qos: 1 }, (err) => {
+                        if (err) { fail(); return; }
+                        subOk = true; ready();
+                    });
+                });
+                c.on('error', () => { if (!done) fail(); });
+                c.on('close', () => {
+                    if (conn.open && conn.b === b) this._clientClose(conn, false);
+                    else if (!done) fail();
+                });
+                c.on('message', (topic, payload) => {
+                    let env; try { env = JSON.parse(payload.toString()); } catch (e) { return; }
+                    if (!env || typeof env !== 'object') return;
+                    if (topic === ns + '/up') {
+                        if (env.up === 1) { upSeen = true; conn.lastHost = Date.now(); ready(); }
+                        else if (env.up === 0 && conn.open) this._clientClose(conn, false);
+                        return;
+                    }
+                    if (this._dup(env.i)) return;
+                    conn.lastHost = Date.now();
+                    if (!conn.open) return;
+                    if (env.t === 'm') conn.emit('data', env.d);
+                    else if (env.t === 'bye') this._clientClose(conn, false);
+                });
+            }
+            _clientClose(conn, sendBye) {
+                if (!conn.open) return;
+                conn.open = false;
+                if (sendBye && conn.b) this._raw(conn.b, this.ns + '/h', { i: mqId(), c: this.cid, t: 'bye' });
+                this._clearTimers();
+                const c = conn.b && conn.b.c;
+                if (c) setTimeout(() => { try { c.end(true); } catch (e) {} }, sendBye ? 200 : 0);
+                conn.emit('close');
+            }
+
+            // ---------- 공통 ----------
+            _connSend(conn, msg) {
+                if (!conn.open) return;
+                if (conn.side === 'host') this._raw(conn.b, this.ns + '/c/' + conn.id, { i: mqId(), t: 'm', d: msg });
+                else this._raw(conn.b, this.ns + '/h', { i: mqId(), c: this.cid, t: 'm', d: msg });
+            }
+            _connClose(conn) {
+                if (conn.side === 'host') this._dropConn(conn, true);
+                else this._clientClose(conn, true);
+            }
+            destroy() {
+                if (this.destroyed) return;
+                this.destroyed = true;
+                this._clearTimers();
+                if (this.mode === 'host') {
+                    this.brokers.forEach(b => {
+                        try {
+                            // 내가 알린 방만 닫음 (번호가 겹친 다른 진행자의 방은 건드리지 않음)
+                            if (b.ok && b.announced && !this.collided && b.c) {
+                                b.c.publish(this.ns + '/up', JSON.stringify({ up: 0 }), { qos: 1, retain: true });
+                            }
+                            setTimeout(() => { try { if (b.c) b.c.end(false); } catch (e) {} }, 300); // 정상 종료: 유언 메시지 발사 안 됨
+                        } catch (e) {}
+                    });
+                    Object.values(this.conns).forEach(cn => { cn.open = false; });
+                } else {
+                    const cn = this.conn;
+                    if (cn && cn.open) {
+                        cn.open = false;
+                        this._raw(cn.b, this.ns + '/h', { i: mqId(), c: this.cid, t: 'bye' });
+                    }
+                    const cs = [this._pending, cn && cn.b && cn.b.c].filter(Boolean);
+                    setTimeout(() => cs.forEach(c => { try { c.end(true); } catch (e) {} }), 200);
+                }
+            }
+        }
+
+        function makePeer(id) {
+            return id ? new MqPeer(id) : new MqPeer();
+        }
+
+        // 문제(SVG 포함)는 용량이 커서 번호만 보내고, 참가자 쪽에서 같은 문제 은행으로 복원합니다.
+        function wireRoomData() {
+            const d = Object.assign({}, latestRoomData);
+            if (d.questions && d.questions.length) {
+                const pool = (QUESTION_BANK[d.category] || {})[d.difficulty] || [];
+                const idxs = d.questions.map(q => pool.indexOf(q));
+                if (idxs.every(i => i >= 0)) {
+                    d.qref = idxs;
+                    delete d.questions;
+                }
+            }
+            return d;
+        }
+
+        function resolveWireRoom(rd) {
+            if (rd && rd.qref) {
+                const pool = (QUESTION_BANK[rd.category] || {})[rd.difficulty] || [];
+                rd.questions = rd.qref.map(i => pool[i]).filter(Boolean);
+                if (rd.questions.length !== rd.qref.length) {
+                    showToast('문제 목록이 달라요. 페이지를 새로고침한 뒤 다시 입장해주세요.');
+                }
+                delete rd.qref;
+            }
+            return rd;
+        }
+
+        let blockedIds = {};
+        let customBaseUrl = '';
+        let joinTimeout = null;
+        let reconnectTimer = null;
+        let reconnectAttempts = 0;
+        let unavailableCount = 0;
+        let joining = false;
+        let leavingIntentionally = false;
+        let hostOpenedOnce = false;
+        let wakeLock = null;
+        let homeConfirmUntil = 0;
+        let hostAnswerShownIndex = -1;
+
+        function escapeHtml(str) {
+            return String(str == null ? '' : str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        function sanitizeId(id) {
+            return String(id || '').replace(/[^a-zA-Z0-9_\-]/g, '').slice(0, 60);
+        }
+
+        function saveSession() {
+            try { sessionStorage.setItem('quizSession', JSON.stringify({ code: currentRoomCode, name: playerName, id: playerId })); } catch (e) {}
+        }
+        function loadSession() {
+            try { return JSON.parse(sessionStorage.getItem('quizSession') || 'null'); } catch (e) { return null; }
+        }
+        function clearSession() {
+            try { sessionStorage.removeItem('quizSession'); } catch (e) {}
+        }
+
+        async function requestWakeLock() {
+            try {
+                if ('wakeLock' in navigator && !wakeLock) {
+                    wakeLock = await navigator.wakeLock.request('screen');
+                    wakeLock.addEventListener('release', () => { wakeLock = null; });
+                }
+            } catch (e) {}
+        }
+        function releaseWakeLock() {
+            try { if (wakeLock) wakeLock.release(); } catch (e) {}
+            wakeLock = null;
+        }
+
+        function setConnBadge(text, isReady, isError) {
+            isP2PReady = !!isReady;
+            const badge = document.getElementById('connection-badge');
+            if (!badge) return;
+            const dot = isError ? 'bg-rose-400' : (isReady ? 'bg-emerald-400' : 'bg-amber-400');
+            const color = isError ? 'text-rose-300' : (isReady ? 'text-emerald-400' : 'text-amber-300');
+            badge.innerHTML = `<span class="w-2 h-2 rounded-full ${dot}"></span> ${escapeHtml(text)}`;
+            badge.className = `px-3 py-1 rounded-full text-xs font-medium bg-slate-800 ${color} border border-slate-700 flex items-center gap-1.5`;
+        }
+
+        function getRoomCodeFromUrl() {
+            try {
+                const q = new URLSearchParams(window.location.search).get('room');
+                if (q) return q.replace(/\D/g, '').slice(0, 4);
+                const m = window.location.hash.match(/room-?(\d{4})/i);
+                if (m) return m[1];
+            } catch (e) {}
+            return '';
+        }
+
+        function initApp() {
+            setConnBadge("대기 중", false);
+            const joinCode = getRoomCodeFromUrl();
+            ['input-room-code', 'input-player-name'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.addEventListener('keydown', (e) => { if (e.key === 'Enter') joinRoom(); });
+            });
+            if (joinCode.length === 4) {
+                document.getElementById('input-room-code').value = joinCode;
+                showJoinView();
+                const saved = loadSession();
+                if (saved && saved.code === joinCode && saved.name) {
+                    document.getElementById('input-player-name').value = saved.name;
+                    joinRoom(); // 새로고침/화면 꺼짐 후 자동 재입장
+                } else {
+                    setTimeout(() => { const n = document.getElementById('input-player-name'); if (n) n.focus(); }, 100);
+                }
+            }
+        }
+
+        function requestHome() {
+            const inRoom = currentRole === 'host' || currentRole === 'player';
+            if (inRoom && Date.now() > homeConfirmUntil) {
+                homeConfirmUntil = Date.now() + 3000;
+                showToast(currentRole === 'host' ? '⚠️ 한 번 더 누르면 방이 닫히고 모두 퇴장됩니다' : '⚠️ 한 번 더 누르면 방에서 나갑니다');
+                return;
+            }
+            resetToHome();
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast-box');
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            toast.classList.add('opacity-100');
+            setTimeout(() => {
+                toast.classList.remove('opacity-100');
+                toast.classList.add('opacity-0');
+            }, 2800);
+        }
+
+        function switchView(viewId) {
+            const views = [
+                'view-home',
+                'view-join',
+                'view-host-lobby',
+                'view-player-lobby',
+                'view-player-quiz',
+                'view-player-submitted',
+                'view-host-scoreboard',
+                'view-results'
+            ];
+            views.forEach(v => {
+                const el = document.getElementById(v);
+                if (el) el.classList.add('hidden');
+            });
+            document.getElementById(viewId).classList.remove('hidden');
+        }
+
+        function resetToHome(keepSession) {
+            leavingIntentionally = true;
+            clearInterval(questionTimerInterval);
+            clearTimeout(joinTimeout);
+            clearTimeout(reconnectTimer);
+            if (currentRole === 'host') {
+                broadcastCustomPayload({ type: 'ROOM_CLOSED' });
+            }
+            const oldPeer = peer;
+            peer = null;
+            if (oldPeer) {
+                setTimeout(() => { try { oldPeer.destroy(); } catch (e) {} }, 300);
+            }
+            if (!keepSession) clearSession();
+            releaseWakeLock();
+            joining = false;
+            reconnectAttempts = 0;
+            unavailableCount = 0;
+            hostOpenedOnce = false;
+            hostConn = null;
+            clientConns = {};
+            blockedIds = {};
+            currentRole = null;
+            currentRoomCode = null;
+            latestRoomData = null;
+            activeQuestions = [];
+            playerCurrentIndex = 0;
+            playerAnswers = [];
+            playerScore = 0;
+            movieCurrentIndex = 0;
+            movieRoundWinner = null;
+            movieChatMessages = [];
+            setConnBadge("대기 중", false);
+            setJoinButtonBusy(false);
+            showJoinStatus('');
+            document.getElementById('header-icon').textContent = '✝';
+            document.getElementById('solo-diff-switcher').classList.add('hidden');
+            switchView('view-home');
+        }
+
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function pickQuestionsForGame(catKey, diffKey) {
+            const catBank = QUESTION_BANK[catKey] || QUESTION_BANK.bible;
+            const pool = catBank[diffKey] || catBank.easy;
+            const targetCount = Math.min(DIFFICULTY_CONFIG[diffKey].count, pool.length);
+            return shuffleArray(pool).slice(0, targetCount);
+        }
+
+        function normalizeTitle(str) {
+            return (str || '').toLowerCase().replace(/[^a-z0-9가-힣]/g, '');
+        }
+
+        function checkMovieAnswer(input, q) {
+            const clean = normalizeTitle(input);
+            if (!clean) return false;
+            const targets = [q.title, ...(q.aliases || [])].map(normalizeTitle).filter(Boolean);
+            // 정확히 일치하거나, 3글자 이상 제목이 짧은 문장 안에 들어 있으면 정답 ("기생충이요", "영화 기생충")
+            return targets.some(t => clean === t || (t.length >= 3 && clean.length <= t.length + 6 && clean.includes(t)));
+        }
+
+        // ==========================================
+        // 2-1. 혼자 바로 시험하기 (SOLO TEST MODE)
+        // ==========================================
+        function startSoloTest(catKey, diffKey) {
+            selectedCategory = catKey || 'bible';
+            selectedDifficulty = diffKey || 'easy';
+            currentRole = 'solo';
+            playerId = 'solo_player';
+            playerName = '나 (테스트)';
+
+            const catConfig = CATEGORY_CONFIG[selectedCategory];
+            const gameQuestions = pickQuestionsForGame(selectedCategory, selectedDifficulty);
+            activeQuestions = gameQuestions;
+            playerCurrentIndex = 0;
+            playerAnswers = [];
+            playerScore = 0;
+            movieCurrentIndex = 0;
+            movieRoundWinner = null;
+            movieChatMessages = [];
+
+            latestRoomData = {
+                roomCode: 'SOLO',
+                category: selectedCategory,
+                difficulty: selectedDifficulty,
+                status: 'playing',
+                questions: gameQuestions,
+                players: {
+                    [playerId]: {
+                        name: playerName,
+                        score: 0,
+                        progress: 0,
+                        total: gameQuestions.length,
+                        finished: false
+                    }
+                }
+            };
+
+            document.getElementById('header-icon').textContent = catConfig.icon;
+            const switcher = document.getElementById('solo-diff-switcher');
+            switcher.classList.remove('hidden');
+            ['easy', 'medium', 'hard'].forEach(k => {
+                const b = document.getElementById(`solo-diff-${k}`);
+                if (b) {
+                    b.className = k === selectedDifficulty
+                        ? "px-2.5 py-1 rounded-lg text-xs font-black bg-amber-500 text-slate-950"
+                        : "px-2.5 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white";
+                }
+            });
+
+            renderPlayerCurrentQuestion();
+            switchView('view-player-quiz');
+            showToast(`${catConfig.label} (${DIFFICULTY_CONFIG[selectedDifficulty].label}) 체험을 시작합니다!`);
+        }
+
+        // ==========================================
+        // 3. 호스트: 방 생성, 주제/난이도 선택, 추방
+        // ==========================================
+        function selectCategory(catKey) {
+            selectedCategory = catKey;
+            const cat = CATEGORY_CONFIG[catKey];
+            document.getElementById('category-desc-badge').textContent = cat.desc;
+            document.getElementById('header-icon').textContent = cat.icon;
+
+            ['bible', 'movie', 'person', 'chosung'].forEach(key => {
+                const btn = document.getElementById(`cat-btn-${key}`);
+                if (!btn) return;
+                if (key === catKey) {
+                    btn.className = "p-3 rounded-xl border-2 border-amber-500 bg-amber-500/20 text-white font-black text-sm transition-all flex items-center justify-center gap-2";
+                } else {
+                    btn.className = "p-3 rounded-xl border-2 border-slate-700 bg-slate-800/60 hover:border-slate-500 text-slate-300 font-black text-sm transition-all flex items-center justify-center gap-2";
+                }
+            });
+
+            if (latestRoomData) {
+                latestRoomData.category = catKey;
+                broadcastRoomState();
+            }
+            updateStartButtonText();
+        }
+
+        function selectDifficulty(diffKey) {
+            selectedDifficulty = diffKey;
+            const cfg = DIFFICULTY_CONFIG[diffKey];
+            document.getElementById('difficulty-desc-badge').textContent = buildDiffDesc(selectedCategory, diffKey);
+
+            const activeStyles = {
+                easy: "p-2.5 rounded-xl border-2 border-emerald-500 bg-emerald-500/20 text-white font-black text-sm transition-all flex flex-col items-center gap-0.5",
+                medium: "p-2.5 rounded-xl border-2 border-amber-500 bg-amber-500/20 text-white font-black text-sm transition-all flex flex-col items-center gap-0.5",
+                hard: "p-2.5 rounded-xl border-2 border-rose-500 bg-rose-500/20 text-white font-black text-sm transition-all flex flex-col items-center gap-0.5"
+            };
+            const inactiveStyle = "p-2.5 rounded-xl border-2 border-slate-700 bg-slate-800/60 hover:border-slate-500 text-slate-300 font-black text-sm transition-all flex flex-col items-center gap-0.5";
+
+            ['easy', 'medium', 'hard'].forEach(key => {
+                const btn = document.getElementById(`diff-btn-${key}`);
+                if (btn) btn.className = key === diffKey ? activeStyles[key] : inactiveStyle;
+            });
+
+            if (latestRoomData) {
+                latestRoomData.difficulty = diffKey;
+                broadcastRoomState();
+            }
+            updateStartButtonText();
+        }
+
+        function buildDiffDesc(catKey, diffKey) {
+            const cfg = DIFFICULTY_CONFIG[diffKey];
+            const pool = ((QUESTION_BANK[catKey] || {})[diffKey] || []).length;
+            const count = Math.min(cfg.count, pool);
+            if (isChatCategory(catKey)) return `${count}문제 · 선착순 정답 ${cfg.points}점`;
+            const time = cfg.timeLimit > 0 ? `문제당 ${cfg.timeLimit}초` : '제한시간 없음';
+            const score = cfg.penalty > 0 ? `정답 +${cfg.points} / 오답 -${cfg.penalty}점` : `문제당 ${cfg.points}점`;
+            return `${count}문제 · ${time} · ${score}`;
+        }
+
+        function updateStartButtonText() {
+            const cat = CATEGORY_CONFIG[selectedCategory];
+            const diff = DIFFICULTY_CONFIG[selectedDifficulty];
+            const poolLen = (QUESTION_BANK[selectedCategory][selectedDifficulty] || []).length;
+            const actualCount = Math.min(diff.count, poolLen);
+            const btn = document.getElementById('btn-start-game');
+            if (btn) {
+                btn.textContent = `퀴즈 시작하기 (${cat.shortLabel} · ${diff.label} · ${actualCount}문제)`;
+            }
+            const badge = document.getElementById('difficulty-desc-badge');
+            if (badge) badge.textContent = buildDiffDesc(selectedCategory, selectedDifficulty);
+        }
+
+        function newRoomCode() {
+            return Math.floor(1000 + Math.random() * 9000).toString();
+        }
+
+        function createRoom() {
+            if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+            clientConns = {};
+            blockedIds = {};
+            hostOpenedOnce = false;
+            leavingIntentionally = false;
+            currentRole = 'host';
+            selectedCategory = 'bible';
+            selectedDifficulty = 'easy';
+            activeQuestions = [];
+            movieCurrentIndex = 0;
+            movieRoundWinner = null;
+            movieChatMessages = [];
+
+            const code = newRoomCode();
+            currentRoomCode = code;
+            latestRoomData = {
+                roomCode: code,
+                category: selectedCategory,
+                difficulty: selectedDifficulty,
+                status: 'lobby',
+                questions: [],
+                players: {}
+            };
+
+            document.getElementById('host-room-code').textContent = code;
+            selectCategory('bible');
+            selectDifficulty('easy');
+            renderHostLobbyPlayers(latestRoomData.players);
+            switchView('view-host-lobby');
+            generateQRCode(code);
+            requestWakeLock();
+            setConnBadge(`방 #${code} 서버 연결 중…`, false);
+            startHostPeer(code, 0);
+        }
+
+        function applyRoomCode(code) {
+            currentRoomCode = code;
+            if (latestRoomData) latestRoomData.roomCode = code;
+            document.getElementById('host-room-code').textContent = code;
+            generateQRCode(code);
+        }
+
+        function startHostPeer(code, tries) {
+            if (typeof mqtt === 'undefined') {
+                setConnBadge('통신 라이브러리 로드 실패', false, true);
+                showToast('통신 라이브러리를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해주세요.');
+                return;
+            }
+            if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+
+            let myPeer;
+            try {
+                myPeer = makePeer(PEER_PREFIX + code);
+            } catch (err) {
+                setConnBadge('연결 오류', false, true);
+                return;
+            }
+            peer = myPeer;
+
+            myPeer.on('open', () => {
+                if (peer !== myPeer) return;
+                setConnBadge(`방 #${code} 실시간 연결됨`, true);
+                if (!hostOpenedOnce) {
+                    hostOpenedOnce = true;
+                    showToast(`퀴즈 방(#${code})이 생성되었습니다!`);
+                }
+            });
+
+            myPeer.on('connection', (conn) => {
+                conn.on('data', (msg) => {
+                    try { handleHostIncomingMessage(conn, msg); } catch (e) { console.error(e); }
+                });
+                conn.on('close', () => handlePlayerConnClosed(conn));
+                conn.on('error', () => handlePlayerConnClosed(conn));
+            });
+
+            myPeer.on('disconnected', () => {
+                if (peer !== myPeer || myPeer.destroyed) return;
+                setConnBadge('서버 재연결 중…', false);
+                setTimeout(() => {
+                    try { if (peer === myPeer && myPeer.disconnected && !myPeer.destroyed) myPeer.reconnect(); } catch (e) {}
+                }, 1500);
+            });
+
+            myPeer.on('error', (err) => {
+                if (peer !== myPeer) return;
+                const t = err && err.type;
+                if (t === 'unavailable-id' && tries < 5) {
+                    // 같은 방 번호를 쓰는 방이 이미 있음 → 새 번호로 다시 시도
+                    const next = newRoomCode();
+                    applyRoomCode(next);
+                    startHostPeer(next, tries + 1);
+                    return;
+                }
+                if (t === 'peer-unavailable') return;
+                setConnBadge(t === 'server-error' ? '실시간 서버 연결 실패' : `서버 연결 오류 (${t || 'unknown'})`, false, true);
+                showToast('실시간 서버에 연결하지 못했어요. 인터넷 상태를 확인하고, 방을 다시 만들어 보세요.');
+            });
+        }
+
+        function handlePlayerConnClosed(conn) {
+            const pId = conn && conn.playerId;
+            if (!pId || !latestRoomData) return;
+            if (clientConns[pId] === conn) {
+                delete clientConns[pId];
+                if (latestRoomData.players[pId]) {
+                    latestRoomData.players[pId].connected = false;
+                    refreshHostViews();
+                }
+            }
+        }
+
+        function refreshHostViews() {
+            if (!latestRoomData) return;
+            if (latestRoomData.status === 'lobby') {
+                renderHostLobbyPlayers(latestRoomData.players);
+            } else if (latestRoomData.status === 'playing') {
+                renderHostScoreboard();
+            }
+        }
+
+        function getBaseUrl() {
+            if (customBaseUrl) return customBaseUrl;
+            try { return window.location.href.split('#')[0].split('?')[0]; } catch (e) { return ''; }
+        }
+
+        function describeUrlProblem(u) {
+            try {
+                const x = new URL(u);
+                if (!/^https?:$/.test(x.protocol)) return '지금 파일을 직접 열어둔 상태라 휴대폰에서는 열 수 없어요. 아래 "주소 직접 입력"에 인터넷에 올린 주소를 넣어주세요.';
+                if (/claude\.ai|claudeusercontent\.com|anthropic\.com/i.test(x.hostname)) return 'Claude 화면 안의 주소예요. 여기서는 실시간 연결이 막혀 참가 등록이 안 됩니다. Netlify 등에 올린 주소를 아래에 입력해주세요.';
+                if (/(^|\.)app\.netlify\.com$/i.test(x.hostname)) return 'Netlify 관리 화면 주소예요. 폰에서는 열리지 않아요. 배포된 사이트 주소(…netlify.app)를 아래에 입력해주세요.';
+                if (/^(localhost|127\.|0\.0\.0\.0)/.test(x.hostname)) return '이 컴퓨터에서만 열리는 주소(localhost)예요. 휴대폰에서는 열리지 않아요.';
+            } catch (e) {
+                return '페이지 주소를 확인할 수 없어요. 아래에 직접 입력해주세요.';
+            }
+            return '';
+        }
+
+        function applyCustomBaseUrl() {
+            const el = document.getElementById('input-base-url');
+            let v = (el.value || '').trim();
+            if (!v) { customBaseUrl = ''; }
+            else {
+                if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
+                customBaseUrl = v.split('#')[0].split('?')[0];
+            }
+            generateQRCode(currentRoomCode);
+            showToast('QR 코드를 새 주소로 다시 만들었어요.');
+        }
+
+        function generateQRCode(code) {
+            const container = document.getElementById('qrcode-container');
+            container.innerHTML = '';
+            const base = getBaseUrl();
+            const joinUrl = `${base}#room-${code}`;
+            try {
+                new QRCode(container, {
+                    text: joinUrl,
+                    width: 190,
+                    height: 190,
+                    colorDark: "#0f172a",
+                    colorLight: "#ffffff",
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+            } catch (e) {
+                container.innerHTML = `<div class="p-4 text-xs text-slate-600">방 코드: <b>${code}</b></div>`;
+            }
+            const urlText = document.getElementById('qr-url-text');
+            if (urlText) urlText.textContent = joinUrl;
+            const warn = document.getElementById('url-warning');
+            if (warn) {
+                const problem = describeUrlProblem(base);
+                warn.textContent = problem ? '⚠️ ' + problem : '';
+                warn.classList.toggle('hidden', !problem);
+            }
+        }
+
+        function copyInviteLink() {
+            const joinUrl = `${getBaseUrl()}#room-${currentRoomCode}`;
+            const fallback = () => {
+                try {
+                    const tempInput = document.createElement("input");
+                    tempInput.value = joinUrl;
+                    document.body.appendChild(tempInput);
+                    tempInput.select();
+                    const ok = document.execCommand("copy");
+                    document.body.removeChild(tempInput);
+                    showToast(ok ? "참여 링크가 복사되었습니다!" : joinUrl);
+                } catch (e) { showToast(joinUrl); }
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(joinUrl).then(() => showToast("참여 링크가 복사되었습니다!")).catch(fallback);
+            } else {
+                fallback();
+            }
+        }
+
+        function handleHostIncomingMessage(conn, msg) {
+            if (!latestRoomData || !msg || typeof msg !== 'object') return;
+
+            if (msg.type === 'JOIN') {
+                const pId = sanitizeId(msg.playerId);
+                if (!pId) return;
+                if (blockedIds[pId]) {
+                    try { conn.send({ type: 'KICKED' }); } catch (e) {}
+                    setTimeout(() => { try { conn.close(); } catch (e) {} }, 250);
+                    return;
+                }
+                if (msg.ver !== QUIZ_VER) {
+                    try { conn.send({ type: 'VERSION_MISMATCH' }); } catch (e) {}
+                    setTimeout(() => { try { conn.close(); } catch (e) {} }, 400);
+                    return;
+                }
+                const baseName = String(msg.name || '').trim().slice(0, 10) || '참가자';
+                conn.playerId = pId;
+                const old = clientConns[pId];
+                clientConns[pId] = conn;
+                if (old && old !== conn) { try { old.close(); } catch (e) {} }
+
+                const existing = latestRoomData.players[pId];
+                if (existing) {
+                    existing.connected = true; // 재접속: 점수·진행도 유지
+                } else {
+                    const names = Object.values(latestRoomData.players).map(p => p.name);
+                    let finalName = baseName, n = 2;
+                    while (names.includes(finalName)) finalName = `${baseName}(${n++})`;
+                    latestRoomData.players[pId] = {
+                        name: finalName,
+                        score: 0,
+                        progress: 0,
+                        total: latestRoomData.questions.length || Math.min(DIFFICULTY_CONFIG[selectedDifficulty].count, (QUESTION_BANK[selectedCategory][selectedDifficulty] || []).length),
+                        finished: false,
+                        connected: true
+                    };
+                }
+
+                showToast(`${latestRoomData.players[pId].name}님이 ${existing ? '다시 ' : ''}입장했습니다!`);
+                refreshHostViews();
+                // 입장한 사람에게는 현재 상태를 먼저 직접 보내고, 모두에게도 방송
+                try { conn.send({ type: 'STATE_UPDATE', roomData: wireRoomData() }); } catch (e) {}
+                if (latestRoomData.status === 'playing' && isChatCategory(latestRoomData.category)) {
+                    try { conn.send(movieRoundPayload()); } catch (e) {} // 중간 입장자도 현재 문제로 동기화
+                }
+                broadcastRoomState();
+                return;
+            }
+
+            const pId = conn.playerId;
+            if (!pId || !latestRoomData.players[pId]) return; // 입장하지 않았거나 추방된 사람의 메시지는 무시
+
+            if (msg.type === 'PROGRESS') {
+                if (latestRoomData.status !== 'playing' || isChatCategory(latestRoomData.category)) return;
+                const p = latestRoomData.players[pId];
+                p.score = Math.max(0, Number(msg.score) || 0);
+                p.progress = Math.max(0, Math.min(p.total || 999, Number(msg.progress) || 0));
+                p.finished = !!msg.finished;
+                renderHostScoreboard();
+                checkAllPlayersFinished();
+            } else if (msg.type === 'MOVIE_CHAT') {
+                processMovieChatFromPlayer(pId, latestRoomData.players[pId].name, msg.text);
+            }
+        }
+
+        function broadcastCustomPayload(payload) {
+            if (peer && typeof peer.broadcast === 'function') {
+                try { peer.broadcast(payload); } catch (e) {}
+                return;
+            }
+            Object.values(clientConns).forEach(conn => {
+                if (conn && conn.open) {
+                    try { conn.send(payload); } catch (e) {}
+                }
+            });
+        }
+
+        function broadcastRoomState() {
+            if (!latestRoomData) return;
+            broadcastCustomPayload({ type: 'STATE_UPDATE', roomData: wireRoomData() });
+        }
+
+        function kickPlayer(targetPlayerId) {
+            if (!latestRoomData || !latestRoomData.players[targetPlayerId]) return;
+            const kickedName = latestRoomData.players[targetPlayerId].name;
+
+            const targetConn = clientConns[targetPlayerId];
+            if (targetConn && targetConn.open) {
+                try { targetConn.send({ type: 'KICKED' }); } catch (e) {}
+                setTimeout(() => { try { targetConn.close(); } catch (e) {} }, 250);
+            }
+            delete clientConns[targetPlayerId];
+            blockedIds[targetPlayerId] = true;
+            delete latestRoomData.players[targetPlayerId];
+
+            showToast(`${kickedName}님을 방에서 추방했습니다.`);
+
+            if (latestRoomData.status === 'lobby') {
+                renderHostLobbyPlayers(latestRoomData.players);
+            } else if (latestRoomData.status === 'playing') {
+                renderHostScoreboard();
+                checkAllPlayersFinished();
+            }
+            broadcastRoomState();
+        }
+
+        function addDemoBot() {
+            const botNames = ["베드로", "다윗", "한나", "에스더", "바울", "요한", "마리아", "솔로몬", "모세", "다니엘"];
+            const existingNames = Object.values(latestRoomData.players).map(p => p.name);
+            const available = botNames.filter(n => !existingNames.includes(n));
+            const name = available.length > 0 ? available[0] : `참가자${Object.keys(latestRoomData.players).length + 1}`;
+            const botId = "bot_" + Date.now() + "_" + Math.floor(Math.random() * 100);
+
+            latestRoomData.players[botId] = {
+                name: name,
+                score: 0,
+                progress: 0,
+                total: DIFFICULTY_CONFIG[selectedDifficulty].count,
+                finished: false,
+                isBot: true
+            };
+            renderHostLobbyPlayers(latestRoomData.players);
+            showToast(`테스트 참가자 '${name}'님이 등록되었습니다.`);
+        }
+
+        function renderHostLobbyPlayers(playersObj) {
+            const grid = document.getElementById('lobby-players-grid');
+            const badge = document.getElementById('player-count-badge');
+            const entries = Object.entries(playersObj || {});
+            badge.textContent = `${entries.length}명`;
+
+            if (entries.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full flex flex-col items-center justify-center text-slate-500 py-6 text-sm">
+                        <span>아직 등록된 참가자가 없습니다.</span>
+                        <span class="text-xs mt-1">스마트폰 카메라로 왼쪽 QR 코드를 스캔해주세요!</span>
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = entries.map(([id, p]) => `
+                <div class="px-3 py-2.5 rounded-xl bg-slate-800 border border-amber-500/30 flex items-center justify-between gap-2 shadow">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2 h-2 rounded-full ${p.connected === false ? 'bg-slate-500' : 'bg-emerald-400'} shrink-0"></span>
+                        <span class="font-bold text-white text-sm truncate">${escapeHtml(p.name)}${p.connected === false ? ' <span class="text-[10px] text-slate-500">(끊김)</span>' : ''}</span>
+                    </div>
+                    <button onclick="kickPlayer('${id}')" title="방에서 추방" class="w-6 h-6 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-400 hover:text-white text-xs font-black flex items-center justify-center shrink-0 transition-colors">
+                        ✕
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function startGame() {
+            const entries = Object.entries(latestRoomData.players || {});
+            if (entries.length === 0) {
+                showToast("최소 1명 이상의 참가자가 등록되어야 시작할 수 있습니다!");
+                return;
+            }
+
+            const catConfig = CATEGORY_CONFIG[selectedCategory];
+            const diffConfig = DIFFICULTY_CONFIG[selectedDifficulty];
+            const gameQuestions = pickQuestionsForGame(selectedCategory, selectedDifficulty);
+            activeQuestions = gameQuestions;
+
+            Object.keys(latestRoomData.players).forEach(pid => {
+                latestRoomData.players[pid].score = 0;
+                latestRoomData.players[pid].progress = 0;
+                latestRoomData.players[pid].total = gameQuestions.length;
+                latestRoomData.players[pid].finished = false;
+            });
+
+            latestRoomData.category = selectedCategory;
+            latestRoomData.difficulty = selectedDifficulty;
+            latestRoomData.status = 'playing';
+            latestRoomData.questions = gameQuestions;
+
+            document.getElementById('host-live-cat-badge').textContent = catConfig.label;
+            document.getElementById('host-live-diff-badge').textContent = diffConfig.label;
+
+            if (isChatCategory(selectedCategory)) {
+                movieCurrentIndex = 0;
+                movieRoundWinner = null;
+                movieChatMessages = [];
+                document.getElementById('host-movie-live-panel').classList.remove('hidden');
+                renderHostMoviePanel();
+            } else {
+                document.getElementById('host-movie-live-panel').classList.add('hidden');
+            }
+
+            switchView('view-host-scoreboard');
+            renderHostScoreboard();
+            broadcastRoomState();
+
+            if (isChatCategory(selectedCategory)) {
+                broadcastMovieRoundState();
+            }
+
+            // 테스트 봇 자동 풀이 시뮬레이션
+            entries.forEach(([pid, p]) => {
+                if (p.isBot) simulateBotSolving(pid, gameQuestions);
+            });
+        }
+
+        function simulateBotSolving(botId, questions) {
+            const diffConfig = DIFFICULTY_CONFIG[selectedDifficulty];
+            let idx = 0;
+            const interval = setInterval(() => {
+                if (!latestRoomData || latestRoomData.status !== 'playing' || !latestRoomData.players[botId]) {
+                    clearInterval(interval);
+                    return;
+                }
+                if (isChatCategory(selectedCategory)) {
+                    // 채팅 선착순 모드에서 봇이 가끔 오답/정답 시도
+                    if (!movieRoundWinner) {
+                        const q = questions[movieCurrentIndex];
+                        const guess = Math.random() < 0.35 ? q.title : "음... 잠깐만요!";
+                        processMovieChatFromPlayer(botId, latestRoomData.players[botId].name, guess);
+                    }
+                    return;
+                }
+
+                idx++;
+                const isCorrect = Math.random() < 0.65;
+                let curScore = latestRoomData.players[botId].score;
+                if (isCorrect) {
+                    curScore += diffConfig.points;
+                } else {
+                    curScore = Math.max(0, curScore - diffConfig.penalty);
+                }
+
+                latestRoomData.players[botId].score = curScore;
+                latestRoomData.players[botId].progress = idx;
+                if (idx >= questions.length) {
+                    latestRoomData.players[botId].finished = true;
+                    clearInterval(interval);
+                }
+                renderHostScoreboard();
+                checkAllPlayersFinished();
+            }, 1600 + Math.random() * 1400);
+        }
+
+        // ==========================================
+        // 3-1. 영화 모드 (채팅 선착순) 진행자 로직
+        // ==========================================
+        function renderHostMoviePanel() {
+            const q = activeQuestions[movieCurrentIndex];
+            if (!q) return;
+            document.getElementById('host-movie-q-num').textContent = `문제 ${movieCurrentIndex + 1} / ${activeQuestions.length}`;
+            document.getElementById('host-movie-visual').innerHTML = q.svg || '';
+            document.getElementById('host-movie-hint').textContent = q.text;
+            const ansEl = document.getElementById('host-movie-answer');
+            if (ansEl) {
+                ansEl.textContent = `🔑 정답: 《${q.title}》`;
+                ansEl.classList.toggle('hidden', hostAnswerShownIndex !== movieCurrentIndex);
+            }
+            const nextBtn = document.getElementById('btn-host-next');
+            if (nextBtn) nextBtn.textContent = (movieCurrentIndex + 1 >= activeQuestions.length) ? '결과 보기 🏁' : '다음 문제로 넘기기 →';
+            document.getElementById('host-movie-winner-status').textContent = movieRoundWinner
+                ? `🎉 ${movieRoundWinner.name}님 정답!`
+                : '정답 대기 중...';
+
+            const logEl = document.getElementById('host-movie-chat-log');
+            if (movieChatMessages.length === 0) {
+                logEl.innerHTML = `<p class="text-xs text-slate-500 text-center py-4">참가자들이 스마트폰에서 입력한 채팅이 여기에 실시간으로 뜹니다.</p>`;
+            } else {
+                logEl.innerHTML = movieChatMessages.map(m => `
+                    <div class="px-2.5 py-1.5 rounded-lg ${m.isCorrect ? 'bg-amber-500/20 border border-amber-400 text-amber-200 font-black' : 'bg-slate-900 text-slate-200'}">
+                        <span class="font-bold text-amber-400">${escapeHtml(m.name)}:</span> ${escapeHtml(m.text)} ${m.isCorrect ? '🏆 [선착순 정답!]' : ''}
+                    </div>
+                `).join('');
+                logEl.scrollTop = logEl.scrollHeight;
+            }
+        }
+
+        function processMovieChatFromPlayer(pId, pName, text) {
+            text = String(text == null ? '' : text).slice(0, 60);
+            if (!text.trim()) return;
+            if (!latestRoomData || latestRoomData.status !== 'playing' || !isChatCategory(selectedCategory)) return;
+            const q = activeQuestions[movieCurrentIndex];
+            if (!q) return;
+
+            const isCorrect = !movieRoundWinner && checkMovieAnswer(text, q);
+            movieChatMessages.push({ name: pName, text: text, isCorrect: isCorrect });
+            if (movieChatMessages.length > 40) movieChatMessages = movieChatMessages.slice(-40);
+
+            if (isCorrect) {
+                const diffConfig = DIFFICULTY_CONFIG[selectedDifficulty];
+                movieRoundWinner = { playerId: pId, name: pName, title: q.title };
+                if (latestRoomData.players[pId]) {
+                    latestRoomData.players[pId].score += diffConfig.points;
+                    latestRoomData.players[pId].progress = movieCurrentIndex + 1;
+                }
+                showToast(`🎉 ${pName}님이 《${q.title}》 선착순 정답!`);
+                renderHostScoreboard();
+            }
+
+            renderHostMoviePanel();
+            broadcastMovieRoundState();
+        }
+
+        function toggleHostAnswer() {
+            hostAnswerShownIndex = (hostAnswerShownIndex === movieCurrentIndex) ? -1 : movieCurrentIndex;
+            renderHostMoviePanel();
+        }
+
+        function movieRoundPayload() {
+            return {
+                type: 'MOVIE_ROUND_UPDATE',
+                movieCurrentIndex: movieCurrentIndex,
+                movieRoundWinner: movieRoundWinner,
+                movieChatMessages: movieChatMessages.slice(-40),
+                players: latestRoomData ? latestRoomData.players : {}
+            };
+        }
+
+        function broadcastMovieRoundState() {
+            broadcastCustomPayload(movieRoundPayload());
+        }
+
+        function hostNextMovieQuestion() {
+            if (movieCurrentIndex + 1 >= activeQuestions.length) {
+                forceFinishQuiz();
+                return;
+            }
+            movieCurrentIndex++;
+            movieRoundWinner = null;
+            movieChatMessages = [];
+            Object.keys(latestRoomData.players).forEach(pid => {
+                latestRoomData.players[pid].progress = movieCurrentIndex;
+            });
+            renderHostMoviePanel();
+            renderHostScoreboard();
+            broadcastMovieRoundState();
+        }
+
+        function renderHostScoreboard() {
+            const list = document.getElementById('host-live-scoreboard-list');
+            const summary = document.getElementById('host-finished-summary');
+            const players = Object.entries(latestRoomData.players || {});
+
+            const totalPlayers = players.length;
+            const finishedCount = players.filter(([, p]) => p.finished).length;
+            summary.innerHTML = `완료: <span class="text-emerald-400 font-black">${finishedCount}</span> / ${totalPlayers}명`;
+
+            const sorted = players.sort((a, b) => b[1].score - a[1].score);
+
+            list.innerHTML = sorted.map(([pid, p], idx) => {
+                const rank = idx + 1;
+                const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `${rank}위`;
+                const pct = p.total > 0 ? Math.min(100, Math.round((p.progress / p.total) * 100)) : 0;
+                const isFirst = rank === 1 && p.score > 0;
+
+                return `
+                    <div class="p-4 sm:p-5 rounded-2xl border-2 ${isFirst ? 'bg-amber-500/15 border-amber-400 shadow-lg' : 'bg-slate-900/90 border-slate-800'} flex items-center justify-between gap-4 transition-all">
+                        <div class="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
+                            <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl ${isFirst ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-200'} font-black text-lg sm:text-xl flex items-center justify-center shrink-0">
+                                ${medal}
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-2 mb-1">
+                                    <span class="text-lg sm:text-xl font-black text-white truncate">${escapeHtml(p.name)}</span>${p.connected === false ? '<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 text-[10px] font-bold shrink-0">연결 끊김</span>' : ''}
+                                    ${p.finished
+                                        ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[11px] font-black shrink-0">제출 완료</span>'
+                                        : `<span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 text-[11px] font-bold shrink-0">${p.progress}/${p.total} 진행</span>`
+                                    }
+                                </div>
+                                <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+                                    <div class="h-full ${p.finished ? 'bg-emerald-400' : 'bg-amber-400'} transition-all duration-300" style="width: ${pct}%"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-3 shrink-0">
+                            <div class="text-right">
+                                <span class="text-2xl sm:text-4xl font-black ${isFirst ? 'gold-gradient' : 'text-amber-400'} tracking-tight">
+                                    ${(p.score || 0).toLocaleString()}
+                                </span>
+                                <span class="text-xs sm:text-sm font-bold text-slate-400 ml-0.5">점</span>
+                            </div>
+                            <button onclick="kickPlayer('${pid}')" title="참가자 추방" class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500 text-rose-400 hover:text-white text-xs font-bold transition-colors">
+                                추방
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function checkAllPlayersFinished() {
+            if (!latestRoomData || latestRoomData.status !== 'playing') return;
+            const players = Object.values(latestRoomData.players || {});
+            if (players.length > 0 && players.every(p => p.finished)) {
+                setTimeout(() => {
+                    if (latestRoomData && latestRoomData.status === 'playing') {
+                        forceFinishQuiz();
+                    }
+                }, 800);
+            }
+        }
+
+        function forceFinishQuiz() {
+            if (!latestRoomData) return;
+            latestRoomData.status = 'results';
+            broadcastRoomState();
+            renderFinalResults(latestRoomData);
+        }
+
+        // ==========================================
+        // 4. 참가자: 방 입장, 개별 일괄 풀이 & 영화 채팅
+        // ==========================================
+        function showJoinView() {
+            switchView('view-join');
+        }
+
+        function showJoinStatus(msg, isError) {
+            const el = document.getElementById('join-status');
+            if (!el) return;
+            el.textContent = msg || '';
+            el.className = 'text-xs text-center min-h-[1rem] ' + (isError ? 'text-rose-400' : 'text-slate-400');
+        }
+
+        function setJoinButtonBusy(busy) {
+            const btn = document.getElementById('btn-join');
+            if (!btn) return;
+            btn.disabled = !!busy;
+            btn.classList.toggle('opacity-60', !!busy);
+            btn.textContent = busy ? '연결 중…' : '입장 완료';
+        }
+
+        function joinRoom() {
+            if (joining) return;
+            const code = document.getElementById('input-room-code').value.replace(/\D/g, '').slice(0, 4);
+            const name = document.getElementById('input-player-name').value.trim();
+
+            if (code.length !== 4) {
+                showToast("4자리 방 코드를 정확히 입력해주세요.");
+                return;
+            }
+            if (!name) {
+                showToast("사용할 이름을 입력해주세요.");
+                return;
+            }
+            if (typeof mqtt === 'undefined') {
+                const m = '통신 라이브러리를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해주세요.';
+                showJoinStatus(m, true);
+                showToast(m);
+                return;
+            }
+
+            const saved = loadSession();
+            playerId = (saved && saved.code === code && saved.id) ? saved.id : 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+            currentRole = 'player';
+            currentRoomCode = code;
+            playerName = name;
+            leavingIntentionally = false;
+            reconnectAttempts = 0;
+            unavailableCount = 0;
+            joining = true;
+            setJoinButtonBusy(true);
+            showJoinStatus(`#${code} 방에 연결하는 중… (서버 접속)`);
+            setConnBadge(`방 #${code} 서버 접속 중…`, false);
+            saveSession();
+            connectToHost(false);
+        }
+
+        function failJoin(msg) {
+            clearTimeout(joinTimeout);
+            joining = false;
+            const old = peer;
+            peer = null;
+            if (old) { try { old.destroy(); } catch (e) {} }
+            hostConn = null;
+            currentRole = null;
+            setJoinButtonBusy(false);
+            setConnBadge('연결 실패', false, true);
+            showJoinStatus(msg, true);
+            showToast(msg);
+        }
+
+        function connectToHost(isRetry) {
+            const prev = peer;
+            peer = null;
+            if (prev) { try { prev.destroy(); } catch (e) {} }
+            hostConn = null;
+            clearTimeout(joinTimeout);
+
+            joinTimeout = setTimeout(() => {
+                if (isRetry) {
+                    scheduleReconnect();
+                    return;
+                }
+                const reached = !!(peer && peer.anyConnected);
+                failJoin(reached
+                    ? '실시간 서버에는 접속했지만 진행자를 찾지 못했어요. 방 번호를 확인하고, 진행자 화면 위쪽이 초록색(연결됨)인지 확인해주세요.'
+                    : '실시간 서버에 접속하지 못했어요. 이 와이파이/통신망에서 막혀 있을 수 있어요. 와이파이↔데이터를 바꿔서 다시 시도해보세요.');
+            }, isRetry ? 25000 : 35000);
+
+            let myPeer;
+            try {
+                myPeer = makePeer();
+            } catch (e) {
+                failJoin('연결 오류가 발생했습니다.');
+                return;
+            }
+            peer = myPeer;
+
+            myPeer.on('open', () => {
+                if (peer !== myPeer) return;
+                if (joining) {
+                    showJoinStatus('실시간 서버에서 방을 찾는 중…');
+                    setConnBadge(`방 #${currentRoomCode} 찾는 중…`, false);
+                }
+                const conn = myPeer.connect(PEER_PREFIX + currentRoomCode);
+                hostConn = conn;
+
+                conn.on('open', () => {
+                    if (hostConn !== conn) return;
+                    clearTimeout(joinTimeout);
+                    const firstTime = joining;
+                    joining = false;
+                    reconnectAttempts = 0;
+                    unavailableCount = 0;
+                    setJoinButtonBusy(false);
+                    showJoinStatus('');
+                    setConnBadge(`방 #${currentRoomCode} 연결됨`, true);
+                    conn.send({ type: 'JOIN', playerId: playerId, name: playerName, ver: QUIZ_VER });
+                    requestWakeLock();
+                    if (firstTime) {
+                        document.getElementById('player-welcome-name').textContent = `${playerName}님, 환영합니다!`;
+                        switchView('view-player-lobby');
+                        showToast("퀴즈 방에 입장했습니다!");
+                    } else {
+                        showToast("다시 연결되었습니다!");
+                    }
+                });
+                conn.on('data', (msg) => {
+                    if (hostConn !== conn) return; // 이미 나간/교체된 연결의 메시지는 무시
+                    try { handlePlayerIncomingMessage(msg); } catch (e) { console.error(e); }
+                });
+                conn.on('close', () => { if (hostConn === conn) onHostConnLost(); });
+                conn.on('error', () => { if (hostConn === conn) onHostConnLost(); });
+            });
+
+            myPeer.on('error', (err) => {
+                if (peer !== myPeer) return;
+                const t = err && err.type;
+                if (isRetry) {
+                    if (t === 'peer-unavailable' && ++unavailableCount >= 3) {
+                        showToast('진행자가 방을 닫은 것 같아요.');
+                        resetToHome();
+                        return;
+                    }
+                    scheduleReconnect();
+                    return;
+                }
+                if (t === 'peer-unavailable') {
+                    failJoin('방을 찾을 수 없어요. 방 번호를 다시 확인해주세요. (진행자 화면 위쪽이 초록색인지도 확인해보세요)');
+                } else if (t === 'network') {
+                    failJoin('실시간 서버에 접속하지 못했어요. 인터넷을 확인하거나 데이터↔와이파이를 바꿔서 다시 시도해주세요.');
+                } else {
+                    failJoin(`연결 오류가 발생했어요 (${t || 'unknown'}). 인터넷 상태를 확인해주세요.`);
+                }
+            });
+        }
+
+        function onHostConnLost() {
+            if (leavingIntentionally || currentRole !== 'player' || joining) return;
+            if (latestRoomData && latestRoomData.status === 'results') return;
+            setConnBadge('연결 끊김 · 재연결 중…', false, true);
+            scheduleReconnect();
+        }
+
+        function scheduleReconnect() {
+            clearTimeout(reconnectTimer);
+            clearTimeout(joinTimeout);
+            if (leavingIntentionally || currentRole !== 'player') return;
+            reconnectAttempts++;
+            if (reconnectAttempts > 8) {
+                showToast('방과의 연결이 끊어졌어요. 다시 입장해주세요.');
+                resetToHome(true);
+                return;
+            }
+            reconnectTimer = setTimeout(() => connectToHost(true), Math.min(1000 * reconnectAttempts, 5000));
+        }
+
+        function handlePlayerIncomingMessage(msg) {
+            if (!msg || typeof msg !== 'object' || currentRole !== 'player') return;
+
+            if (msg.type === 'KICKED') {
+                showToast("진행자에 의해 방에서 추방되었습니다.");
+                resetToHome();
+                return;
+            }
+
+            if (msg.type === 'VERSION_MISMATCH') {
+                showToast('앱 버전이 달라요. 페이지를 새로고침(또는 탭을 닫고 QR 다시 스캔)한 뒤 입장해주세요.');
+                resetToHome();
+                return;
+            }
+
+            if (msg.type === 'ROOM_CLOSED') {
+                if (latestRoomData && latestRoomData.status === 'results') return;
+                showToast("진행자가 방을 닫았습니다.");
+                resetToHome();
+                return;
+            }
+
+            if (msg.type === 'MOVIE_ROUND_UPDATE') {
+                movieCurrentIndex = msg.movieCurrentIndex;
+                movieRoundWinner = msg.movieRoundWinner;
+                movieChatMessages = msg.movieChatMessages || [];
+                if (latestRoomData) latestRoomData.players = msg.players || latestRoomData.players;
+                renderPlayerCurrentQuestion();
+                return;
+            }
+
+            if (msg.type === 'STATE_UPDATE' && msg.roomData) {
+                const prevStatus = latestRoomData ? latestRoomData.status : null;
+                latestRoomData = resolveWireRoom(msg.roomData);
+                selectedCategory = latestRoomData.category || 'bible';
+                selectedDifficulty = latestRoomData.difficulty || 'easy';
+
+                const catConfig = CATEGORY_CONFIG[selectedCategory] || CATEGORY_CONFIG.bible;
+                document.getElementById('header-icon').textContent = catConfig.icon;
+                const lobbyCatBadge = document.getElementById('player-lobby-cat-badge');
+                if (lobbyCatBadge) lobbyCatBadge.textContent = catConfig.label;
+
+                if (latestRoomData.status === 'playing' && prevStatus !== 'playing') {
+                    activeQuestions = latestRoomData.questions || [];
+                    const chat = isChatCategory(selectedCategory);
+                    const me = (latestRoomData.players || {})[playerId];
+                    // 재접속한 사람은 이어서 풀기 (성경 O/X 모드)
+                    playerCurrentIndex = (!chat && me) ? (me.progress || 0) : 0;
+                    playerScore = (!chat && me) ? (me.score || 0) : 0;
+                    playerAnswers = [];
+                    movieCurrentIndex = 0;
+                    movieRoundWinner = null;
+                    movieChatMessages = [];
+                    document.getElementById('solo-diff-switcher').classList.add('hidden');
+                    if (!chat && me && (me.finished || playerCurrentIndex >= activeQuestions.length)) {
+                        switchView('view-player-submitted');
+                    } else {
+                        renderPlayerCurrentQuestion();
+                        switchView('view-player-quiz');
+                    }
+                } else if (latestRoomData.status === 'results') {
+                    clearInterval(questionTimerInterval);
+                    renderFinalResults(latestRoomData);
+                }
+            }
+        }
+
+        function renderPlayerCurrentQuestion() {
+            clearInterval(questionTimerInterval);
+            const catConfig = CATEGORY_CONFIG[selectedCategory];
+            const diffConfig = DIFFICULTY_CONFIG[selectedDifficulty];
+            const total = activeQuestions.length;
+
+            // 채팅 선착순 모드(영화·인물·초성)일 때는 진행자 동기화 인덱스 사용
+            const idx = isChatCategory(selectedCategory) ? movieCurrentIndex : playerCurrentIndex;
+            const q = activeQuestions[idx];
+            if (!q) return;
+
+            document.getElementById('player-quiz-progress').textContent = `문제 ${idx + 1} / ${total}`;
+            document.getElementById('player-quiz-cat-badge').textContent = catConfig.shortLabel;
+            document.getElementById('player-quiz-diff-badge').textContent = diffConfig.label;
+            document.getElementById('player-progress-bar').style.width = `${Math.round(((idx + 1) / total) * 100)}%`;
+            document.getElementById('player-question-prompt').textContent = catConfig.prompt;
+
+            const movieVis = document.getElementById('player-movie-visual');
+            const bibleControls = document.getElementById('bible-ox-controls');
+            const movieControls = document.getElementById('movie-chat-controls');
+
+            if (isChatCategory(selectedCategory)) {
+                movieVis.innerHTML = q.svg || '';
+                movieVis.classList.remove('hidden');
+                document.getElementById('player-verse-text').textContent = q.text;
+                bibleControls.classList.add('hidden');
+                movieControls.classList.remove('hidden');
+                const skipBtn = document.getElementById('btn-solo-skip');
+                if (skipBtn) skipBtn.classList.toggle('hidden', currentRole !== 'solo');
+
+                const chatInput = document.getElementById('input-movie-chat');
+                if (chatInput) {
+                    chatInput.placeholder = selectedCategory === 'person'
+                        ? "인물 이름을 빠르게 입력하세요! (예: 다윗, 이순신)"
+                        : "영화 제목을 빠르게 입력하세요! (예: 기생충)";
+                }
+
+                const winnerBanner = document.getElementById('movie-round-winner-banner');
+                if (movieRoundWinner) {
+                    winnerBanner.classList.remove('hidden');
+                    document.getElementById('movie-round-winner-text').textContent = `🎉 ${movieRoundWinner.name}님 선착순 정답!`;
+                    document.getElementById('movie-round-answer-text').textContent = `정답: 《${movieRoundWinner.title}》`;
+                } else {
+                    winnerBanner.classList.add('hidden');
+                }
+
+                const chatLog = document.getElementById('player-movie-chat-log');
+                if (movieChatMessages.length === 0) {
+                    chatLog.innerHTML = `<p class="text-xs text-slate-500 text-center py-2">가장 먼저 정확한 정답을 채팅으로 입력하면 선착순 점수 획득!</p>`;
+                } else {
+                    chatLog.innerHTML = movieChatMessages.map(m => `
+                        <div class="px-2.5 py-1 rounded-lg ${m.isCorrect ? 'bg-amber-500/20 border border-amber-400 text-amber-200 font-black' : 'bg-slate-900 text-slate-200'}">
+                            <span class="font-bold text-amber-400">${escapeHtml(m.name)}:</span> ${escapeHtml(m.text)} ${m.isCorrect ? '🏆' : ''}
+                        </div>
+                    `).join('');
+                    chatLog.scrollTop = chatLog.scrollHeight;
+                }
+            } else {
+                movieVis.classList.add('hidden');
+                document.getElementById('player-verse-text').textContent = `“${q.text}”`;
+                bibleControls.classList.remove('hidden');
+                movieControls.classList.add('hidden');
+            }
+
+            // 난이도별 제한 시간 타이머
+            const timerBox = document.getElementById('player-timer-box');
+            if (diffConfig.timeLimit > 0 && selectedCategory === 'bible') {
+                timerBox.classList.remove('hidden');
+                questionTimeLeft = diffConfig.timeLimit;
+                document.getElementById('player-timer-sec').textContent = questionTimeLeft;
+
+                questionTimerInterval = setInterval(() => {
+                    questionTimeLeft--;
+                    document.getElementById('player-timer-sec').textContent = Math.max(0, questionTimeLeft);
+                    if (questionTimeLeft <= 0) {
+                        clearInterval(questionTimerInterval);
+                        showToast("시간 초과!");
+                        answerPlayerQuestion(null);
+                    }
+                }, 1000);
+            } else {
+                timerBox.classList.add('hidden');
+            }
+        }
+
+        function submitMovieChat(e) {
+            e.preventDefault();
+            const input = document.getElementById('input-movie-chat');
+            const text = input.value.trim();
+            if (!text) return;
+            input.value = '';
+
+            if (currentRole === 'solo') {
+                const q = activeQuestions[movieCurrentIndex];
+                const isCorrect = checkMovieAnswer(text, q);
+                movieChatMessages.push({ name: playerName, text: text, isCorrect: isCorrect });
+                if (isCorrect) {
+                    const diffConfig = DIFFICULTY_CONFIG[selectedDifficulty];
+                    playerScore += diffConfig.points;
+                    latestRoomData.players[playerId].score = playerScore;
+                    movieRoundWinner = { playerId: playerId, name: playerName, title: q.title };
+                    renderPlayerCurrentQuestion();
+                    setTimeout(() => {
+                        if (movieCurrentIndex + 1 >= activeQuestions.length) {
+                            latestRoomData.players[playerId].finished = true;
+                            latestRoomData.status = 'results';
+                            renderFinalResults(latestRoomData);
+                        } else {
+                            movieCurrentIndex++;
+                            movieRoundWinner = null;
+                            movieChatMessages = [];
+                            renderPlayerCurrentQuestion();
+                        }
+                    }, 1200);
+                } else {
+                    renderPlayerCurrentQuestion();
+                }
+                return;
+            }
+
+            if (!hostConn || !hostConn.open) {
+                input.value = text;
+                showToast('연결이 끊겼어요. 다시 연결 중이니 잠시만요!');
+                return;
+            }
+            if (hostConn && hostConn.open) {
+                hostConn.send({
+                    type: 'MOVIE_CHAT',
+                    playerId: playerId,
+                    name: playerName,
+                    text: text
+                });
+            }
+        }
+
+        function soloSkipChatQuestion() {
+            if (currentRole !== 'solo') return;
+            const q = activeQuestions[movieCurrentIndex];
+            if (!q) return;
+            showToast(`정답은 《${q.title}》 였어요!`);
+            if (movieCurrentIndex + 1 >= activeQuestions.length) {
+                latestRoomData.players[playerId].finished = true;
+                latestRoomData.status = 'results';
+                renderFinalResults(latestRoomData);
+            } else {
+                movieCurrentIndex++;
+                movieRoundWinner = null;
+                movieChatMessages = [];
+                renderPlayerCurrentQuestion();
+            }
+        }
+
+        let answerLockUntil = 0;
+        function answerPlayerQuestion(choice) {
+            if (choice !== null) {
+                if (Date.now() < answerLockUntil) return; // 연타로 두 문제가 한 번에 넘어가는 것 방지
+                answerLockUntil = Date.now() + 400;
+            }
+            clearInterval(questionTimerInterval);
+            const q = activeQuestions[playerCurrentIndex];
+            if (!q) return;
+
+            const diffConfig = DIFFICULTY_CONFIG[selectedDifficulty];
+            const isCorrect = (choice !== null && choice === q.isBible);
+
+            if (isCorrect) {
+                playerScore += diffConfig.points;
+            } else {
+                playerScore = Math.max(0, playerScore - diffConfig.penalty);
+            }
+
+            playerAnswers.push({ choice: choice, isCorrect: isCorrect });
+            playerCurrentIndex++;
+
+            const isFinished = playerCurrentIndex >= activeQuestions.length;
+
+            if (currentRole === 'solo') {
+                latestRoomData.players[playerId].score = playerScore;
+                latestRoomData.players[playerId].progress = playerCurrentIndex;
+                latestRoomData.players[playerId].finished = isFinished;
+
+                if (isFinished) {
+                    latestRoomData.status = 'results';
+                    renderFinalResults(latestRoomData);
+                } else {
+                    renderPlayerCurrentQuestion();
+                }
+                return;
+            }
+
+            if (hostConn && hostConn.open) {
+                hostConn.send({
+                    type: 'PROGRESS',
+                    playerId: playerId,
+                    score: playerScore,
+                    progress: playerCurrentIndex,
+                    finished: isFinished
+                });
+            }
+
+            if (isFinished) {
+                switchView('view-player-submitted');
+            } else {
+                renderPlayerCurrentQuestion();
+            }
+        }
+
+        // ==========================================
+        // 5. 최종 결과 순위표 & 전체 문제 정답·해설 공개
+        // ==========================================
+        function renderFinalResults(roomData) {
+            switchView('view-results');
+
+            const catKey = roomData.category || selectedCategory;
+            const diffKey = roomData.difficulty || selectedDifficulty;
+            const catConfig = CATEGORY_CONFIG[catKey] || CATEGORY_CONFIG.bible;
+            const diffConfig = DIFFICULTY_CONFIG[diffKey] || DIFFICULTY_CONFIG.easy;
+
+            document.getElementById('results-subtitle').textContent = `${catConfig.label} · ${diffConfig.label} 난이도 최종 결과입니다.`;
+
+            const retryBtn = document.getElementById('btn-retry-solo');
+            if (currentRole === 'solo') {
+                retryBtn.classList.remove('hidden');
+            } else {
+                retryBtn.classList.add('hidden');
+            }
+
+            const leaderboardEl = document.getElementById('final-leaderboard-list');
+            const sortedPlayers = Object.values(roomData.players || {}).sort((a, b) => b.score - a.score);
+
+            leaderboardEl.innerHTML = sortedPlayers.map((p, idx) => {
+                const rank = idx + 1;
+                const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `${rank}위`;
+                const isFirst = rank === 1 && p.score > 0;
+                return `
+                    <div class="p-4 rounded-2xl border ${isFirst ? 'bg-amber-500/20 border-amber-400' : 'bg-slate-900/90 border-slate-800'} flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <span class="text-xl font-black w-8 text-center">${medal}</span>
+                            <span class="text-lg font-black text-white">${escapeHtml(p.name)}</span>
+                        </div>
+                        <span class="text-2xl font-black text-amber-400">${(p.score || 0).toLocaleString()}점</span>
+                    </div>
+                `;
+            }).join('');
+
+            const reviewEl = document.getElementById('all-answers-review-list');
+            const questions = roomData.questions || activeQuestions || [];
+
+            reviewEl.innerHTML = questions.map((q, idx) => {
+                const userAns = playerAnswers[idx];
+                const userMark = userAns
+                    ? (userAns.isCorrect
+                        ? '<span class="text-xs font-bold text-emerald-400">내 선택: 정답 ✅</span>'
+                        : '<span class="text-xs font-bold text-rose-400">내 선택: 오답 ❌</span>')
+                    : '';
+
+                if (isChatCategory(catKey)) {
+                    return `
+                        <div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2">
+                            <div class="flex items-center justify-between flex-wrap gap-2">
+                                <span class="text-xs font-black text-slate-400">문제 ${idx + 1}</span>
+                                <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-500/20 text-amber-300">
+                                    정답: 《${q.title}》
+                                </span>
+                            </div>
+                            <p class="text-sm text-white font-bold">${q.text}</p>
+                            <div class="text-xs text-slate-400 pt-1 border-t border-slate-800/80">
+                                <span class="text-amber-400 font-bold">${q.reference}</span> · ${q.explanation}
+                            </div>
+                        </div>
+                    `;
+                }
+
+                return `
+                    <div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2">
+                        <div class="flex items-center justify-between flex-wrap gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-black text-slate-400">문제 ${idx + 1}</span>
+                                ${userMark}
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-black ${q.isBible ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}">
+                                ${q.isBible ? '정답: O (진짜 성경)' : '정답: X (지어낸 말)'}
+                            </span>
+                        </div>
+                        <p class="serif-font text-base sm:text-lg font-bold text-white">“${q.text}”</p>
+                        <div class="text-xs text-slate-400 pt-1 border-t border-slate-800/80">
+                            <span class="text-amber-400 font-bold">${q.reference}</span> · ${q.explanation}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            if (typeof confetti === 'function') {
+                confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+            }
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState !== 'visible') return;
+            if (currentRole === 'host') {
+                requestWakeLock();
+                try { if (peer && peer.disconnected && !peer.destroyed) peer.reconnect(); } catch (e) {}
+            } else if (currentRole === 'player' && !leavingIntentionally && !joining) {
+                requestWakeLock();
+                const done = latestRoomData && latestRoomData.status === 'results';
+                if (!done && (!hostConn || !hostConn.open)) {
+                    reconnectAttempts = 0;
+                    scheduleReconnect();
+                }
+            }
+        });
+
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
