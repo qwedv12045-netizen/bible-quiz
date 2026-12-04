@@ -75,6 +75,14 @@
         .animate-pulse-border {
             animation: pulse-border 2s infinite;
         }
+        /* 영화 장면 문제: 화면 옆 빈 공간 없이 넓게 */
+        body.wide-mode > header,
+        body.wide-mode #app-container {
+            max-width: min(97vw, 1700px);
+        }
+        body.wide-mode .movie-shot {
+            max-height: 78vh;
+        }
     </style>
 </head>
 <body class="flex flex-col items-center justify-center p-4 sm:p-6">
@@ -360,7 +368,7 @@
             <div id="player-question-card" class="p-5 sm:p-8 rounded-2xl bg-slate-900/90 border-2 border-amber-500/30 animate-pulse-border text-center space-y-4">
                 <span id="player-question-prompt" class="block text-xs font-bold tracking-widest text-slate-400 uppercase break-keep">다음 문장은 성경(개역개정) 구절일까요?</span>
                 <!-- 영화 장면 비주얼 카드 -->
-                <div id="player-movie-visual" class="hidden w-full max-w-2xl mx-auto rounded-xl overflow-hidden border border-amber-500/40 shadow-2xl bg-black"></div>
+                <div id="player-movie-visual" class="hidden w-full mx-auto rounded-xl overflow-hidden border border-amber-500/40 shadow-2xl bg-black"></div>
                 <blockquote id="player-verse-text" class="serif-font text-xl sm:text-3xl font-bold text-white leading-relaxed break-keep">
                     “태초에 하나님이 천지를 창조하시니라”
                 </blockquote>
@@ -452,7 +460,7 @@
             </div>
 
             <!-- [영화 모드 전용] 진행자 대형 문제 + 실시간 채팅 중계 패널 -->
-            <div id="host-movie-live-panel" class="hidden grid grid-cols-1 lg:grid-cols-5 gap-4 p-4 rounded-2xl bg-slate-900/90 border border-amber-500/40">
+            <div id="host-movie-live-panel" class="hidden grid grid-cols-1 lg:grid-cols-4 gap-4 p-4 rounded-2xl bg-slate-900/90 border border-amber-500/40">
                 <div class="space-y-3 text-center lg:col-span-3">
                     <div class="flex items-center justify-between">
                         <span id="host-movie-q-num" class="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-400 text-xs font-black">문제 1 / 10</span>
@@ -469,7 +477,7 @@
                     </div>
                     <p id="host-movie-answer" class="hidden text-sm font-black text-amber-300"></p>
                 </div>
-                <div class="lg:col-span-2 flex flex-col bg-slate-950/90 rounded-xl p-3 border border-slate-800 min-h-[16rem]">
+                <div class="lg:col-span-1 flex flex-col bg-slate-950/90 rounded-xl p-3 border border-slate-800 min-h-[16rem]">
                     <div class="text-xs font-black text-amber-400 pb-2 border-b border-slate-800 flex justify-between gap-2">
                         <span>💬 실시간 채팅 (선착순 정답)</span>
                         <span id="host-movie-winner-status" class="text-emerald-400 text-right">정답 대기 중...</span>
@@ -569,7 +577,7 @@
         // 영화 장면: 사진(img)이 있으면 사진을, 없으면 기존 글씨 카드(svg)를 보여줌
         function renderMovieVisual(q) {
             if (q && q.img) {
-                return `<img src="${q.img}" alt="영화 장면" class="w-full max-h-[60vh] object-contain bg-black" loading="eager">`;
+                return `<img src="${q.img}" alt="영화 장면" class="movie-shot w-full max-h-[60vh] object-contain bg-black" loading="eager">`;
             }
             return (q && q.svg) || '';
         }
@@ -1813,6 +1821,8 @@
                 if (el) el.classList.add('hidden');
             });
             document.getElementById(viewId).classList.remove('hidden');
+            document.body.classList.toggle('wide-mode',
+                (viewId === 'view-host-scoreboard' || viewId === 'view-player-quiz') && selectedCategory === 'movie');
         }
 
         function resetToHome(keepSession) {
@@ -2998,8 +3008,10 @@
             const bibleControls = document.getElementById('bible-ox-controls');
             const movieControls = document.getElementById('movie-chat-controls');
 
+            document.body.classList.toggle('wide-mode', !!(q && q.img));
             if (isChatCategory(selectedCategory)) {
                 movieVis.innerHTML = renderMovieVisual(q);
+                movieVis.classList.toggle('max-w-2xl', !q.img);
                 movieVis.classList.remove('hidden');
                 const hintEl = document.getElementById('player-verse-text');
                 hintEl.textContent = q.text;
