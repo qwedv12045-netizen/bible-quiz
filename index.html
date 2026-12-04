@@ -13,8 +13,19 @@
     <!-- QRCode.js -->
     <!-- 사이트에 함께 올린 사본을 먼저 쓰고, 없으면 CDN에서 받아옴 -->
     <script src="qrcode.min.js"></script>
-    <script>window.QRCode || document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>');</script>
-    <script>window.QRCode || document.write('<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"><\/script>');</script>
+    <script>
+        // 사본을 못 불러왔으면 CDN에서 차례로 시도 (QR은 불러와지는 대로 다시 그려짐)
+        (function loadQrFallback(urls) {
+            if (window.QRCode || !urls.length) return;
+            var s = document.createElement('script');
+            s.src = urls[0];
+            s.onerror = function () { loadQrFallback(urls.slice(1)); };
+            document.head.appendChild(s);
+        })([
+            'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js',
+            'https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js'
+        ]);
+    </script>
     <!-- MQTT.js (무료 공용 중계 서버를 통한 실시간 통신) -->
     <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
     <script>window.mqtt || document.write('<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"><\/script>');</script>
