@@ -237,8 +237,8 @@
                         </div>
                     </div>
 
-                    <!-- 난이도 3단계 선택 영역 -->
-                    <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2.5">
+                    <!-- 난이도 3단계 선택 영역 (영화 장면은 숨김) -->
+                    <div id="difficulty-section" class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2.5">
                         <div class="flex items-center justify-between">
                             <span class="text-xs font-black text-amber-400 uppercase tracking-wider">2. 난이도 선택</span>
                             <span id="difficulty-desc-badge" class="text-xs text-slate-300 font-medium">10문제 · 제한시간 없음 · 문제당 100점</span>
@@ -438,7 +438,11 @@
                     </div>
                     <div id="host-movie-visual" class="rounded-xl overflow-hidden border border-slate-700"></div>
                     <p id="host-movie-hint" class="text-sm font-bold text-white break-keep"></p>
-                    <button type="button" onclick="toggleHostAnswer()" class="px-3 py-1 rounded-lg bg-slate-800 border border-slate-600 text-slate-300 text-xs font-bold">🔑 정답 보기/숨기기 (진행자용)</button>
+                    <p id="host-movie-revealed" class="hidden py-2 rounded-xl bg-amber-500/20 border-2 border-amber-400 text-2xl font-black text-amber-300"></p>
+                    <div class="flex flex-wrap justify-center gap-2">
+                        <button type="button" id="btn-host-reveal" onclick="revealMovieAnswer()" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-black">📢 정답 공개 (모두에게)</button>
+                        <button type="button" onclick="toggleHostAnswer()" class="px-3 py-1 rounded-lg bg-slate-800 border border-slate-600 text-slate-300 text-xs font-bold">🔑 정답 미리보기 (진행자만)</button>
+                    </div>
                     <p id="host-movie-answer" class="hidden text-sm font-black text-amber-300"></p>
                 </div>
                 <div class="flex flex-col justify-between bg-slate-950/90 rounded-xl p-3 border border-slate-800">
@@ -1185,6 +1189,7 @@
         // 영화 라운드 동기화 상태
         let movieCurrentIndex = 0;
         let movieRoundWinner = null; // { name, title }
+        let movieAnswerRevealedIndex = -1; // 진행자가 '정답 공개'를 누른 문제 번호
         let movieChatMessages = [];
 
         const PEER_PREFIX = "bible-movie-quiz-";
@@ -1194,7 +1199,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-1';
+        const QUIZ_VER = '2026-12-mqtt-2-movie30';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -1494,11 +1499,17 @@
             return id ? new MqPeer(id) : new MqPeer();
         }
 
+        // 영화 장면은 난이도 구분 없이 전체 목록을 기준으로 번호를 매김
+        function wireQuestionPool(cat, diff) {
+            if (cat === 'movie') return Object.values(QUESTION_BANK.movie || {}).flat();
+            return (QUESTION_BANK[cat] || {})[diff] || [];
+        }
+
         // 문제(SVG 포함)는 용량이 커서 번호만 보내고, 참가자 쪽에서 같은 문제 은행으로 복원합니다.
         function wireRoomData() {
             const d = Object.assign({}, latestRoomData);
             if (d.questions && d.questions.length) {
-                const pool = (QUESTION_BANK[d.category] || {})[d.difficulty] || [];
+                const pool = wireQuestionPool(d.category, d.difficulty);
                 const idxs = d.questions.map(q => pool.indexOf(q));
                 if (idxs.every(i => i >= 0)) {
                     d.qref = idxs;
@@ -1510,7 +1521,7 @@
 
         function resolveWireRoom(rd) {
             if (rd && rd.qref) {
-                const pool = (QUESTION_BANK[rd.category] || {})[rd.difficulty] || [];
+                const pool = wireQuestionPool(rd.category, rd.difficulty);
                 rd.questions = rd.qref.map(i => pool[i]).filter(Boolean);
                 if (rd.questions.length !== rd.qref.length) {
                     showToast('문제 목록이 달라요. 페이지를 새로고침한 뒤 다시 입장해주세요.');
@@ -1692,7 +1703,29 @@
             return copy;
         }
 
+        // 영화 장면 퀴즈는 난이도 없이 전체 문제에서 한 번에 출제
+        const MOVIE_GAME_COUNT = 30;
+        function isNoDifficultyCategory(catKey) {
+            return catKey === 'movie';
+        }
+        function allMovieQuestions() {
+            const bank = QUESTION_BANK.movie || {};
+            return Object.values(bank).flat();
+        }
+        function gameQuestionCount(catKey, diffKey) {
+            if (isNoDifficultyCategory(catKey)) return Math.min(MOVIE_GAME_COUNT, allMovieQuestions().length);
+            const pool = ((QUESTION_BANK[catKey] || {})[diffKey] || []).length;
+            return Math.min(DIFFICULTY_CONFIG[diffKey].count, pool);
+        }
+        function diffLabelFor(catKey, diffKey) {
+            if (isNoDifficultyCategory(catKey)) return '📸 전체';
+            return (DIFFICULTY_CONFIG[diffKey] || DIFFICULTY_CONFIG.easy).label;
+        }
+
         function pickQuestionsForGame(catKey, diffKey) {
+            if (isNoDifficultyCategory(catKey)) {
+                return shuffleArray(allMovieQuestions()).slice(0, MOVIE_GAME_COUNT);
+            }
             const catBank = QUESTION_BANK[catKey] || QUESTION_BANK.bible;
             const pool = catBank[diffKey] || catBank.easy;
             const targetCount = Math.min(DIFFICULTY_CONFIG[diffKey].count, pool.length);
@@ -1749,8 +1782,9 @@
             };
 
             document.getElementById('header-icon').textContent = catConfig.icon;
+            movieAnswerRevealedIndex = -1;
             const switcher = document.getElementById('solo-diff-switcher');
-            switcher.classList.remove('hidden');
+            switcher.classList.toggle('hidden', isNoDifficultyCategory(selectedCategory));
             ['easy', 'medium', 'hard'].forEach(k => {
                 const b = document.getElementById(`solo-diff-${k}`);
                 if (b) {
@@ -1762,7 +1796,7 @@
 
             renderPlayerCurrentQuestion();
             switchView('view-player-quiz');
-            showToast(`${catConfig.label} (${DIFFICULTY_CONFIG[selectedDifficulty].label}) 체험을 시작합니다!`);
+            showToast(`${catConfig.label} (${diffLabelFor(selectedCategory, selectedDifficulty)} · ${gameQuestions.length}문제) 체험을 시작합니다!`);
         }
 
         // ==========================================
@@ -1783,6 +1817,13 @@
                     btn.className = "p-3 rounded-xl border-2 border-slate-700 bg-slate-800/60 hover:border-slate-500 text-slate-300 font-black text-sm transition-all flex items-center justify-center gap-2";
                 }
             });
+
+            // 영화 장면은 난이도 없이 진행 (점수는 문제당 100점 고정)
+            const diffSection = document.getElementById('difficulty-section');
+            if (diffSection) diffSection.classList.toggle('hidden', isNoDifficultyCategory(catKey));
+            if (isNoDifficultyCategory(catKey) && selectedDifficulty !== 'easy') {
+                selectDifficulty('easy');
+            }
 
             if (latestRoomData) {
                 latestRoomData.category = catKey;
@@ -1817,8 +1858,7 @@
 
         function buildDiffDesc(catKey, diffKey) {
             const cfg = DIFFICULTY_CONFIG[diffKey];
-            const pool = ((QUESTION_BANK[catKey] || {})[diffKey] || []).length;
-            const count = Math.min(cfg.count, pool);
+            const count = gameQuestionCount(catKey, diffKey);
             if (isChatCategory(catKey)) return `${count}문제 · 선착순 정답 ${cfg.points}점`;
             const time = cfg.timeLimit > 0 ? `문제당 ${cfg.timeLimit}초` : '제한시간 없음';
             const score = cfg.penalty > 0 ? `정답 +${cfg.points} / 오답 -${cfg.penalty}점` : `문제당 ${cfg.points}점`;
@@ -1828,11 +1868,10 @@
         function updateStartButtonText() {
             const cat = CATEGORY_CONFIG[selectedCategory];
             const diff = DIFFICULTY_CONFIG[selectedDifficulty];
-            const poolLen = (QUESTION_BANK[selectedCategory][selectedDifficulty] || []).length;
-            const actualCount = Math.min(diff.count, poolLen);
+            const actualCount = gameQuestionCount(selectedCategory, selectedDifficulty);
             const btn = document.getElementById('btn-start-game');
             if (btn) {
-                btn.textContent = `퀴즈 시작하기 (${cat.shortLabel} · ${diff.label} · ${actualCount}문제)`;
+                btn.textContent = `퀴즈 시작하기 (${cat.shortLabel} · ${diffLabelFor(selectedCategory, selectedDifficulty)} · ${actualCount}문제)`;
             }
             const badge = document.getElementById('difficulty-desc-badge');
             if (badge) badge.textContent = buildDiffDesc(selectedCategory, selectedDifficulty);
@@ -2221,10 +2260,11 @@
             latestRoomData.questions = gameQuestions;
 
             document.getElementById('host-live-cat-badge').textContent = catConfig.label;
-            document.getElementById('host-live-diff-badge').textContent = diffConfig.label;
+            document.getElementById('host-live-diff-badge').textContent = diffLabelFor(selectedCategory, selectedDifficulty);
 
             if (isChatCategory(selectedCategory)) {
                 movieCurrentIndex = 0;
+                movieAnswerRevealedIndex = -1;
                 movieRoundWinner = null;
                 movieChatMessages = [];
                 document.getElementById('host-movie-live-panel').classList.remove('hidden');
@@ -2294,10 +2334,22 @@
             document.getElementById('host-movie-q-num').textContent = `문제 ${movieCurrentIndex + 1} / ${activeQuestions.length}`;
             document.getElementById('host-movie-visual').innerHTML = renderMovieVisual(q);
             document.getElementById('host-movie-hint').textContent = q.text;
+            const revealed = movieAnswerRevealedIndex === movieCurrentIndex;
             const ansEl = document.getElementById('host-movie-answer');
             if (ansEl) {
                 ansEl.textContent = `🔑 정답: 《${q.title}》`;
-                ansEl.classList.toggle('hidden', hostAnswerShownIndex !== movieCurrentIndex);
+                ansEl.classList.toggle('hidden', revealed || hostAnswerShownIndex !== movieCurrentIndex);
+            }
+            const revealBox = document.getElementById('host-movie-revealed');
+            if (revealBox) {
+                revealBox.classList.toggle('hidden', !revealed);
+                revealBox.textContent = `📢 정답: 《${q.title}》`;
+            }
+            const revealBtn = document.getElementById('btn-host-reveal');
+            if (revealBtn) {
+                revealBtn.disabled = revealed;
+                revealBtn.textContent = revealed ? '✅ 정답 공개됨' : '📢 정답 공개 (모두에게)';
+                revealBtn.classList.toggle('opacity-50', revealed);
             }
             const nextBtn = document.getElementById('btn-host-next');
             if (nextBtn) nextBtn.textContent = (movieCurrentIndex + 1 >= activeQuestions.length) ? '결과 보기 🏁' : '다음 문제로 넘기기 →';
@@ -2325,7 +2377,9 @@
             const q = activeQuestions[movieCurrentIndex];
             if (!q) return;
 
-            const isCorrect = !movieRoundWinner && checkMovieAnswer(text, q);
+            // 정답이 이미 공개된 문제는 점수를 주지 않음
+            const revealed = movieAnswerRevealedIndex === movieCurrentIndex;
+            const isCorrect = !movieRoundWinner && !revealed && checkMovieAnswer(text, q);
             movieChatMessages.push({ name: pName, text: text, isCorrect: isCorrect });
             if (movieChatMessages.length > 40) movieChatMessages = movieChatMessages.slice(-40);
 
@@ -2349,10 +2403,22 @@
             renderHostMoviePanel();
         }
 
+        // 현재 문제의 정답을 모든 참가자 화면에 공개
+        function revealMovieAnswer() {
+            if (!latestRoomData || latestRoomData.status !== 'playing') return;
+            const q = activeQuestions[movieCurrentIndex];
+            if (!q) return;
+            movieAnswerRevealedIndex = movieCurrentIndex;
+            renderHostMoviePanel();
+            broadcastMovieRoundState();
+            showToast(`📢 정답 공개: 《${q.title}》`);
+        }
+
         function movieRoundPayload() {
             return {
                 type: 'MOVIE_ROUND_UPDATE',
                 movieCurrentIndex: movieCurrentIndex,
+                movieAnswerRevealedIndex: movieAnswerRevealedIndex,
                 movieRoundWinner: movieRoundWinner,
                 movieChatMessages: movieChatMessages.slice(-40),
                 players: latestRoomData ? latestRoomData.players : {}
@@ -2653,6 +2719,7 @@
 
             if (msg.type === 'MOVIE_ROUND_UPDATE') {
                 movieCurrentIndex = msg.movieCurrentIndex;
+                movieAnswerRevealedIndex = typeof msg.movieAnswerRevealedIndex === 'number' ? msg.movieAnswerRevealedIndex : -1;
                 movieRoundWinner = msg.movieRoundWinner;
                 movieChatMessages = msg.movieChatMessages || [];
                 if (latestRoomData) latestRoomData.players = msg.players || latestRoomData.players;
@@ -2680,6 +2747,7 @@
                     playerScore = (!chat && me) ? (me.score || 0) : 0;
                     playerAnswers = [];
                     movieCurrentIndex = 0;
+                    movieAnswerRevealedIndex = -1;
                     movieRoundWinner = null;
                     movieChatMessages = [];
                     document.getElementById('solo-diff-switcher').classList.add('hidden');
@@ -2709,7 +2777,7 @@
 
             document.getElementById('player-quiz-progress').textContent = `문제 ${idx + 1} / ${total}`;
             document.getElementById('player-quiz-cat-badge').textContent = catConfig.shortLabel;
-            document.getElementById('player-quiz-diff-badge').textContent = diffConfig.label;
+            document.getElementById('player-quiz-diff-badge').textContent = diffLabelFor(selectedCategory, selectedDifficulty);
             document.getElementById('player-progress-bar').style.width = `${Math.round(((idx + 1) / total) * 100)}%`;
             document.getElementById('player-question-prompt').textContent = catConfig.prompt;
 
@@ -2738,6 +2806,10 @@
                     winnerBanner.classList.remove('hidden');
                     document.getElementById('movie-round-winner-text').textContent = `🎉 ${movieRoundWinner.name}님 선착순 정답!`;
                     document.getElementById('movie-round-answer-text').textContent = `정답: 《${movieRoundWinner.title}》`;
+                } else if (movieAnswerRevealedIndex === idx) {
+                    winnerBanner.classList.remove('hidden');
+                    document.getElementById('movie-round-winner-text').textContent = '📢 정답 공개!';
+                    document.getElementById('movie-round-answer-text').textContent = `정답: 《${q.title}》`;
                 } else {
                     winnerBanner.classList.add('hidden');
                 }
