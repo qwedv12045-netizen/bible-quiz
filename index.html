@@ -311,7 +311,7 @@
         </section>
 
         <!-- 5A. 참가자 풀이 화면 (성경 O/X 및 영화 채팅 선착순 공용) -->
-        <section id="view-player-quiz" class="hidden glass-card rounded-3xl p-6 sm:p-10 space-y-6">
+        <section id="view-player-quiz" class="hidden glass-card rounded-3xl p-4 sm:p-10 space-y-5">
             <div class="flex items-center justify-between gap-4 flex-wrap">
                 <div class="flex items-center gap-2 flex-wrap">
                     <span id="player-quiz-progress" class="px-3 py-1 rounded-lg bg-amber-500/20 text-amber-400 font-black text-sm">
@@ -342,10 +342,10 @@
             </div>
 
             <!-- 문제 카드 -->
-            <div class="p-6 sm:p-8 rounded-2xl bg-slate-900/90 border-2 border-amber-500/30 animate-pulse-border text-center space-y-4">
-                <span id="player-question-prompt" class="text-xs font-bold tracking-widest text-slate-400 uppercase">다음 문장은 성경(개역개정) 구절일까요?</span>
+            <div id="player-question-card" class="p-5 sm:p-8 rounded-2xl bg-slate-900/90 border-2 border-amber-500/30 animate-pulse-border text-center space-y-4">
+                <span id="player-question-prompt" class="block text-xs font-bold tracking-widest text-slate-400 uppercase break-keep">다음 문장은 성경(개역개정) 구절일까요?</span>
                 <!-- 영화 장면 비주얼 카드 -->
-                <div id="player-movie-visual" class="hidden max-w-md mx-auto rounded-2xl overflow-hidden border-2 border-amber-500/40 shadow-2xl bg-slate-950"></div>
+                <div id="player-movie-visual" class="hidden w-full max-w-2xl mx-auto rounded-xl overflow-hidden border border-amber-500/40 shadow-2xl bg-black"></div>
                 <blockquote id="player-verse-text" class="serif-font text-xl sm:text-3xl font-bold text-white leading-relaxed break-keep">
                     “태초에 하나님이 천지를 창조하시니라”
                 </blockquote>
@@ -381,8 +381,8 @@
                 <!-- 채팅 입력 폼 -->
                 <form onsubmit="submitMovieChat(event)" class="flex gap-2">
                     <input type="text" id="input-movie-chat" autocomplete="off" placeholder="정답을 빠르게 입력하세요!"
-                        class="flex-1 px-4 py-3.5 rounded-xl bg-slate-900 border-2 border-amber-500/50 focus:border-amber-400 focus:outline-none text-white font-bold text-base">
-                    <button type="submit" class="px-6 py-3.5 rounded-xl btn-gold text-slate-950 font-black text-base shrink-0 shadow-lg">
+                        class="flex-1 min-w-0 px-4 py-3.5 rounded-xl bg-slate-900 border-2 border-amber-500/50 focus:border-amber-400 focus:outline-none text-white font-bold text-base">
+                    <button type="submit" class="px-5 py-3.5 rounded-xl btn-gold text-slate-950 font-black text-base shrink-0 shadow-lg">
                         전송
                     </button>
                 </form>
@@ -428,16 +428,16 @@
             </div>
 
             <!-- [영화 모드 전용] 진행자 대형 문제 + 실시간 채팅 중계 패널 -->
-            <div id="host-movie-live-panel" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-4 p-4 rounded-2xl bg-slate-900/90 border border-amber-500/40">
-                <div class="space-y-2 text-center">
+            <div id="host-movie-live-panel" class="hidden grid grid-cols-1 lg:grid-cols-5 gap-4 p-4 rounded-2xl bg-slate-900/90 border border-amber-500/40">
+                <div class="space-y-3 text-center lg:col-span-3">
                     <div class="flex items-center justify-between">
                         <span id="host-movie-q-num" class="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-400 text-xs font-black">문제 1 / 10</span>
                         <button id="btn-host-next" onclick="hostNextMovieQuestion()" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-amber-500/40 text-amber-300 text-xs font-bold">
                             다음 문제로 넘기기 →
                         </button>
                     </div>
-                    <div id="host-movie-visual" class="rounded-xl overflow-hidden border border-slate-700"></div>
-                    <p id="host-movie-hint" class="text-sm font-bold text-white break-keep"></p>
+                    <div id="host-movie-visual" class="rounded-xl overflow-hidden border border-slate-700 bg-black"></div>
+                    <p id="host-movie-hint" class="text-sm font-medium text-slate-300 break-keep"></p>
                     <p id="host-movie-revealed" class="hidden py-2 rounded-xl bg-amber-500/20 border-2 border-amber-400 text-2xl font-black text-amber-300"></p>
                     <div class="flex flex-wrap justify-center gap-2">
                         <button type="button" id="btn-host-reveal" onclick="revealMovieAnswer()" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-black">📢 정답 공개 (모두에게)</button>
@@ -445,12 +445,12 @@
                     </div>
                     <p id="host-movie-answer" class="hidden text-sm font-black text-amber-300"></p>
                 </div>
-                <div class="flex flex-col justify-between bg-slate-950/90 rounded-xl p-3 border border-slate-800">
-                    <div class="text-xs font-black text-amber-400 pb-2 border-b border-slate-800 flex justify-between">
-                        <span>💬 참가자 실시간 채팅창 (선착순 정답)</span>
-                        <span id="host-movie-winner-status" class="text-emerald-400">정답 대기 중...</span>
+                <div class="lg:col-span-2 flex flex-col bg-slate-950/90 rounded-xl p-3 border border-slate-800 min-h-[16rem]">
+                    <div class="text-xs font-black text-amber-400 pb-2 border-b border-slate-800 flex justify-between gap-2">
+                        <span>💬 실시간 채팅 (선착순 정답)</span>
+                        <span id="host-movie-winner-status" class="text-emerald-400 text-right">정답 대기 중...</span>
                     </div>
-                    <div id="host-movie-chat-log" class="h-44 overflow-y-auto py-2 space-y-1.5 text-sm">
+                    <div id="host-movie-chat-log" class="flex-1 min-h-[11rem] max-h-[60vh] overflow-y-auto py-2 space-y-1.5 text-sm">
                         <p class="text-xs text-slate-500 text-center py-4">참가자들이 스마트폰에서 입력한 채팅이 여기에 실시간으로 뜹니다.</p>
                     </div>
                 </div>
@@ -2788,7 +2788,14 @@
             if (isChatCategory(selectedCategory)) {
                 movieVis.innerHTML = renderMovieVisual(q);
                 movieVis.classList.remove('hidden');
-                document.getElementById('player-verse-text').textContent = q.text;
+                const hintEl = document.getElementById('player-verse-text');
+                hintEl.textContent = q.text;
+                // 사진 문제는 힌트를 작게, 사진이 주인공이 되도록
+                hintEl.className = q.img
+                    ? 'text-sm sm:text-base font-medium text-slate-300 leading-relaxed break-keep'
+                    : 'serif-font text-xl sm:text-3xl font-bold text-white leading-relaxed break-keep';
+                document.getElementById('player-question-card').classList.toggle('p-5', !q.img);
+                document.getElementById('player-question-card').classList.toggle('p-3', !!q.img);
                 bibleControls.classList.add('hidden');
                 movieControls.classList.remove('hidden');
                 const skipBtn = document.getElementById('btn-solo-skip');
@@ -2827,6 +2834,9 @@
                 }
             } else {
                 movieVis.classList.add('hidden');
+                document.getElementById('player-verse-text').className = 'serif-font text-xl sm:text-3xl font-bold text-white leading-relaxed break-keep';
+                document.getElementById('player-question-card').classList.add('p-5');
+                document.getElementById('player-question-card').classList.remove('p-3');
                 document.getElementById('player-verse-text').textContent = `“${q.text}”`;
                 bibleControls.classList.remove('hidden');
                 movieControls.classList.add('hidden');
