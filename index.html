@@ -174,7 +174,7 @@
                         <span class="text-lg">👤</span>
                         <span>인물 퀴즈 바로 시험하기</span>
                     </button>
-                    <button onclick="startSoloTest('praise', 'easy')" class="py-3.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-500/50 text-amber-300 font-black text-sm transition-all flex items-center justify-center gap-2">
+                    <button onclick="startSoloTest('praise', 'ccm')" class="py-3.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-500/50 text-amber-300 font-black text-sm transition-all flex items-center justify-center gap-2">
                         <span class="text-lg">🎵</span>
                         <span>찬양 퀴즈 시험하기</span>
                     </button>
@@ -288,6 +288,24 @@
                         </div>
                     </div>
 
+                    <!-- 찬양 퀴즈: 난이도 대신 CCM / 찬송가 선택 -->
+                    <div id="praise-type-section" class="hidden p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-black text-amber-400 uppercase tracking-wider">2. 찬양 종류 선택</span>
+                            <span id="praise-type-desc" class="text-xs text-slate-300 font-medium">25문제 · 선착순 150점</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button id="diff-btn-ccm" onclick="selectDifficulty('ccm')" class="p-3 rounded-xl border-2 border-slate-700 bg-slate-800/60 text-slate-300 font-black text-base transition-all flex flex-col items-center gap-0.5">
+                                <span>🎸 CCM</span>
+                                <span class="text-[11px] font-normal text-slate-400">요즘 많이 부르는 찬양만</span>
+                            </button>
+                            <button id="diff-btn-hymn" onclick="selectDifficulty('hymn')" class="p-3 rounded-xl border-2 border-slate-700 bg-slate-800/60 text-slate-300 font-black text-base transition-all flex flex-col items-center gap-0.5">
+                                <span>📖 찬송가</span>
+                                <span class="text-[11px] font-normal text-slate-400">새찬송가 곡만</span>
+                            </button>
+                        </div>
+                    </div>
+
                     <!-- 참가자 명단 -->
                     <div>
                         <div class="flex items-center justify-between mb-2.5">
@@ -358,6 +376,8 @@
                         <button onclick="startSoloTest(selectedCategory, 'easy')" id="solo-diff-easy" class="px-2 py-1 rounded-lg text-xs font-bold text-slate-300">쉬움</button>
                         <button onclick="startSoloTest(selectedCategory, 'medium')" id="solo-diff-medium" class="px-2 py-1 rounded-lg text-xs font-bold text-slate-300">중간</button>
                         <button onclick="startSoloTest(selectedCategory, 'hard')" id="solo-diff-hard" class="px-2 py-1 rounded-lg text-xs font-bold text-slate-300">어려움</button>
+                        <button onclick="startSoloTest(selectedCategory, 'ccm')" id="solo-diff-ccm" class="px-2 py-1 rounded-lg text-xs font-bold text-slate-300">CCM</button>
+                        <button onclick="startSoloTest(selectedCategory, 'hymn')" id="solo-diff-hymn" class="px-2 py-1 rounded-lg text-xs font-bold text-slate-300">찬송가</button>
                     </div>
                     <div id="player-timer-box" class="hidden px-3 py-1 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-400 font-black text-sm shrink-0">
                         ⏱ <span id="player-timer-sec">15</span>초
@@ -730,6 +750,25 @@
                 points: 200,
                 penalty: 50,
                 desc: '25문제 · 8초 초스피드 · 정답 +200 / 오답 -50점'
+            },
+            // 찬양 퀴즈 전용 (난이도 대신 종류 선택)
+            ccm: {
+                id: 'ccm',
+                label: '🎸 CCM',
+                count: 25,
+                timeLimit: 0,
+                points: 150,
+                penalty: 0,
+                desc: '25문제 · CCM만 출제 · 선착순 150점'
+            },
+            hymn: {
+                id: 'hymn',
+                label: '📖 찬송가',
+                count: 25,
+                timeLimit: 0,
+                points: 150,
+                penalty: 0,
+                desc: '25문제 · 찬송가만 출제 · 선착순 150점'
             }
         };
 
@@ -1238,6 +1277,7 @@
                 text: `힌트: ${x[2]} · 제목 ${x[0].replace(/\s/g, '').length}글자`,
                 reference: `찬양 정답: 《${x[0]}》`,
                 explanation: `${x[2]} 「${x[0]}」입니다.`,
+                kind: x[2],
                 yt: x[3]
             });
             Object.keys(build).forEach(cat => {
@@ -1255,7 +1295,16 @@
                     });
                 });
             });
+            // 찬양은 난이도 대신 종류로 나눔: CCM(어린이 찬양 포함) / 찬송가
+            const allPraise = ['easy', 'medium', 'hard'].flatMap(d => QUESTION_BANK.praise[d] || []);
+            QUESTION_BANK.praise = {
+                ccm: allPraise.filter(q => q.kind !== '찬송가'),
+                hymn: allPraise.filter(q => q.kind === '찬송가')
+            };
         })();
+        // 찬양 퀴즈는 난이도 대신 'ccm' / 'hymn'을 난이도 자리에 사용
+        const PRAISE_TYPES = ['ccm', 'hymn'];
+        function isPraiseType(k) { return PRAISE_TYPES.includes(k); }
         function normalizeKey(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9가-힣]/g, ''); }
 
         // ==========================================
@@ -1294,7 +1343,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-5-praise';
+        const QUIZ_VER = '2026-12-mqtt-6-praisetype';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -1877,6 +1926,8 @@
         function startSoloTest(catKey, diffKey) {
             selectedCategory = catKey || 'bible';
             selectedDifficulty = diffKey || 'easy';
+            if (selectedCategory === 'praise' && !isPraiseType(selectedDifficulty)) selectedDifficulty = 'ccm';
+            if (selectedCategory !== 'praise' && isPraiseType(selectedDifficulty)) selectedDifficulty = 'easy';
             currentRole = 'solo';
             playerId = 'solo_player';
             playerName = '나 (테스트)';
@@ -1912,12 +1963,13 @@
             movieAnswerRevealedIndex = -1;
             const switcher = document.getElementById('solo-diff-switcher');
             switcher.classList.toggle('hidden', isNoDifficultyCategory(selectedCategory));
-            ['easy', 'medium', 'hard'].forEach(k => {
+            ['easy', 'medium', 'hard', 'ccm', 'hymn'].forEach(k => {
                 const b = document.getElementById(`solo-diff-${k}`);
                 if (b) {
-                    b.className = k === selectedDifficulty
+                    const show = (selectedCategory === 'praise') === isPraiseType(k);
+                    b.className = (k === selectedDifficulty
                         ? "px-2.5 py-1 rounded-lg text-xs font-black bg-amber-500 text-slate-950"
-                        : "px-2.5 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white";
+                        : "px-2.5 py-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white") + (show ? '' : ' hidden');
                 }
             });
 
@@ -1951,6 +2003,13 @@
             if (isNoDifficultyCategory(catKey) && selectedDifficulty !== 'easy') {
                 selectDifficulty('easy');
             }
+            // 찬양 퀴즈는 난이도 대신 CCM / 찬송가 선택
+            const isPraise = catKey === 'praise';
+            if (diffSection && isPraise) diffSection.classList.add('hidden');
+            const praiseSection = document.getElementById('praise-type-section');
+            if (praiseSection) praiseSection.classList.toggle('hidden', !isPraise);
+            if (isPraise && !isPraiseType(selectedDifficulty)) selectDifficulty('ccm');
+            if (!isPraise && isPraiseType(selectedDifficulty)) selectDifficulty('easy');
 
             if (latestRoomData) {
                 latestRoomData.category = catKey;
@@ -1967,14 +2026,19 @@
             const activeStyles = {
                 easy: "p-2.5 rounded-xl border-2 border-emerald-500 bg-emerald-500/20 text-white font-black text-sm transition-all flex flex-col items-center gap-0.5",
                 medium: "p-2.5 rounded-xl border-2 border-amber-500 bg-amber-500/20 text-white font-black text-sm transition-all flex flex-col items-center gap-0.5",
-                hard: "p-2.5 rounded-xl border-2 border-rose-500 bg-rose-500/20 text-white font-black text-sm transition-all flex flex-col items-center gap-0.5"
+                hard: "p-2.5 rounded-xl border-2 border-rose-500 bg-rose-500/20 text-white font-black text-sm transition-all flex flex-col items-center gap-0.5",
+                ccm: "p-3 rounded-xl border-2 border-amber-500 bg-amber-500/20 text-white font-black text-base transition-all flex flex-col items-center gap-0.5",
+                hymn: "p-3 rounded-xl border-2 border-amber-500 bg-amber-500/20 text-white font-black text-base transition-all flex flex-col items-center gap-0.5"
             };
             const inactiveStyle = "p-2.5 rounded-xl border-2 border-slate-700 bg-slate-800/60 hover:border-slate-500 text-slate-300 font-black text-sm transition-all flex flex-col items-center gap-0.5";
+            const inactivePraise = "p-3 rounded-xl border-2 border-slate-700 bg-slate-800/60 hover:border-slate-500 text-slate-300 font-black text-base transition-all flex flex-col items-center gap-0.5";
 
-            ['easy', 'medium', 'hard'].forEach(key => {
+            ['easy', 'medium', 'hard', 'ccm', 'hymn'].forEach(key => {
                 const btn = document.getElementById(`diff-btn-${key}`);
-                if (btn) btn.className = key === diffKey ? activeStyles[key] : inactiveStyle;
+                if (btn) btn.className = key === diffKey ? activeStyles[key] : (isPraiseType(key) ? inactivePraise : inactiveStyle);
             });
+            const praiseDesc = document.getElementById('praise-type-desc');
+            if (praiseDesc && isPraiseType(diffKey)) praiseDesc.textContent = buildDiffDesc('praise', diffKey);
 
             if (latestRoomData) {
                 latestRoomData.difficulty = diffKey;
