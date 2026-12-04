@@ -2225,8 +2225,14 @@
         }
 
         // 짧은 참여 링크: https://…/bible-quiz/#1234
+        // QR/링크에 버전 표시를 붙여서, 휴대폰이 예전에 저장해 둔(캐시된) 페이지 대신 항상 새 버전을 받게 함
+        function quizVerTag() {
+            let h = 0;
+            for (const ch of QUIZ_VER) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+            return h.toString(36).slice(0, 5);
+        }
         function getJoinUrl(code) {
-            return `${getBaseUrl()}#${code}`;
+            return `${getBaseUrl()}?v=${quizVerTag()}#${code}`;
         }
 
         function drawQR(container, text, size, tries) {
@@ -2925,7 +2931,17 @@
             }
 
             if (msg.type === 'VERSION_MISMATCH') {
-                showToast('앱 버전이 달라요. 페이지를 새로고침(또는 탭을 닫고 QR 다시 스캔)한 뒤 입장해주세요.');
+                // 한 번은 최신 버전으로 자동 새로고침 후 같은 방에 다시 입장 (무한 반복 방지: 2분에 1번)
+                let last = 0;
+                try { last = +sessionStorage.getItem('quiz-ver-reload') || 0; } catch (e) {}
+                if (Date.now() - last > 120000 && currentRoomCode) {
+                    try { sessionStorage.setItem('quiz-ver-reload', String(Date.now())); } catch (e) {}
+                    showToast('최신 버전으로 새로고침합니다…');
+                    const code = currentRoomCode;
+                    setTimeout(() => { window.location.replace(`${getBaseUrl()}?v=${Date.now().toString(36)}#${code}`); }, 600);
+                    return;
+                }
+                showToast('진행자 화면과 앱 버전이 달라요. 진행자 컴퓨터에서도 페이지를 새로고침한 뒤 방을 다시 만들어주세요.');
                 resetToHome();
                 return;
             }
