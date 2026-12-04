@@ -11,7 +11,10 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Serif+KR:wght@500;700;900&display=swap" rel="stylesheet">
     <!-- QRCode.js -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- 사이트에 함께 올린 사본을 먼저 쓰고, 없으면 CDN에서 받아옴 -->
+    <script src="qrcode.min.js"></script>
+    <script>window.QRCode || document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>');</script>
+    <script>window.QRCode || document.write('<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"><\/script>');</script>
     <!-- MQTT.js (무료 공용 중계 서버를 통한 실시간 통신) -->
     <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
     <script>window.mqtt || document.write('<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"><\/script>');</script>
@@ -2127,21 +2130,36 @@
             return `${getBaseUrl()}#${code}`;
         }
 
-        function drawQR(container, text, size) {
+        function drawQR(container, text, size, tries) {
             if (!container) return;
-            container.innerHTML = '';
-            try {
-                new QRCode(container, {
-                    text: text,
-                    width: size,
-                    height: size,
-                    colorDark: "#0f172a",
-                    colorLight: "#ffffff",
-                    correctLevel: QRCode.CorrectLevel.M
-                });
-            } catch (e) {
-                container.innerHTML = `<div class="p-2 text-xs text-slate-600">QR 오류</div>`;
+            tries = tries || 0;
+            // QR 라이브러리가 아직 안 불러와졌으면 잠시 후 다시 시도
+            if (typeof QRCode === 'undefined') {
+                container.innerHTML = `<div class="p-2 text-[11px] text-slate-500 text-center">QR 준비 중…</div>`;
+                if (tries < 15) setTimeout(() => drawQR(container, text, size, tries + 1), 800);
+                else container.innerHTML = `<div class="p-2 text-[11px] text-slate-600 text-center leading-snug">QR을 못 불러왔어요<br>방 코드로 입장해주세요</div>`;
+                return;
             }
+            container.innerHTML = '';
+            // 오류 정정 단계를 낮춰가며 시도 (긴 주소도 QR로 만들 수 있게)
+            const levels = [QRCode.CorrectLevel.M, QRCode.CorrectLevel.L];
+            for (const lv of levels) {
+                try {
+                    container.innerHTML = '';
+                    new QRCode(container, {
+                        text: text,
+                        width: size,
+                        height: size,
+                        colorDark: "#0f172a",
+                        colorLight: "#ffffff",
+                        correctLevel: lv
+                    });
+                    return;
+                } catch (e) {
+                    console.warn('QR 생성 실패', e);
+                }
+            }
+            container.innerHTML = `<div class="p-2 text-[11px] text-slate-600 text-center leading-snug">QR을 만들 수 없어요<br>방 코드로 입장해주세요</div>`;
         }
 
         function generateQRCode(code) {
