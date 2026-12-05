@@ -3174,7 +3174,10 @@
         function answerPlayerQuestion(choice) {
             if (choice !== null) {
                 if (Date.now() < answerLockUntil) return; // 연타로 두 문제가 한 번에 넘어가는 것 방지
-                answerLockUntil = Date.now() + 400;
+                answerLockUntil = Date.now() + 500;
+            } else {
+                // 시간 초과와 동시에 누른 버튼이 다음 문제의 답으로 들어가지 않도록 잠깐 막음
+                answerLockUntil = Date.now() + 900;
             }
             clearInterval(questionTimerInterval);
             const q = activeQuestions[playerCurrentIndex];
@@ -3190,6 +3193,10 @@
             }
 
             playerAnswers.push({ choice: choice, isCorrect: isCorrect });
+            // 바로 맞았는지 알려줌
+            const ansMark = q.isBible ? 'O' : 'X';
+            if (choice === null) showToast(`⏰ 시간 초과! 정답은 ${ansMark}`);
+            else showToast(isCorrect ? `⭕ 정답! (${ansMark})` : `❌ 오답! 정답은 ${ansMark}`);
             playerCurrentIndex++;
 
             const isFinished = playerCurrentIndex >= activeQuestions.length;
@@ -3268,10 +3275,11 @@
 
             reviewEl.innerHTML = questions.map((q, idx) => {
                 const userAns = playerAnswers[idx];
+                const myPick = userAns ? (userAns.choice === null ? '시간 초과' : (userAns.choice ? 'O' : 'X')) : '';
                 const userMark = userAns
                     ? (userAns.isCorrect
-                        ? '<span class="text-xs font-bold text-emerald-400">내 선택: 정답 ✅</span>'
-                        : '<span class="text-xs font-bold text-rose-400">내 선택: 오답 ❌</span>')
+                        ? `<span class="text-xs font-bold text-emerald-400">내 선택: ${myPick} → 정답 ✅</span>`
+                        : `<span class="text-xs font-bold text-rose-400">내 선택: ${myPick} → 오답 ❌</span>`)
                     : '';
 
                 if (isChatCategory(catKey)) {
