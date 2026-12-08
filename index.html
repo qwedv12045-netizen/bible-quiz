@@ -714,6 +714,7 @@
                 host.insertBefore(tip, host.firstChild);
             }
             tip.textContent = '🔇 소리가 막혔어요! 아래 영상의 ▶를 한 번 눌러주세요';
+            document.querySelectorAll('.praise-status').forEach(el => { el.textContent = '🔇 자동 재생이 막혔어요. 오른쪽 아래 영상의 ▶를 눌러주세요'; });
             const iframe = host.querySelector('iframe');
             if (iframe) { iframe.style.display = 'block'; iframe.width = 320; iframe.height = 180; }
         }
