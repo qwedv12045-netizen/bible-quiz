@@ -84,6 +84,10 @@
         body.wide-mode .movie-shot {
             max-height: 78vh;
         }
+        /* 아이패드처럼 화면 높이가 낮을 때: 진행자 화면의 '정답 공개' 버튼이 스크롤 없이 보이게 */
+        @media (max-height: 900px) {
+            body.wide-mode #host-movie-visual .movie-shot { max-height: 44vh; }
+        }
         /* 찬양 퀴즈 이퀄라이저 */
         .praise-eq { display: flex; justify-content: center; align-items: flex-end; gap: 6px; height: 56px; }
         .praise-eq span { width: 9px; height: 12px; border-radius: 4px; background: linear-gradient(#fbbf24, #f59e0b); opacity: .45; }
@@ -459,10 +463,10 @@
         <section id="view-host-scoreboard" class="hidden glass-card rounded-3xl p-6 sm:p-8 space-y-6">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-800">
                 <div>
-                    <div class="flex items-center gap-2 mb-1">
-                        <span class="px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-400 text-xs font-black animate-pulse">● LIVE SCOREBOARD</span>
-                        <span id="host-live-cat-badge" class="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold">✝️ 성경</span>
-                        <span id="host-live-diff-badge" class="px-2.5 py-0.5 rounded-full bg-slate-800 text-amber-400 text-xs font-bold">🌱 쉬움</span>
+                    <div class="flex items-center gap-2 mb-1 flex-wrap">
+                        <span class="px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-400 text-xs font-black animate-pulse whitespace-nowrap">● LIVE SCOREBOARD</span>
+                        <span id="host-live-cat-badge" class="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold whitespace-nowrap">✝️ 성경</span>
+                        <span id="host-live-diff-badge" class="px-2.5 py-0.5 rounded-full bg-slate-800 text-amber-400 text-xs font-bold whitespace-nowrap">🌱 쉬움</span>
                     </div>
                     <h2 class="text-2xl sm:text-3xl font-black text-white">실시간 점수 현황판</h2>
                 </div>
@@ -642,7 +646,8 @@
                             if (fn) fn();
                         },
                         onStateChange: function (e) {
-                            if (e.data === 1) setPraiseState('playing');
+                            praiseAudio.ytState = e.data;
+                            if (e.data === 1) { setPraiseState('playing'); hidePraiseTapBox(); }
                             else if (e.data === 2) setPraiseState('paused');
                             else if (e.data === 0) setPraiseState('ended');
                             else if (e.data === 3) setPraiseState('loading');
@@ -670,7 +675,42 @@
                     p.playVideo();
                 }
                 p.setVolume(100);
+                watchPraiseBlocked(q.yt);
             });
+        }
+        // 아이패드/아이폰 사파리는 화면을 직접 누르기 전에는 소리 나는 재생을 막는 경우가 있음.
+        // 3초 안에 재생이 시작되지 않으면 유튜브 화면을 잠깐 보여줘서 ▶를 직접 누를 수 있게 함.
+        let praiseWatchTimer = null;
+        function watchPraiseBlocked(id) {
+            clearTimeout(praiseWatchTimer);
+            let tries = 0;
+            const check = function () {
+                if (praiseAudio.loadedId !== id || !canControlPraise()) return;
+                const st = praiseAudio.ytState;
+                if (st === 1 || st === 2 || st === 0) return;            // 재생 중 / 직접 멈춤 / 끝남
+                if (st === 3 && ++tries < 3) { praiseWatchTimer = setTimeout(check, 3000); return; } // 불러오는 중이면 조금 더 기다림
+                showPraiseTapBox();
+            };
+            praiseWatchTimer = setTimeout(check, 3000);
+        }
+        function showPraiseTapBox() {
+            const host = document.getElementById('yt-audio-host');
+            if (!host) return;
+            host.style.cssText = 'position:fixed;right:16px;bottom:16px;width:320px;opacity:1;pointer-events:auto;z-index:60;border-radius:16px;overflow:hidden;border:3px solid #f59e0b;background:#0f172a;box-shadow:0 10px 40px rgba(0,0,0,.6);';
+            let tip = document.getElementById('yt-tap-tip');
+            if (!tip) {
+                tip = document.createElement('div');
+                tip.id = 'yt-tap-tip';
+                tip.style.cssText = 'padding:8px 10px;font-weight:900;font-size:14px;color:#fcd34d;text-align:center;line-height:1.35;';
+                host.insertBefore(tip, host.firstChild);
+            }
+            tip.textContent = '🔇 소리가 막혔어요! 아래 영상의 ▶를 한 번 눌러주세요';
+            const iframe = host.querySelector('iframe');
+            if (iframe) { iframe.style.display = 'block'; iframe.width = 320; iframe.height = 180; }
+        }
+        function hidePraiseTapBox() {
+            const host = document.getElementById('yt-audio-host');
+            if (host) host.style.cssText = 'position:fixed;left:-10000px;top:0;width:320px;height:180px;opacity:0;pointer-events:none;';
         }
         function praisePause() { if (praiseAudio.ready) praiseAudio.player.pauseVideo(); }
         function praiseSkip(sec) {
@@ -680,6 +720,8 @@
             p.playVideo();
         }
         function praiseStop() {
+            clearTimeout(praiseWatchTimer);
+            hidePraiseTapBox();
             if (praiseAudio.ready) { try { praiseAudio.player.stopVideo(); } catch (e) {} }
             praiseAudio.loadedId = null;
             praiseAudio.state = 'idle';
