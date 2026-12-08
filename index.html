@@ -1946,9 +1946,16 @@
             return picked;
         }
 
+        // 영화 퀴즈 마지막 문제로 항상 나오는 영화 (제목 그대로)
+        const MOVIE_FINAL_TITLE = '에브리씽에브리웨어올앳원스';
         function pickQuestionsForGame(catKey, diffKey) {
             if (isNoDifficultyCategory(catKey)) {
-                return pickFreshQuestions(allMovieQuestions(), gameQuestionCount(catKey, diffKey), 'movie');
+                const all = allMovieQuestions();
+                const finalQ = all.find(q => q.title === MOVIE_FINAL_TITLE);
+                const count = gameQuestionCount(catKey, diffKey);
+                if (!finalQ) return pickFreshQuestions(all, count, 'movie');
+                const rest = pickFreshQuestions(all.filter(q => q !== finalQ), count - 1, 'movie');
+                return rest.concat(finalQ);
             }
             const catBank = QUESTION_BANK[catKey] || QUESTION_BANK.bible;
             const pool = catBank[diffKey] || catBank.easy;
