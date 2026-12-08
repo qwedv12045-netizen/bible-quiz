@@ -33,6 +33,7 @@
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
     <script src="questions-extra.js?v=praise1"></script>
     <script src="praise-songs.js?v=praise1"></script>
+    <script src="verse-questions.js?v=verse1"></script>
     
     <style>
         body {
@@ -196,6 +197,10 @@
                         <span class="text-lg">🎵</span>
                         <span>찬양 퀴즈 시험하기</span>
                     </button>
+                    <button onclick="startSoloTest('verse', 'easy')" class="py-3.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-500/50 text-amber-300 font-black text-sm transition-all flex items-center justify-center gap-2 sm:col-span-2">
+                        <span class="text-lg">📖</span>
+                        <span>성경 구절 빈칸 채우기 시험하기</span>
+                    </button>
                 </div>
             </div>
         </section>
@@ -261,7 +266,7 @@
                     <!-- 퀴즈 주제(항목) 선택 영역: 성경 / 영화 / 인물 / 찬양 -->
                     <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2.5">
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-black text-amber-400 uppercase tracking-wider">1. 퀴즈 주제(항목) 선택 (총 4종목)</span>
+                            <span class="text-xs font-black text-amber-400 uppercase tracking-wider">1. 퀴즈 주제(항목) 선택 (총 5종목)</span>
                             <span id="category-desc-badge" class="text-xs text-slate-300 font-medium">개역개정 성경 구절 진위 퀴즈</span>
                         </div>
                         <div class="grid grid-cols-2 gap-2.5">
@@ -280,6 +285,10 @@
                             <button type="button" id="cat-btn-praise" onclick="selectCategory('praise')" class="p-3 rounded-xl border-2 border-slate-700 bg-slate-800/60 hover:border-slate-500 text-slate-300 font-black text-sm transition-all flex items-center justify-center gap-2">
                                 <span class="text-xl">🎵</span>
                                 <span>찬양 퀴즈</span>
+                            </button>
+                            <button type="button" id="cat-btn-verse" onclick="selectCategory('verse')" class="col-span-2 p-3 rounded-xl border-2 border-slate-700 bg-slate-800/60 hover:border-slate-500 text-slate-300 font-black text-sm transition-all flex items-center justify-center gap-2">
+                                <span class="text-xl">📖</span>
+                                <span>성경 구절 빈칸 채우기</span>
                             </button>
                         </div>
                     </div>
@@ -611,11 +620,19 @@
                 icon: '🎵',
                 desc: '흘러나오는 찬양을 듣고 제목을 맞히는 게임',
                 prompt: '들리는 찬양의 제목을 가장 빨리 채팅으로 입력하세요!'
+            },
+            verse: {
+                id: 'verse',
+                label: '📖 성경 구절 빈칸 (채팅선착순)',
+                shortLabel: '📖 구절빈칸',
+                icon: '📖',
+                desc: '개역개정 구절의 빈칸에 들어갈 말을 맞히는 게임',
+                prompt: '구절의 빈칸에 들어갈 말을 가장 빨리 채팅으로 입력하세요!'
             }
         };
 
         function isChatCategory(catKey) {
-            return catKey === 'movie' || catKey === 'person' || catKey === 'praise';
+            return catKey === 'movie' || catKey === 'person' || catKey === 'praise' || catKey === 'verse';
         }
 
         // ------------------------------------------
@@ -780,9 +797,21 @@
                     </div>`;
         }
 
+        // 성경 구절 빈칸: 구절을 크게 보여주고 빈칸은 글자 수만큼 □ 표시
+        function renderVerseCard(q) {
+            const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const [before, after] = q.verseParts;
+            const boxes = '□'.repeat(q.title.replace(/\s/g, '').length);
+            return `<div class="verse-card px-4 py-5 sm:px-8 sm:py-8 bg-gradient-to-b from-slate-900 to-slate-950 text-center space-y-3">
+                        <div class="text-amber-400 font-black text-sm sm:text-base">📖 빈칸에 들어갈 말은? · ${esc(q.verseRef)}</div>
+                        <p class="serif-font text-xl sm:text-3xl font-bold text-white leading-relaxed break-keep">${esc(before)}<span class="inline-block mx-1 px-2 rounded-lg bg-amber-500/20 border-2 border-amber-400 text-amber-300 tracking-widest">${boxes}</span>${esc(after)}</p>
+                    </div>`;
+        }
+
         // 영화 장면: 사진(img)이 있으면 사진을, 없으면 기존 글씨 카드(svg)를 보여줌
         function renderMovieVisual(q) {
             if (q && q.yt) return renderPraiseCard(q);
+            if (q && q.verseParts) return renderVerseCard(q);
             if (q && q.img) {
                 return `<img src="${q.img}" alt="영화 장면" class="movie-shot w-full max-h-[60vh] object-contain bg-black" loading="eager">`;
             }
@@ -1315,7 +1344,8 @@
                     }
                 ]
             },
-            praise: { easy: [], medium: [], hard: [] }
+            praise: { easy: [], medium: [], hard: [] },
+            verse: { easy: [], medium: [], hard: [] }
         };
 
         // ------------------------------------------
@@ -1346,9 +1376,24 @@
                 kind: x[2],
                 yt: x[3]
             });
+            // 성경 구절 빈칸 채우기 (verse-questions.js)
+            extra.verse = window.VERSE_QUESTIONS || {};
+            build.verse = (x) => {
+                const m = String(x[0]).match(/^(.*?)\{(.+?)\}(.*)$/);
+                const before = m ? m[1] : x[0], ans = m ? m[2] : '', after = m ? m[3] : '';
+                return {
+                    title: ans,
+                    aliases: x[2] || [],
+                    verseParts: [before, after],
+                    verseRef: x[1],
+                    text: `힌트: 빈칸은 ${ans.replace(/\s/g, '').length}글자 · 개역개정`,
+                    reference: `${x[1]} (개역개정)`,
+                    explanation: `“${before}${ans}${after}” (${x[1]})`
+                };
+            };
             Object.keys(build).forEach(cat => {
                 const bank = QUESTION_BANK[cat];
-                const keyOf = (q) => normalizeKey(cat === 'bible' ? q.text : q.title);
+                const keyOf = (q) => normalizeKey(cat === 'bible' ? q.text : cat === 'verse' ? q.explanation : q.title);
                 const seen = new Set();
                 ['easy', 'medium', 'hard'].forEach(d => (bank[d] || []).forEach(q => seen.add(keyOf(q))));
                 ['easy', 'medium', 'hard'].forEach(d => {
@@ -1940,7 +1985,7 @@
 
         // 이전 게임에 나온 문제는 다음 게임에서 최대한 빼고 출제 (이 기기에 기록)
         const SEEN_STORE_KEY = 'quiz-seen-v1';
-        function questionKey(q) { return normalizeKey(q.title || q.text); }
+        function questionKey(q) { return normalizeKey(q.verseParts ? q.explanation : (q.title || q.text)); }
         function loadSeen() { try { return JSON.parse(localStorage.getItem(SEEN_STORE_KEY)) || {}; } catch (e) { return {}; } }
         function saveSeen(all) { try { localStorage.setItem(SEEN_STORE_KEY, JSON.stringify(all)); } catch (e) {} }
         function pickFreshQuestions(pool, count, historyKey) {
@@ -2063,7 +2108,7 @@
             document.getElementById('category-desc-badge').textContent = cat.desc;
             document.getElementById('header-icon').textContent = cat.icon;
 
-            ['bible', 'movie', 'person', 'praise'].forEach(key => {
+            ['bible', 'movie', 'person', 'praise', 'verse'].forEach(key => {
                 const btn = document.getElementById(`cat-btn-${key}`);
                 if (!btn) return;
                 if (key === catKey) {
@@ -2071,6 +2116,7 @@
                 } else {
                     btn.className = "p-3 rounded-xl border-2 border-slate-700 bg-slate-800/60 hover:border-slate-500 text-slate-300 font-black text-sm transition-all flex items-center justify-center gap-2";
                 }
+                if (key === 'verse') btn.classList.add('col-span-2');
             });
 
             // 영화 장면은 난이도 없이 진행 (점수는 문제당 100점 고정)
@@ -3106,7 +3152,7 @@
                 const hintEl = document.getElementById('player-verse-text');
                 hintEl.textContent = q.text;
                 // 사진·찬양 문제는 힌트를 작게, 사진/소리가 주인공이 되도록
-                const mediaQ = !!(q.img || q.yt);
+                const mediaQ = !!(q.img || q.yt || q.verseParts);
                 hintEl.className = mediaQ
                     ? 'text-sm sm:text-base font-medium text-slate-300 leading-relaxed break-keep'
                     : 'serif-font text-xl sm:text-3xl font-bold text-white leading-relaxed break-keep';
@@ -3121,6 +3167,10 @@
                 if (chatInput) {
                     chatInput.placeholder = selectedCategory === 'person'
                         ? "인물 이름을 빠르게 입력하세요! (예: 다윗, 이순신)"
+                        : selectedCategory === 'verse'
+                        ? "빈칸에 들어갈 말을 입력하세요! (예: 사랑)"
+                        : selectedCategory === 'praise'
+                        ? "찬양 제목을 빠르게 입력하세요!"
                         : "영화 제목을 빠르게 입력하세요! (예: 기생충)";
                 }
 
