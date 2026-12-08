@@ -680,18 +680,27 @@
         }
         // 아이패드/아이폰 사파리는 화면을 직접 누르기 전에는 소리 나는 재생을 막는 경우가 있음.
         // 3초 안에 재생이 시작되지 않으면 유튜브 화면을 잠깐 보여줘서 ▶를 직접 누를 수 있게 함.
+        // (유튜브가 '재생 중' 신호를 안 보내는 경우가 있어서, 재생 시간이 실제로 흐르는지로 판단)
         let praiseWatchTimer = null;
+        function praiseTime() { try { return praiseAudio.player.getCurrentTime() || 0; } catch (e) { return 0; } }
         function watchPraiseBlocked(id) {
-            clearTimeout(praiseWatchTimer);
-            let tries = 0;
-            const check = function () {
-                if (praiseAudio.loadedId !== id || !canControlPraise()) return;
-                const st = praiseAudio.ytState;
-                if (st === 1 || st === 2 || st === 0) return;            // 재생 중 / 직접 멈춤 / 끝남
-                if (st === 3 && ++tries < 3) { praiseWatchTimer = setTimeout(check, 3000); return; } // 불러오는 중이면 조금 더 기다림
-                showPraiseTapBox();
-            };
-            praiseWatchTimer = setTimeout(check, 3000);
+            clearInterval(praiseWatchTimer);
+            let last = praiseTime(), ticks = 0;
+            praiseWatchTimer = setInterval(function () {
+                if (praiseAudio.loadedId !== id || !canControlPraise()) { clearInterval(praiseWatchTimer); return; }
+                const t = praiseTime();
+                const moving = t > last + 0.3;
+                last = t;
+                ticks++;
+                if (moving) {
+                    if (praiseAudio.state !== 'playing') setPraiseState('playing');
+                    hidePraiseTapBox();
+                } else if (praiseAudio.state === 'playing' && praiseAudio.ytState !== 1) {
+                    setPraiseState('paused');
+                }
+                // 3초가 지나도 시작이 안 됐고, 진행자가 직접 멈춘 것도 아니면 → 직접 눌러달라고 안내
+                if (ticks === 3 && !moving && t < 0.5 && praiseAudio.state !== 'paused' && praiseAudio.ytState !== 2) showPraiseTapBox();
+            }, 1000);
         }
         function showPraiseTapBox() {
             const host = document.getElementById('yt-audio-host');
@@ -712,7 +721,7 @@
             const host = document.getElementById('yt-audio-host');
             if (host) host.style.cssText = 'position:fixed;left:-10000px;top:0;width:320px;height:180px;opacity:0;pointer-events:none;';
         }
-        function praisePause() { if (praiseAudio.ready) praiseAudio.player.pauseVideo(); }
+        function praisePause() { if (praiseAudio.ready) { praiseAudio.player.pauseVideo(); setPraiseState('paused'); } }
         function praiseSkip(sec) {
             if (!praiseAudio.ready || !praiseAudio.loadedId) return praisePlay();
             const p = praiseAudio.player;
@@ -720,7 +729,7 @@
             p.playVideo();
         }
         function praiseStop() {
-            clearTimeout(praiseWatchTimer);
+            clearInterval(praiseWatchTimer);
             hidePraiseTapBox();
             if (praiseAudio.ready) { try { praiseAudio.player.stopVideo(); } catch (e) {} }
             praiseAudio.loadedId = null;
