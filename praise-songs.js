@@ -56,7 +56,22 @@ window.PRAISE_SONGS = {
         ["내 모든 삶의 행동 주 안에", ["시선"], "CCM", "6RUSp_XVmRs"],
         ["요게벳의 노래", [], "CCM", "cAmq9LH46Xg"],
         ["하나님의 부르심", [], "CCM", "VEB1yvUtaAg"],
-        ["성령이 오셨네", [], "CCM", "XbQU6bPr2Mg"]
+        ["성령이 오셨네", [], "CCM", "XbQU6bPr2Mg"],
+        // 요즘 많이 부르는 CCM (2026-12 추가)
+        ["행복", ["화려하지않아도", "화려하지않아도정결하게"], "CCM", "afX03_kGLiY"],
+        ["하나님의 세계", [], "CCM", "k8iQTB-uPs8"],
+        ["주님은 산 같아서", [], "CCM", "RNKSwQJri5A"],
+        ["모든 상황 속에서", [], "CCM", "Ipa_vptcy7o"],
+        ["Love Never Fails", ["여호와께돌아가자", "러브네버페일스"], "CCM", "NYiH9ftHjWo"],
+        ["날 사랑하는 이", [], "CCM", "w1GS3Acs4fg"],
+        ["사랑은 여기 있으니", [], "CCM", "s2H4HphHp24"],
+        ["내 영혼은 안전합니다", [], "CCM", "2eWvSsb_B1Q"],
+        ["예수 좋은 내 친구", ["예수나의좋은친구"], "CCM", "apTzjLA2aLc"],
+        ["주 예수 내 산 소망", ["주예수나의산소망", "livinghope", "리빙호프"], "CCM", "2hpCeV0_tO4"],
+        ["주 이름 찬양", ["blessedbeyourname"], "CCM", "wGQIRmyHqYg"],
+        ["나는 주님께 속한 자", [], "CCM", "BcIWMvIz7Tg"],
+        ["사명", ["주님이홀로가신그길"], "CCM", "hdhoPbWhaWQ"],
+        ["주의 임재 안에서", [], "CCM", "HUB7Allxhp8"]
     ],
     hard: [
         ["어둔 밤 쉬 되리니", [], "찬송가", "rjK6wikgO0k"],
