@@ -638,7 +638,7 @@
             window.onYouTubeIframeAPIReady = function () {
                 praiseAudio.player = new YT.Player('yt-audio-player', {
                     width: 320, height: 180,
-                    playerVars: { autoplay: 0, controls: 0, disablekb: 1, playsinline: 1, rel: 0 },
+                    playerVars: { autoplay: 0, controls: 1, playsinline: 1, rel: 0 },
                     events: {
                         onReady: function () {
                             praiseAudio.ready = true;
