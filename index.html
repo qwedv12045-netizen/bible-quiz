@@ -446,7 +446,7 @@
             <div id="movie-chat-controls" class="hidden space-y-3">
                 <div id="movie-round-winner-banner" class="hidden p-4 rounded-2xl bg-amber-500/20 border-2 border-amber-400 text-center space-y-1">
                     <p id="movie-round-winner-text" class="text-lg font-black text-amber-300">🎉 선착순 정답자 탄생!</p>
-                    <p id="movie-round-answer-text" class="text-sm text-white font-bold">정답: 《기생충》</p>
+                    <p id="movie-round-answer-text" class="text-xl sm:text-2xl text-white font-black break-keep">정답: 《기생충》</p>
                 </div>
 
                 <!-- 실시간 채팅 로그 -->
@@ -578,6 +578,17 @@
         </section>
 
     </main>
+
+    <!-- 참가자 휴대폰: 정답 공개 시 화면 가득 크게 -->
+    <div id="answer-overlay" onclick="hideAnswerOverlay()" class="hidden fixed inset-0 z-40 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-5">
+        <div class="w-full max-w-md rounded-3xl bg-slate-900 border-4 border-amber-400 shadow-2xl px-6 py-8 text-center space-y-4">
+            <p id="answer-overlay-head" class="text-2xl font-black text-amber-300 break-keep">📢 정답 공개!</p>
+            <p class="text-sm font-bold text-slate-400">정답</p>
+            <p id="answer-overlay-title" class="text-4xl sm:text-5xl font-black text-white leading-tight break-keep"></p>
+            <p id="answer-overlay-team" class="hidden text-xl font-black text-emerald-300 break-keep"></p>
+            <p class="pt-2 text-xs text-slate-500">화면을 누르면 닫혀요</p>
+        </div>
+    </div>
 
     <!-- 커스텀 알림 토스트 (alert 대체) -->
     <div id="toast-box" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl bg-slate-900 border border-amber-500/50 text-white text-sm font-bold shadow-2xl transition-all duration-300 opacity-0 pointer-events-none">
@@ -1911,6 +1922,7 @@
             document.body.classList.toggle('wide-mode',
                 (viewId === 'view-host-scoreboard' || viewId === 'view-player-quiz') && selectedCategory === 'movie');
             if (viewId !== 'view-host-scoreboard' && viewId !== 'view-player-quiz') praiseStop();
+            if (viewId !== 'view-player-quiz') hideAnswerOverlay();
             const hostPanel = document.getElementById('host-movie-live-panel');
             document.body.classList.toggle('host-live',
                 viewId === 'view-host-scoreboard' && !!hostPanel && !hostPanel.classList.contains('hidden'));
@@ -2023,6 +2035,23 @@
             const catBank = QUESTION_BANK[catKey] || QUESTION_BANK.bible;
             const pool = catBank[diffKey] || catBank.easy;
             return pickFreshQuestions(pool, gameQuestionCount(catKey, diffKey), `${catKey}:${diffKey}`);
+        }
+
+        // 참가자 휴대폰: 정답이 나오면 화면 가득 크게 한 번 띄움 (누르면 닫힘, 다음 문제로 가면 자동으로 닫힘)
+        let answerOverlayShownIdx = -1;
+        function showAnswerOverlay(q, idx, head) {
+            if (!q || answerOverlayShownIdx === idx) return;
+            answerOverlayShownIdx = idx;
+            document.getElementById('answer-overlay-head').textContent = head;
+            document.getElementById('answer-overlay-title').textContent = `《${q.title}》`;
+            const teamEl = document.getElementById('answer-overlay-team');
+            teamEl.textContent = q.team ? `🎤 ${q.team}` : '';
+            teamEl.classList.toggle('hidden', !q.team);
+            document.getElementById('answer-overlay').classList.remove('hidden');
+        }
+        function hideAnswerOverlay() {
+            const el = document.getElementById('answer-overlay');
+            if (el) el.classList.add('hidden');
         }
 
         // 정답 표시: 찬양은 찬양팀 이름도 함께 (예: 《그 사랑》 · 마커스워십)
@@ -3185,12 +3214,16 @@
                     winnerBanner.classList.remove('hidden');
                     document.getElementById('movie-round-winner-text').textContent = `🎉 ${movieRoundWinner.name}님 선착순 정답!`;
                     document.getElementById('movie-round-answer-text').textContent = `정답: ${answerLabel(q)}`;
+                    showAnswerOverlay(q, idx, `🎉 ${movieRoundWinner.name}님 정답!`);
                 } else if (movieAnswerRevealedIndex === idx) {
                     winnerBanner.classList.remove('hidden');
                     document.getElementById('movie-round-winner-text').textContent = '📢 정답 공개!';
                     document.getElementById('movie-round-answer-text').textContent = `정답: ${answerLabel(q)}`;
+                    showAnswerOverlay(q, idx, '📢 정답 공개!');
                 } else {
                     winnerBanner.classList.add('hidden');
+                    hideAnswerOverlay();
+                    answerOverlayShownIdx = -1;
                 }
 
                 const chatLog = document.getElementById('player-movie-chat-log');
