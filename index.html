@@ -1515,7 +1515,7 @@
                     this.cid = 'c' + mqId();
                     this.conn = null;
                     this.anyConnected = false;
-                    this._pending = null;
+                    this._pendingAll = [];
                     setTimeout(() => { if (!this.destroyed) this.emit('open', this.cid); }, 0);
                 }
             }
@@ -1648,15 +1648,14 @@
                 const conn = new MqConn(this, 'client');
                 this.conn = conn;
                 this.anyConnected = false;
-                setTimeout(() => this._clientTry(conn, 0), 0);
+                // 모든 중계 서버에 동시에 접속해서, 진행자가 먼저 보이는 서버를 사용 (하나씩 시도하면 느림)
+                this._pendingAll = [];
+                this._clientFailed = 0;
+                setTimeout(() => BROKERS.forEach((_, idx) => this._clientTry(conn, idx)), 0);
                 return conn;
             }
             _clientTry(conn, idx) {
                 if (this.destroyed || this.conn !== conn) return;
-                if (idx >= BROKERS.length) {
-                    this.emit('error', { type: this.anyConnected ? 'peer-unavailable' : 'network' });
-                    return;
-                }
                 const ns = this.ns, url = BROKERS[idx];
                 const b = { c: null, ok: true, idx };
                 let done = false, subOk = false, upSeen = false, c = null, connTm = null, upTm = null;
@@ -1666,12 +1665,21 @@
                     done = true;
                     clearTimeout(connTm); clearTimeout(upTm);
                     try { if (c) c.end(true); } catch (e) {}
-                    this._clientTry(conn, idx + 1);
+                    this._clientFailed++;
+                    // 모든 서버가 실패했고 아직 연결이 안 됐으면 오류 알림
+                    if (this._clientFailed >= BROKERS.length && !conn.open && !this.destroyed && this.conn === conn) {
+                        this.emit('error', { type: this.anyConnected ? 'peer-unavailable' : 'network' });
+                    }
                 };
                 const ready = () => {
                     if (done || this.destroyed || !subOk || !upSeen) return;
                     done = true;
                     clearTimeout(connTm); clearTimeout(upTm);
+                    // 다른 서버가 먼저 연결됐으면 이 서버는 닫음
+                    if (conn.open || conn.b) { try { c.end(true); } catch (e) {} return; }
+                    // 아직 접속 중인 나머지 서버는 정리
+                    (this._pendingAll || []).forEach(o => { if (o !== c) { try { o.end(true); } catch (e) {} } });
+                    this._pendingAll = [c];
                     conn.b = b; conn.open = true; conn.lastHost = Date.now();
                     this._every(() => { if (conn.open) this._raw(b, ns + '/h', { i: mqId(), c: this.cid, t: 'hb' }); }, 5000);
                     this._every(() => { if (conn.open && Date.now() - conn.lastHost > 22000) this._clientClose(conn, false); }, 5000);
@@ -1683,7 +1691,7 @@
                     c = mqtt.connect(url, { clientId: 'bqc_' + this.cid + '_' + idx, clean: true, reconnectPeriod: 0, connectTimeout: 6000, keepalive: 20 });
                 } catch (e) { fail(); return; }
                 b.c = c;
-                this._pending = c;
+                this._pendingAll.push(c);
 
                 c.on('connect', () => {
                     if (done) return;
@@ -1703,6 +1711,7 @@
                 c.on('message', (topic, payload) => {
                     let env; try { env = JSON.parse(payload.toString()); } catch (e) { return; }
                     if (!env || typeof env !== 'object') return;
+                    if (conn.b && conn.b !== b) return; // 연결에 안 쓰는 서버의 메시지는 무시
                     if (topic === ns + '/up') {
                         if (env.up === 1) { upSeen = true; conn.lastHost = Date.now(); ready(); }
                         else if (env.up === 0 && conn.open) this._clientClose(conn, false);
@@ -1756,7 +1765,7 @@
                         cn.open = false;
                         this._raw(cn.b, this.ns + '/h', { i: mqId(), c: this.cid, t: 'bye' });
                     }
-                    const cs = [this._pending, cn && cn.b && cn.b.c].filter(Boolean);
+                    const cs = (this._pendingAll || []).concat(cn && cn.b && cn.b.c).filter(Boolean);
                     setTimeout(() => cs.forEach(c => { try { c.end(true); } catch (e) {} }), 200);
                 }
             }
