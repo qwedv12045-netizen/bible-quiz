@@ -571,6 +571,9 @@
                 <button id="btn-retry-solo" onclick="startSoloTest(selectedCategory, selectedDifficulty)" class="hidden px-6 py-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-500/50 text-amber-300 font-black text-base shadow-lg">
                     다시 풀어보기 🔄
                 </button>
+                <button id="btn-host-again" onclick="hostBackToLobby()" class="hidden px-6 py-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-base shadow-lg">
+                    같은 참가자로 한 게임 더 🔁
+                </button>
                 <button onclick="resetToHome()" class="px-8 py-4 rounded-xl btn-gold text-slate-950 font-black text-base shadow-lg">
                     처음 화면으로 돌아가기
                 </button>
@@ -1466,7 +1469,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-6-praisetype';
+        const QUIZ_VER = '2026-12-mqtt-7-again';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -1697,7 +1700,7 @@
                     if (done) return;
                     this.anyConnected = true;
                     clearTimeout(connTm);
-                    upTm = setTimeout(fail, 2500); // 이 서버에 진행자가 없으면 다음 서버를 시도
+                    upTm = setTimeout(fail, 4000); // 이 서버에 진행자가 없으면 포기 (서버가 붐비면 방 정보가 늦게 올 수 있음)
                     c.subscribe([ns + '/up', ns + '/c/' + this.cid, ns + '/all'], { qos: 1 }, (err) => {
                         if (err) { fail(); return; }
                         subOk = true; ready();
@@ -1813,6 +1816,7 @@
         let reconnectTimer = null;
         let reconnectAttempts = 0;
         let unavailableCount = 0;
+        let joinAutoRetries = 0;
         let joining = false;
         let leavingIntentionally = false;
         let hostOpenedOnce = false;
@@ -2019,13 +2023,18 @@
                 picked = fresh.slice(0, count);
             } else {
                 // 안 나온 문제를 다 쓰면 기록을 새로 시작
+                // 모자란 만큼 채울 때는 바로 전 게임에 나온 문제를 가장 나중에 고름 (연달아 같은 문제 방지)
                 const freshKeys = new Set(fresh.map(questionKey));
-                const rest = shuffleArray(pool.filter(q => !freshKeys.has(questionKey(q))));
+                const last = new Set(all[historyKey + '#last'] || []);
+                const restAll = pool.filter(q => !freshKeys.has(questionKey(q)));
+                const rest = shuffleArray(restAll.filter(q => !last.has(questionKey(q))))
+                    .concat(shuffleArray(restAll.filter(q => last.has(questionKey(q)))));
                 picked = shuffleArray(fresh.concat(rest.slice(0, count - fresh.length)));
                 seen = new Set();
             }
             picked.forEach(q => seen.add(questionKey(q)));
             all[historyKey] = [...seen];
+            all[historyKey + '#last'] = picked.map(questionKey);
             saveSeen(all);
             return picked;
         }
@@ -2902,6 +2911,28 @@
             }
         }
 
+        // 게임이 끝난 뒤 방을 닫지 않고 대기실로 돌아가기 (참가자는 QR을 다시 찍을 필요 없음)
+        function hostBackToLobby() {
+            if (currentRole !== 'host' || !latestRoomData) return;
+            try { praiseStop(); } catch (e) {}
+            activeQuestions = [];
+            movieCurrentIndex = 0;
+            movieAnswerRevealedIndex = -1;
+            movieRoundWinner = null;
+            movieChatMessages = [];
+            latestRoomData.status = 'lobby';
+            latestRoomData.questions = [];
+            Object.values(latestRoomData.players || {}).forEach(p => {
+                p.score = 0; p.progress = 0; p.finished = false;
+            });
+            document.getElementById('host-movie-live-panel').classList.add('hidden');
+            renderHostLobbyPlayers(latestRoomData.players);
+            switchView('view-host-lobby');
+            updateStartButtonText();
+            broadcastRoomState();
+            showToast('대기실로 돌아왔어요. 주제를 고르고 다시 시작하세요!');
+        }
+
         function forceFinishQuiz() {
             if (!latestRoomData) return;
             latestRoomData.status = 'results';
@@ -2959,6 +2990,7 @@
             leavingIntentionally = false;
             reconnectAttempts = 0;
             unavailableCount = 0;
+            joinAutoRetries = 0;
             joining = true;
             setJoinButtonBusy(true);
             showJoinStatus(`#${code} 방에 연결하는 중… (서버 접속)`);
@@ -3057,6 +3089,13 @@
                     scheduleReconnect();
                     return;
                 }
+                // 처음 입장할 때 한 번 못 찾으면 자동으로 2번 더 시도 (서버가 잠깐 느린 경우가 있음)
+                if ((t === 'peer-unavailable' || t === 'network') && joinAutoRetries < 2) {
+                    joinAutoRetries++;
+                    showJoinStatus(`방을 다시 찾는 중… (${joinAutoRetries + 1}번째 시도)`);
+                    setTimeout(() => { if (joining && peer === myPeer) connectToHost(false); }, 700);
+                    return;
+                }
                 if (t === 'peer-unavailable') {
                     failJoin('방을 찾을 수 없어요. 방 번호를 다시 확인해주세요. (진행자 화면 위쪽이 초록색인지도 확인해보세요)');
                 } else if (t === 'network') {
@@ -3069,7 +3108,7 @@
 
         function onHostConnLost() {
             if (leavingIntentionally || currentRole !== 'player' || joining) return;
-            if (latestRoomData && latestRoomData.status === 'results') return;
+            // 결과 화면에서도 다시 연결 (진행자가 '한 게임 더'를 누르면 따라가야 함)
             setConnBadge('연결 끊김 · 재연결 중…', false, true);
             scheduleReconnect();
         }
@@ -3080,6 +3119,11 @@
             if (leavingIntentionally || currentRole !== 'player') return;
             reconnectAttempts++;
             if (reconnectAttempts > 8) {
+                // 결과 화면이면 그대로 두고 조용히 멈춤 (진행자가 방을 닫은 경우)
+                if (latestRoomData && latestRoomData.status === 'results') {
+                    setConnBadge('게임 종료', false);
+                    return;
+                }
                 showToast('방과의 연결이 끊어졌어요. 다시 입장해주세요.');
                 resetToHome(true);
                 return;
@@ -3113,7 +3157,13 @@
             }
 
             if (msg.type === 'ROOM_CLOSED') {
-                if (latestRoomData && latestRoomData.status === 'results') return;
+                if (latestRoomData && latestRoomData.status === 'results') {
+                    // 결과 화면은 그대로 두고, 다시 연결하지 않음
+                    leavingIntentionally = true;
+                    clearTimeout(reconnectTimer);
+                    setConnBadge('게임 종료', false);
+                    return;
+                }
                 showToast("진행자가 방을 닫았습니다.");
                 resetToHome();
                 return;
@@ -3162,6 +3212,13 @@
                 } else if (latestRoomData.status === 'results') {
                     clearInterval(questionTimerInterval);
                     renderFinalResults(latestRoomData);
+                } else if (latestRoomData.status === 'lobby' && prevStatus && prevStatus !== 'lobby') {
+                    // 진행자가 '한 게임 더'를 눌러 대기실로 돌아감
+                    clearInterval(questionTimerInterval);
+                    hideAnswerOverlay();
+                    activeQuestions = [];
+                    switchView('view-player-lobby');
+                    showToast('진행자가 다음 게임을 준비하고 있어요!');
                 }
             }
         }
@@ -3286,7 +3343,9 @@
 
             if (currentRole === 'solo') {
                 const q = activeQuestions[movieCurrentIndex];
-                const isCorrect = checkMovieAnswer(text, q);
+                if (!q) return;
+                // 이미 맞힌 문제(다음 문제로 넘어가는 중)는 점수를 또 주지 않음
+                const isCorrect = !movieRoundWinner && checkMovieAnswer(text, q);
                 movieChatMessages.push({ name: playerName, text: text, isCorrect: isCorrect });
                 if (isCorrect) {
                     const diffConfig = DIFFICULTY_CONFIG[selectedDifficulty];
@@ -3330,7 +3389,7 @@
         function soloSkipChatQuestion() {
             if (currentRole !== 'solo') return;
             const q = activeQuestions[movieCurrentIndex];
-            if (!q) return;
+            if (!q || movieRoundWinner) return; // 이미 맞혀서 다음 문제로 넘어가는 중
             showToast(`정답은 《${q.title}》 였어요!`);
             if (movieCurrentIndex + 1 >= activeQuestions.length) {
                 latestRoomData.players[playerId].finished = true;
@@ -3425,6 +3484,8 @@
             } else {
                 retryBtn.classList.add('hidden');
             }
+            const againBtn = document.getElementById('btn-host-again');
+            if (againBtn) againBtn.classList.toggle('hidden', currentRole !== 'host');
 
             const leaderboardEl = document.getElementById('final-leaderboard-list');
             const sortedPlayers = Object.values(roomData.players || {}).sort((a, b) => b.score - a.score);
@@ -3504,8 +3565,11 @@
                 try { if (peer && peer.disconnected && !peer.destroyed) peer.reconnect(); } catch (e) {}
             } else if (currentRole === 'player' && !leavingIntentionally && !joining) {
                 requestWakeLock();
-                const done = latestRoomData && latestRoomData.status === 'results';
-                if (!done && (!hostConn || !hostConn.open)) {
+                // 폰이 잠깐 꺼져 있었으면 진행자 쪽에서는 이미 끊긴 것으로 처리됐을 수 있음 → 바로 다시 연결
+                const pc = peer && peer.conn;
+                const stale = hostConn && hostConn.open && pc && pc.lastHost && Date.now() - pc.lastHost > 8000;
+                if (stale) { try { hostConn.close(); } catch (e) {} return; } // close → onHostConnLost → 재연결
+                if (!hostConn || !hostConn.open) {
                     reconnectAttempts = 0;
                     scheduleReconnect();
                 }
