@@ -32,7 +32,7 @@
     <!-- Canvas Confetti -->
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
     <script src="questions-extra.js?v=praise1"></script>
-    <script src="praise-songs.js?v=praise4"></script>
+    <script src="praise-songs.js?v=praise5"></script>
     <script src="verse-questions.js?v=verse1"></script>
     
     <style>
@@ -1371,9 +1371,10 @@
                 title: x[0],
                 aliases: [normalizeKey(x[0])].concat(x[1] || []),
                 text: `힌트: ${x[2]} · 제목 ${x[0].replace(/\s/g, '').length}글자`,
-                reference: `찬양 정답: 《${x[0]}》`,
-                explanation: `${x[2]} 「${x[0]}」입니다.`,
+                reference: `찬양 정답: 《${x[0]}》${x[4] ? ' · ' + x[4] : ''}`,
+                explanation: x[4] ? `${x[4]}의 ${x[2]} 「${x[0]}」입니다.` : `${x[2]} 「${x[0]}」입니다.`,
                 kind: x[2],
+                team: x[4] || '',
                 yt: x[3]
             });
             // 성경 구절 빈칸 채우기 (verse-questions.js)
@@ -2022,6 +2023,11 @@
             const catBank = QUESTION_BANK[catKey] || QUESTION_BANK.bible;
             const pool = catBank[diffKey] || catBank.easy;
             return pickFreshQuestions(pool, gameQuestionCount(catKey, diffKey), `${catKey}:${diffKey}`);
+        }
+
+        // 정답 표시: 찬양은 찬양팀 이름도 함께 (예: 《그 사랑》 · 마커스워십)
+        function answerLabel(q) {
+            return `《${q.title}》` + (q && q.team ? ` · ${q.team}` : '');
         }
 
         function normalizeTitle(str) {
@@ -2685,13 +2691,13 @@
             const revealed = movieAnswerRevealedIndex === movieCurrentIndex;
             const ansEl = document.getElementById('host-movie-answer');
             if (ansEl) {
-                ansEl.textContent = `🔑 정답: 《${q.title}》`;
+                ansEl.textContent = `🔑 정답: ${answerLabel(q)}`;
                 ansEl.classList.toggle('hidden', revealed || hostAnswerShownIndex !== movieCurrentIndex);
             }
             const revealBox = document.getElementById('host-movie-revealed');
             if (revealBox) {
                 revealBox.classList.toggle('hidden', !revealed);
-                revealBox.textContent = `📢 정답: 《${q.title}》`;
+                revealBox.textContent = `📢 정답: ${answerLabel(q)}`;
             }
             const revealBtn = document.getElementById('btn-host-reveal');
             if (revealBtn) {
@@ -3178,11 +3184,11 @@
                 if (movieRoundWinner) {
                     winnerBanner.classList.remove('hidden');
                     document.getElementById('movie-round-winner-text').textContent = `🎉 ${movieRoundWinner.name}님 선착순 정답!`;
-                    document.getElementById('movie-round-answer-text').textContent = `정답: 《${movieRoundWinner.title}》`;
+                    document.getElementById('movie-round-answer-text').textContent = `정답: ${answerLabel(q)}`;
                 } else if (movieAnswerRevealedIndex === idx) {
                     winnerBanner.classList.remove('hidden');
                     document.getElementById('movie-round-winner-text').textContent = '📢 정답 공개!';
-                    document.getElementById('movie-round-answer-text').textContent = `정답: 《${q.title}》`;
+                    document.getElementById('movie-round-answer-text').textContent = `정답: ${answerLabel(q)}`;
                 } else {
                     winnerBanner.classList.add('hidden');
                 }
