@@ -72,7 +72,22 @@ window.PRAISE_SONGS = {
         ["어둔 날 다 지나고", ["어둔날다지나고"], "CCM", "EqDL2-OW1Z4", "위러브(WELOVE)"],
         ["주 예수 내 산 소망", ["주예수나의산소망", "livinghope", "리빙호프"], "CCM", "2hpCeV0_tO4", "아이자야씩스티원"],
         ["오셔서 다스리소서", ["산과시내와붉은노을과", "lordreigninme"], "CCM", "nmWX7DMUpMQ", "아이자야씩스티원"],
-        ["주님의 마음 있는 곳", [], "CCM", "k8qloQzenSo", "아이자야씩스티원"]
+        ["주님의 마음 있는 곳", [], "CCM", "k8qloQzenSo", "아이자야씩스티원"],
+        ["예배하는 이들에게", ["toworshipers"], "CCM", "TTOT-3iSJIg", "위러브(WELOVE)"],
+        ["아름다운 나라", ["kingdombeautiful"], "CCM", "ycJgvKV22Ho", "위러브(WELOVE)"],
+        ["회개", ["repentance"], "CCM", "XCw-swDk9Bs", "위러브(WELOVE)"],
+        ["영원부터 영원까지", [], "CCM", "Caev751vTsY", "위러브(WELOVE)"],
+        ["허망해 보이나", [], "CCM", "0a7jk9GhG4E", "위러브(WELOVE)"],
+        ["오라 우리가", ["comeandletusgo"], "CCM", "lGMV8YOESLA", "위러브(WELOVE)"],
+        ["당신의 날에", ["onyourday"], "CCM", "J5Mh2nEC5C0", "위러브(WELOVE)"],
+        ["날 살피시는 주", ["tetapsetia"], "CCM", "G5Dk599BJPY", "위러브(WELOVE)"],
+        ["주의 사랑을 주의 선하심을", ["thinkabouthislove"], "CCM", "T8NspjZNctA", "아이자야씩스티원"],
+        ["은혜 아래 있네", ["underyourgrace", "은혜아래"], "CCM", "Lea0HuEJIo0", "아이자야씩스티원"],
+        ["그 크신 하나님의 사랑", ["theloveofgod"], "CCM", "ckgQR2qk6VY", "아이자야씩스티원"],
+        ["예수 예수 예수", ["jesusjesusjesus"], "CCM", "Dkn6O7TbMm8", "아이자야씩스티원"],
+        ["당신은 영광의 왕", ["youarethekingofglory"], "CCM", "5_juLnOzs6I", "아이자야씩스티원"],
+        ["거룩하신 전능의 주", ["youareholy"], "CCM", "UNgOcTX2Bl4", "아이자야씩스티원"],
+        ["내가 소망하는 아버지 나라", ["maranatha", "마라나타"], "CCM", "IwXxu4i-Q1o", "아이자야씩스티원"]
     ],
     hard: [
         ["어둔 밤 쉬 되리니", [], "찬송가", "rjK6wikgO0k"],
