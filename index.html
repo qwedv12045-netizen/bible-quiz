@@ -2658,6 +2658,7 @@
             latestRoomData.difficulty = selectedDifficulty;
             latestRoomData.status = 'playing';
             latestRoomData.questions = gameQuestions;
+            latestRoomData.roundWinners = {};
 
             document.getElementById('host-live-cat-badge').textContent = catConfig.label;
             document.getElementById('host-live-diff-badge').textContent = diffLabelFor(selectedCategory, selectedDifficulty);
@@ -2787,6 +2788,7 @@
             if (isCorrect) {
                 const diffConfig = DIFFICULTY_CONFIG[selectedDifficulty];
                 movieRoundWinner = { playerId: pId, name: pName, title: q.title };
+                recordRoundWinner(movieCurrentIndex, pId, pName);
                 if (latestRoomData.players[pId]) {
                     latestRoomData.players[pId].score += diffConfig.points;
                     latestRoomData.players[pId].progress = movieCurrentIndex + 1;
@@ -2931,6 +2933,13 @@
             updateStartButtonText();
             broadcastRoomState();
             showToast('대기실로 돌아왔어요. 주제를 고르고 다시 시작하세요!');
+        }
+
+        // 채팅 선착순 모드: 문제마다 누가 맞혔는지 기억 (결과 화면에서 내가 맞힌 문제는 파란색으로 표시)
+        function recordRoundWinner(idx, pId, pName) {
+            if (!latestRoomData) return;
+            if (!latestRoomData.roundWinners) latestRoomData.roundWinners = {};
+            latestRoomData.roundWinners[idx] = { playerId: pId, name: pName };
         }
 
         function forceFinishQuiz() {
@@ -3173,6 +3182,7 @@
                 movieCurrentIndex = msg.movieCurrentIndex;
                 movieAnswerRevealedIndex = typeof msg.movieAnswerRevealedIndex === 'number' ? msg.movieAnswerRevealedIndex : -1;
                 movieRoundWinner = msg.movieRoundWinner;
+                if (movieRoundWinner && movieRoundWinner.playerId) recordRoundWinner(movieCurrentIndex, movieRoundWinner.playerId, movieRoundWinner.name);
                 movieChatMessages = msg.movieChatMessages || [];
                 if (latestRoomData) latestRoomData.players = msg.players || latestRoomData.players;
                 renderPlayerCurrentQuestion();
@@ -3352,6 +3362,7 @@
                     playerScore += diffConfig.points;
                     latestRoomData.players[playerId].score = playerScore;
                     movieRoundWinner = { playerId: playerId, name: playerName, title: q.title };
+                    recordRoundWinner(movieCurrentIndex, playerId, playerName);
                     renderPlayerCurrentQuestion();
                     setTimeout(() => {
                         if (movieCurrentIndex + 1 >= activeQuestions.length) {
@@ -3425,7 +3436,7 @@
                 playerScore = Math.max(0, playerScore - diffConfig.penalty);
             }
 
-            playerAnswers.push({ choice: choice, isCorrect: isCorrect });
+            playerAnswers[playerCurrentIndex] = { choice: choice, isCorrect: isCorrect };
             // 바로 맞았는지 알려줌
             const ansMark = q.isBible ? 'O' : 'X';
             if (choice === null) showToast(`⏰ 시간 초과! 정답은 ${ansMark}`);
@@ -3508,45 +3519,69 @@
             const reviewEl = document.getElementById('all-answers-review-list');
             const questions = roomData.questions || activeQuestions || [];
 
-            reviewEl.innerHTML = questions.map((q, idx) => {
-                const userAns = playerAnswers[idx];
-                const myPick = userAns ? (userAns.choice === null ? '시간 초과' : (userAns.choice ? 'O' : 'X')) : '';
-                const userMark = userAns
-                    ? (userAns.isCorrect
-                        ? `<span class="text-xs font-bold text-emerald-400">내 선택: ${myPick} → 정답 ✅</span>`
-                        : `<span class="text-xs font-bold text-rose-400">내 선택: ${myPick} → 오답 ❌</span>`)
-                    : '';
+            const winners = roomData.roundWinners || {};
+            const isPlayerView = currentRole === 'player' || currentRole === 'solo';
+            // 내가 맞힌 문제는 파란색, 틀린 문제는 빨간색 카드 (진행자 화면은 기존처럼 회색)
+            const cardClass = (state) => state === 'right'
+                ? 'bg-blue-600/20 border-2 border-blue-500'
+                : state === 'wrong'
+                ? 'bg-red-600/20 border-2 border-red-500'
+                : 'bg-slate-900/90 border border-slate-800';
+            const badgeHtml = (state, text) => state === 'right'
+                ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-blue-500 text-white">${text}</span>`
+                : state === 'wrong'
+                ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-red-500 text-white">${text}</span>`
+                : '';
 
+            reviewEl.innerHTML = questions.map((q, idx) => {
                 if (isChatCategory(catKey)) {
+                    const w = winners[idx];
+                    const state = isPlayerView ? ((w && w.playerId === playerId) ? 'right' : 'wrong') : '';
+                    const mark = state === 'right'
+                        ? badgeHtml(state, '내가 맞힘 ⭕')
+                        : state === 'wrong'
+                        ? badgeHtml(state, w ? `못 맞힘 ❌ · ${escapeHtml(w.name)}님 정답` : '못 맞힘 ❌')
+                        : (w ? `<span class="text-xs font-bold text-slate-300">🏆 ${escapeHtml(w.name)}님 정답</span>` : '');
                     return `
-                        <div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2">
+                        <div class="p-4 rounded-2xl ${cardClass(state)} space-y-2">
                             <div class="flex items-center justify-between flex-wrap gap-2">
-                                <span class="text-xs font-black text-slate-400">문제 ${idx + 1}</span>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="text-xs font-black text-slate-300">문제 ${idx + 1}</span>
+                                    ${mark}
+                                </div>
                                 <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-500/20 text-amber-300">
                                     정답: 《${q.title}》
                                 </span>
                             </div>
                             <p class="text-sm text-white font-bold">${q.text}</p>
-                            <div class="text-xs text-slate-400 pt-1 border-t border-slate-800/80">
+                            <div class="text-xs text-slate-300 pt-1 border-t border-white/10">
                                 <span class="text-amber-400 font-bold">${q.reference}</span> · ${q.explanation}
                             </div>
                         </div>
                     `;
                 }
 
+                const userAns = playerAnswers[idx];
+                const state = (isPlayerView && userAns) ? (userAns.isCorrect ? 'right' : 'wrong')
+                    : (isPlayerView ? 'wrong' : '');
+                const myPick = userAns ? (userAns.choice === null ? '시간 초과' : (userAns.choice ? 'O' : 'X')) : '';
+                const mark = !isPlayerView ? ''
+                    : !userAns ? badgeHtml('wrong', '안 풂 ❌')
+                    : badgeHtml(state, `내 선택: ${myPick} → ${userAns.isCorrect ? '정답 ⭕' : '오답 ❌'}`);
+
                 return `
-                    <div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2">
+                    <div class="p-4 rounded-2xl ${cardClass(state)} space-y-2">
                         <div class="flex items-center justify-between flex-wrap gap-2">
-                            <div class="flex items-center gap-2">
-                                <span class="text-xs font-black text-slate-400">문제 ${idx + 1}</span>
-                                ${userMark}
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="text-xs font-black text-slate-300">문제 ${idx + 1}</span>
+                                ${mark}
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full text-xs font-black ${q.isBible ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}">
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-500/20 text-amber-300">
                                 ${q.isBible ? '정답: O (진짜 성경)' : '정답: X (지어낸 말)'}
                             </span>
                         </div>
                         <p class="serif-font text-base sm:text-lg font-bold text-white">“${q.text}”</p>
-                        <div class="text-xs text-slate-400 pt-1 border-t border-slate-800/80">
+                        <div class="text-xs text-slate-300 pt-1 border-t border-white/10">
                             <span class="text-amber-400 font-bold">${q.reference}</span> · ${q.explanation}
                         </div>
                     </div>
