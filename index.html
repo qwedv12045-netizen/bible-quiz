@@ -310,7 +310,7 @@
                             </button>
                             <button id="diff-btn-hard" onclick="selectDifficulty('hard')" class="p-2.5 rounded-xl border-2 border-slate-700 bg-slate-800/60 hover:border-rose-500/50 text-slate-300 font-black text-sm transition-all flex flex-col items-center gap-0.5">
                                 <span>💀 어려움</span>
-                                <span class="text-[11px] font-normal text-slate-400">상급 · 8초 · 감점</span>
+                                <span class="text-[11px] font-normal text-slate-400">상급 · 8초 초스피드</span>
                             </button>
                         </div>
                     </div>
@@ -319,7 +319,7 @@
                     <div id="praise-type-section" class="hidden p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2.5">
                         <div class="flex items-center justify-between">
                             <span class="text-xs font-black text-amber-400 uppercase tracking-wider">2. 찬양 종류 선택</span>
-                            <span id="praise-type-desc" class="text-xs text-slate-300 font-medium">25문제 · 선착순 150점</span>
+                            <span id="praise-type-desc" class="text-xs text-slate-300 font-medium">25문제 · 선착순 100점</span>
                         </div>
                         <div class="grid grid-cols-2 gap-2">
                             <button id="diff-btn-ccm" onclick="selectDifficulty('ccm')" class="p-3 rounded-xl border-2 border-slate-700 bg-slate-800/60 text-slate-300 font-black text-base transition-all flex flex-col items-center gap-0.5">
@@ -839,7 +839,6 @@
                 count: 25,
                 timeLimit: 0,
                 points: 100,
-                penalty: 0,
                 desc: '25문제 · 제한시간 없음 · 문제당 100점'
             },
             medium: {
@@ -847,18 +846,16 @@
                 label: '🔥 중간',
                 count: 25,
                 timeLimit: 15,
-                points: 150,
-                penalty: 0,
-                desc: '25문제 · 문제당 15초 · 문제당 150점'
+                points: 100,
+                desc: '25문제 · 문제당 15초 · 문제당 100점'
             },
             hard: {
                 id: 'hard',
                 label: '💀 어려움',
                 count: 25,
                 timeLimit: 8,
-                points: 200,
-                penalty: 50,
-                desc: '25문제 · 8초 초스피드 · 정답 +200 / 오답 -50점'
+                points: 100,
+                desc: '25문제 · 8초 초스피드 · 문제당 100점'
             },
             // 찬양 퀴즈 전용 (난이도 대신 종류 선택)
             ccm: {
@@ -866,18 +863,16 @@
                 label: '🎸 CCM',
                 count: 25,
                 timeLimit: 0,
-                points: 150,
-                penalty: 0,
-                desc: '25문제 · CCM만 출제 · 선착순 150점'
+                points: 100,
+                desc: '25문제 · CCM만 출제 · 선착순 100점'
             },
             hymn: {
                 id: 'hymn',
                 label: '📖 찬송가',
                 count: 25,
                 timeLimit: 0,
-                points: 150,
-                penalty: 0,
-                desc: '25문제 · 찬송가만 출제 · 선착순 150점'
+                points: 100,
+                desc: '25문제 · 찬송가만 출제 · 선착순 100점'
             }
         };
 
@@ -2227,7 +2222,7 @@
             const count = gameQuestionCount(catKey, diffKey);
             if (isChatCategory(catKey)) return `${count}문제 · 선착순 정답 ${cfg.points}점`;
             const time = cfg.timeLimit > 0 ? `문제당 ${cfg.timeLimit}초` : '제한시간 없음';
-            const score = cfg.penalty > 0 ? `정답 +${cfg.points} / 오답 -${cfg.penalty}점` : `문제당 ${cfg.points}점`;
+            const score = `문제당 ${cfg.points}점`;
             return `${count}문제 · ${time} · ${score}`;
         }
 
@@ -2709,11 +2704,7 @@
                 idx++;
                 const isCorrect = Math.random() < 0.65;
                 let curScore = latestRoomData.players[botId].score;
-                if (isCorrect) {
-                    curScore += diffConfig.points;
-                } else {
-                    curScore = Math.max(0, curScore - diffConfig.penalty);
-                }
+                if (isCorrect) curScore += diffConfig.points;
 
                 latestRoomData.players[botId].score = curScore;
                 latestRoomData.players[botId].progress = idx;
@@ -3430,11 +3421,7 @@
             const diffConfig = DIFFICULTY_CONFIG[selectedDifficulty];
             const isCorrect = (choice !== null && choice === q.isBible);
 
-            if (isCorrect) {
-                playerScore += diffConfig.points;
-            } else {
-                playerScore = Math.max(0, playerScore - diffConfig.penalty);
-            }
+            if (isCorrect) playerScore += diffConfig.points; // 틀려도 점수는 깎지 않음
 
             playerAnswers[playerCurrentIndex] = { choice: choice, isCorrect: isCorrect };
             // 바로 맞았는지 알려줌
