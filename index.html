@@ -32,7 +32,7 @@
     <!-- Canvas Confetti -->
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
     <script src="questions-extra.js?v=praise1"></script>
-    <script src="praise-songs.js?v=praise6"></script>
+    <script src="praise-songs.js?v=praise7"></script>
     <script src="verse-questions.js?v=verse1"></script>
     
     <style>
@@ -103,6 +103,11 @@
             body.host-live #host-movie-chat-panel { min-height: 0; }
             body.host-live #host-movie-chat-log { min-height: 0; height: 150px; max-height: 150px; }
         }
+        /* 모니터·TV에서 가장자리가 잘릴 때: 진행자 화면 전체를 줄여서 가운데에 (🖥 화면 맞춤 버튼) */
+        html { background: #0f172a; }
+        body.host-screen { zoom: var(--fit, 1); margin-top: calc(50dvh * (1 - var(--fit, 1)) / var(--fit, 1)); }
+        #fit-btn { display: none; }
+        body.host-screen #fit-btn { display: flex; }
         /* 찬양 퀴즈 이퀄라이저 */
         .praise-eq { display: flex; justify-content: center; align-items: flex-end; gap: 6px; height: 56px; }
         .praise-eq span { width: 9px; height: 12px; border-radius: 4px; background: linear-gradient(#fbbf24, #f59e0b); opacity: .45; }
@@ -113,6 +118,21 @@
 <body class="flex flex-col items-center justify-center p-4 sm:p-6">
 
     <!-- 상단 헤더 -->
+        <button id="fit-btn" type="button" onclick="cycleScreenFit()" title="모니터에서 화면 가장자리가 잘리면 눌러서 줄이세요" class="fixed left-2 bottom-2 z-50 items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-200 shadow">🖥 화면 맞춤 <span id="fit-label">100%</span></button>
+    <script>
+        const SCREEN_FITS = [1, 0.95, 0.9, 0.85, 0.8];
+        function applyScreenFit(f) {
+            document.documentElement.style.setProperty('--fit', f);
+            const l = document.getElementById('fit-label'); if (l) l.textContent = Math.round(f * 100) + '%';
+        }
+        function cycleScreenFit() {
+            const cur = parseFloat(localStorage.getItem('screenFit') || '1');
+            const next = SCREEN_FITS[(SCREEN_FITS.indexOf(cur) + 1) % SCREEN_FITS.length] || 1;
+            try { localStorage.setItem('screenFit', String(next)); } catch (e) {}
+            applyScreenFit(next);
+        }
+        applyScreenFit(parseFloat(localStorage.getItem('screenFit') || '1') || 1);
+    </script>
     <header class="w-full max-w-4xl flex justify-between items-center mb-6">
         <div class="flex items-center gap-2 cursor-pointer" onclick="requestHome()">
             <div id="header-icon" class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 text-xl font-bold">
@@ -1384,6 +1404,7 @@
                 explanation: x[4] ? `${x[4]}의 ${x[2]} 「${x[0]}」입니다.` : `${x[2]} 「${x[0]}」입니다.`,
                 kind: x[2],
                 team: x[4] || '',
+                upbeat: x[5] === '신남',
                 yt: x[3]
             });
             // 성경 구절 빈칸 채우기 (verse-questions.js)
@@ -1928,7 +1949,8 @@
             });
             document.getElementById(viewId).classList.remove('hidden');
             document.body.classList.toggle('wide-mode',
-                (viewId === 'view-host-scoreboard' || viewId === 'view-player-quiz') && selectedCategory === 'movie');
+                (viewId === 'view-host-scoreboard' && isChatCategory(selectedCategory)) || (viewId === 'view-player-quiz' && selectedCategory === 'movie'));
+            document.body.classList.toggle('host-screen', currentRole === 'host');
             if (viewId !== 'view-host-scoreboard' && viewId !== 'view-player-quiz') praiseStop();
             if (viewId !== 'view-player-quiz') hideAnswerOverlay();
             const hostPanel = document.getElementById('host-movie-live-panel');
@@ -2047,7 +2069,16 @@
             }
             const catBank = QUESTION_BANK[catKey] || QUESTION_BANK.bible;
             const pool = catBank[diffKey] || catBank.easy;
-            return pickFreshQuestions(pool, gameQuestionCount(catKey, diffKey), `${catKey}:${diffKey}`);
+            const count = gameQuestionCount(catKey, diffKey);
+            // CCM은 신나는 곡이 한 게임에 절반쯤 나오게 따로 뽑아서 섞음
+            if (catKey === 'praise' && diffKey === 'ccm') {
+                const up = pool.filter(q => q.upbeat), calm = pool.filter(q => !q.upbeat);
+                const nUp = Math.min(up.length, Math.ceil(count / 2), count);
+                const a = pickFreshQuestions(up, nUp, 'praise:ccm:up');
+                const b = pickFreshQuestions(calm, Math.min(calm.length, count - a.length), 'praise:ccm:calm');
+                return shuffleArray(a.concat(b));
+            }
+            return pickFreshQuestions(pool, count, `${catKey}:${diffKey}`);
         }
 
         // 참가자 휴대폰: 정답이 나오면 화면 가득 크게 한 번 띄움 (누르면 닫힘, 다음 문제로 가면 자동으로 닫힘)
@@ -2080,12 +2111,10 @@
             const clean = normalizeTitle(input);
             if (!clean) return false;
             const targets = [q.title, ...(q.aliases || [])].map(normalizeTitle).filter(Boolean);
+            // 찬양은 제목 전체를 맞게 써야 정답 (띄어쓰기·문장부호는 무시, 일부만 쓰면 오답)
+            if (q.yt) return targets.some(t => clean === t);
             // 정확히 일치하거나, 3글자 이상 제목이 짧은 문장 안에 들어 있으면 정답 ("기생충이요", "영화 기생충")
             if (targets.some(t => clean === t || (t.length >= 3 && clean.length <= t.length + 6 && clean.includes(t)))) return true;
-            // 찬양은 긴 제목이 많아서, 제목 앞부분을 절반 이상(4글자 이상) 맞게 쓰면 정답
-            if (q.yt && clean.length >= 4) {
-                return targets.some(t => t.startsWith(clean) && clean.length >= Math.ceil(t.length * 0.5));
-            }
             return false;
         }
 
