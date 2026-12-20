@@ -63,6 +63,10 @@ form{display:grid;gap:8px}
 @media(max-width:420px){.qrp{grid-template-columns:minmax(0,1fr)}}
 .chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut);margin-top:12px}
 .chk input{width:20px;height:20px}
+.pick{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;font-size:14px;color:var(--mut)}
+.step{display:flex;align-items:center;gap:6px;flex:none}
+.step button{background:var(--bg);border:2px solid var(--line);color:var(--ink);width:44px;padding:0;font-size:22px;line-height:1}
+.step b{min-width:36px;text-align:center;font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:28px;color:var(--ink)}
 #stateNote{font-weight:700;margin:10px 2px 0}
 #stateNote.open{color:var(--ok)}#stateNote.closed{color:var(--red2)}
 
@@ -103,6 +107,13 @@ form{display:grid;gap:8px}
 #vl button.mine{border-color:var(--red);background:#fff1ef}
 #vl button.mine .no{background:var(--red)}
 #vl button.mine .tag{color:var(--red2)}
+#vl button.sel{border-color:var(--dk);background:#fff6cc}
+#vl button.sel .no{background:var(--yel);color:var(--dk)}
+#vl button.sel .tag{color:var(--dk)}
+#vl button.mine:disabled{opacity:1}
+#confirm{position:sticky;bottom:0;padding:14px 0 calc(14px + env(safe-area-inset-bottom));background:linear-gradient(rgba(255,248,239,0),var(--bg) 35%);margin-top:8px}
+#confirm button{width:100%;min-height:62px;font-size:20px;background:var(--red);color:#fff;border-radius:16px;box-shadow:0 6px 18px rgba(226,42,31,.3)}
+#confirm small{display:block;text-align:center;color:var(--mut);font-size:13px;margin-top:6px}
 #vl li.empty{border:2px dashed var(--line);border-radius:18px;padding:28px 16px;text-align:center;color:var(--mut)}
 @media(prefers-reduced-motion:reduce){#resList .bar i{transition:none}}
 </style>
@@ -118,7 +129,7 @@ form{display:grid;gap:8px}
         <p>방 코드 <b id="code">-</b> · <span class="conn" id="hConn">연결 중…</span></p>
       </div>
       <div class="stats">
-        <div><b id="sV">0</b><span>총 투표</span></div>
+        <div><b id="sV">0</b><span>참여 인원</span></div>
         <div><b id="sC">0</b><span>후보</span></div>
         <button class="yel" id="openBig" type="button">QR 크게 띄우기</button>
         <button class="wht" id="openRes" type="button">결과 크게 보기</button>
@@ -151,6 +162,10 @@ form{display:grid;gap:8px}
       <div class="panel">
         <h2>진행</h2>
         <label class="f">투표 제목<input type="text" id="title" maxlength="40" placeholder="인기 투표"></label>
+        <div class="pick"><span>한 사람당 고를 수 있는 후보 수</span>
+          <div class="step"><button type="button" id="mMinus" aria-label="한 명 줄이기">−</button><b id="mVal">1</b><button type="button" id="mPlus" aria-label="한 명 늘리기">+</button></div>
+        </div>
+        <p class="note" id="mNote" style="margin-top:4px"></p>
         <p id="stateNote"></p>
         <div class="row" style="margin-top:10px">
           <button class="red" id="toggle" type="button">투표 마감</button>
@@ -166,14 +181,14 @@ form{display:grid;gap:8px}
     <div>
       <h2>QR 찍고 투표하기</h2>
       <div id="bigQr"></div>
-      <div class="tot">지금까지 <span id="bigV">0</span>표</div>
+      <div class="tot">지금까지 <span id="bigV">0</span>명 참여</div>
     </div>
   </div>
 
   <div id="res" class="ov" role="dialog" aria-modal="true" aria-label="투표 결과 크게 보기">
     <button class="x" id="closeRes" type="button">닫기</button>
     <h2 id="resTitle">인기 투표 결과</h2>
-    <div class="tot">총 <span id="resV">0</span>표</div>
+    <div class="tot">총 <span id="resV">0</span>명 참여</div>
     <ol id="resList"></ol>
   </div>
 </div>
@@ -184,14 +199,18 @@ form{display:grid;gap:8px}
     <div class="wrap">
       <div>
         <h1 id="vTitle">인기 투표</h1>
-        <p>마음에 드는 후보를 눌러 한 표! 다른 후보를 누르면 표가 옮겨 가요.</p>
+        <p id="vHint">후보를 고른 뒤 <b>투표 확정</b>을 누르세요. 확정하면 바꿀 수 없어요.</p>
       </div>
     </div>
   </header>
   <main class="wrap">
     <p id="vst" role="status">연결 중…</p>
     <ul id="vl"><li class="empty">후보를 불러오는 중…</li></ul>
-    <p class="note">휴대폰 한 대당 한 표예요. 결과는 진행자 화면에서 공개돼요.</p>
+    <div id="confirm" hidden>
+      <button type="button" id="confirmBtn">투표 확정</button>
+      <small>확정한 뒤에는 다른 후보로 바꿀 수 없어요.</small>
+    </div>
+    <p class="note">휴대폰 한 대당 한 번 투표할 수 있어요. 결과는 진행자 화면에서 공개돼요.</p>
   </main>
 </div>
 
@@ -215,6 +234,7 @@ const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
+const arr = v => Array.isArray(v) ? v : (typeof v === 'string' && v ? [v] : []);
 const parse = s => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
 
 function load(srcs) {
@@ -260,7 +280,7 @@ function startHost() {
   $('#host').hidden = false;
   let S = store.get('jjpoll_host');
   if (!S || !S.room) S = { room: rid(6), title: '인기 투표', cands: [], votes: {}, round: 1, open: true };
-  S.votes ||= {}; S.cands ||= [];
+  S.votes ||= {}; S.cands ||= []; S.max = Math.max(1, S.max | 0 || 1);
   const save = () => store.set('jjpoll_host', S);
   save();
   const base = NS + S.room + '/';
@@ -277,12 +297,17 @@ function startHost() {
   $('#link').textContent = voteUrl;
   $('#title').value = S.title;
 
-  const stateMsg = () => ({ t: S.title, c: S.cands.map(x => ({ id: x.id, name: x.name, desc: x.desc || '' })), open: S.open, r: S.round });
+  const stateMsg = () => ({ t: S.title, c: S.cands.map(x => ({ id: x.id, name: x.name, desc: x.desc || '' })), open: S.open, r: S.round, m: S.max });
   const pubState = only => pub(base + 's', stateMsg(), true, only);
 
   function tally() {
     const ids = new Set(S.cands.map(x => x.id)), c = {}; let total = 0;
-    for (const k in S.votes) { const v = S.votes[k]; if (v && v.r === S.round && ids.has(v.c)) { c[v.c] = (c[v.c] || 0) + 1; total++; } }
+    for (const k in S.votes) {
+      const v = S.votes[k]; if (!v || v.r !== S.round) continue;
+      const picks = arr(v.c).filter(id => ids.has(id));
+      if (!picks.length) continue;
+      total++; for (const id of picks) c[id] = (c[id] || 0) + 1;
+    }
     return { c, total };
   }
 
@@ -298,6 +323,10 @@ function startHost() {
       <span class="cnt" ${showCnt ? '' : 'hidden'}>${c[x.id] || 0}표</span>
       <button class="del" type="button" data-del="${esc(x.id)}">삭제</button></li>`).join('')
       : '<li class="empty">아래에서 후보를 추가하세요.</li>';
+    $('#mVal').textContent = S.max;
+    $('#mMinus').disabled = S.max <= 1;
+    $('#mPlus').disabled = S.max >= Math.max(1, S.cands.length);
+    $('#mNote').textContent = S.max === 1 ? '1명만 고를 수 있어요 (한 사람 한 표)' : '최대 ' + S.max + '명까지 고를 수 있어요 (한 사람이 여러 후보에게 투표)';
     $('#stateNote').textContent = S.open ? '● 투표 받는 중' : '■ 투표 마감됨';
     $('#stateNote').className = S.open ? 'open' : 'closed';
     $('#toggle').textContent = S.open ? '투표 마감' : '투표 다시 열기';
@@ -328,12 +357,13 @@ function startHost() {
     if (!topic.startsWith(base + 'v/')) return;
     const vid = topic.slice((base + 'v/').length);
     const m = parse(payload);
-    if (!vid || !m || typeof m.c !== 'string') return;
+    if (!vid || !m) return;
+    const picks = [...new Set(arr(m.c))];
     const cur = S.votes[vid];
-    if (cur && cur.r === S.round && (cur.at || 0) >= (m.at || 0)) { ack(vid); return; }
+    if (cur && cur.r === S.round) { ack(vid); return; } // 확정된 표는 바꾸지 않음
     if (m.r !== S.round) return;
-    if (!S.open || !S.cands.some(x => x.id === m.c)) { ack(vid); return; }
-    S.votes[vid] = { c: m.c, r: m.r, at: m.at || Date.now() };
+    if (!S.open || !picks.length || picks.length > S.max || !picks.every(id => S.cands.some(x => x.id === id))) { ack(vid); return; }
+    S.votes[vid] = { c: picks, r: m.r, at: m.at || Date.now() };
     save(); render(); ack(vid);
   }
   function ack(vid) {
@@ -362,6 +392,9 @@ function startHost() {
     save(); render(); pubState();
   });
   $('#title').addEventListener('change', () => { S.title = $('#title').value.trim() || '인기 투표'; save(); render(); pubState(); });
+  const setMax = d => { S.max = Math.max(1, Math.min(S.max + d, Math.max(1, S.cands.length))); save(); render(); pubState(); };
+  $('#mMinus').addEventListener('click', () => setMax(-1));
+  $('#mPlus').addEventListener('click', () => setMax(1));
   $('#toggle').addEventListener('click', () => { S.open = !S.open; save(); render(); pubState(); });
   $('#reset').addEventListener('click', e => {
     if (!arm('reset', e.currentTarget, '한 번 더 누르면 초기화')) return;
@@ -406,34 +439,55 @@ function startVoter() {
   if (!vid) { vid = rid(12); store.set('jjpoll_vid', vid); }
   const base = NS + room + '/';
   const myKey = 'jjpoll_my_' + room;
-  let state = null, my = store.get(myKey), acked = null, retry = null, tries = 0;
+  let state = null, my = store.get(myKey), acked = null, retry = null, tries = 0, sel = [];
 
   const st = (t, cls) => { $('#vst').textContent = t; $('#vst').className = cls || ''; };
+  const maxPick = () => Math.max(1, Math.min(state && state.m | 0 || 1, state ? state.c.length || 1 : 1));
+  const names = ids => ids.map(id => (state.c.find(x => x.id === id) || {}).name).filter(Boolean).join(', ');
+  const same = (a, b) => a.length === b.length && a.every(x => b.includes(x));
+
+  function voted() {
+    if (!state) return null;
+    if (acked && acked.r === state.r && arr(acked.c).length) return arr(acked.c);
+    return my && my.r === state.r && arr(my.c).length ? arr(my.c) : null;
+  }
 
   function render() {
     if (!state) return;
     $('#vTitle').textContent = state.t || '인기 투표';
     document.title = state.t || '인기 투표';
-    const mine = my && my.r === state.r ? my.c : null;
-    $('#vl').innerHTML = state.c.length ? state.c.map((x, i) => `<li><button type="button" data-v="${esc(x.id)}" class="${mine === x.id ? 'mine' : ''}" ${state.open ? '' : 'disabled'} aria-pressed="${mine === x.id}">
+    const max = maxPick(), mine = voted();
+    sel = sel.filter(id => state.c.some(x => x.id === id)).slice(0, max);
+    $('#vHint').innerHTML = max === 1
+      ? '후보 <b>1명</b>을 고른 뒤 <b>투표 확정</b>을 누르세요. 확정하면 바꿀 수 없어요.'
+      : '후보를 <b>최대 ' + max + '명</b>까지 고른 뒤 <b>투표 확정</b>을 누르세요. 확정하면 바꿀 수 없어요.';
+    const lock = !!mine || !state.open;
+    $('#vl').innerHTML = state.c.length ? state.c.map((x, i) => {
+      const isMine = mine && mine.includes(x.id), isSel = !mine && sel.includes(x.id);
+      const cls = isMine ? 'mine' : isSel ? 'sel' : '';
+      const tag = isMine ? '내 표 ✓' : isSel ? (max > 1 ? '선택 ' + (sel.indexOf(x.id) + 1) : '선택됨') : '';
+      return `<li><button type="button" data-v="${esc(x.id)}" class="${cls}" ${lock ? 'disabled' : ''} aria-pressed="${!!cls}">
       <span class="no">${i + 1}</span><span><b>${esc(x.name)}</b>${x.desc ? `<small>${esc(x.desc)}</small>` : ''}</span>
-      <span class="tag">${mine === x.id ? '내 선택' : ''}</span></button></li>`).join('')
-      : '<li class="empty">아직 후보가 없어요. 잠시만 기다려 주세요.</li>';
+      <span class="tag">${tag}</span></button></li>`;
+    }).join('') : '<li class="empty">아직 후보가 없어요. 잠시만 기다려 주세요.</li>';
+    const show = !mine && state.open && sel.length > 0;
+    $('#confirm').hidden = !show;
+    if (show) $('#confirmBtn').textContent = max === 1 ? '‘' + names(sel) + '’ 투표 확정' : sel.length + '명 선택 · 투표 확정';
     showStatus();
   }
 
   function showStatus() {
     if (!state) return;
-    const mine = my && my.r === state.r ? my.c : null;
-    const name = id => (state.c.find(x => x.id === id) || {}).name || '';
-    if (!state.open) {
-      if (acked && acked.r === state.r && acked.c) st('투표가 마감됐어요. 내 표: ' + name(acked.c), 'bad');
-      else st('투표가 마감됐어요.', 'bad');
+    const mine = voted(), max = maxPick();
+    if (!state.open) { st(mine ? '투표가 마감됐어요. 내 표: ' + names(mine) : '투표가 마감됐어요.', 'bad'); return; }
+    if (!mine) {
+      if (!live()) st('연결 중…');
+      else if (!sel.length) st(max === 1 ? '후보를 1명 고르세요.' : '후보를 최대 ' + max + '명까지 고르세요.');
+      else st((max > 1 ? sel.length + ' / ' + max + '명 골랐어요. ' : '') + '아래 ‘투표 확정’을 눌러야 투표돼요.');
       return;
     }
-    if (!mine) { st(live() ? '후보를 눌러 투표하세요.' : '연결 중…'); return; }
-    if (acked && acked.r === state.r && acked.c === mine) st('✓ ' + name(mine) + '에게 투표했어요!', 'ok');
-    else if (tries > 6) st(name(mine) + '에게 보냈어요. 진행자 화면에 곧 반영돼요.', 'ok');
+    if (acked && acked.r === state.r && arr(acked.c).length) st('✓ ' + names(arr(acked.c)) + '에게 투표했어요! 결과 발표를 기다려 주세요.', 'ok');
+    else if (tries > 6) st(names(mine) + '에게 보냈어요. 진행자 화면에 곧 반영돼요.', 'ok');
     else st('보내는 중…');
   }
 
@@ -444,8 +498,8 @@ function startVoter() {
   function scheduleRetry() {
     clearInterval(retry); tries = 0;
     retry = setInterval(() => {
-      const mine = my && state && my.r === state.r ? my.c : null;
-      if (!mine || (acked && acked.r === state.r && acked.c === mine) || tries > 15) { clearInterval(retry); showStatus(); return; }
+      const ok = acked && state && acked.r === state.r && arr(acked.c).length;
+      if (!my || !state || my.r !== state.r || ok || tries > 15) { clearInterval(retry); showStatus(); return; }
       tries++; send(); showStatus();
     }, 3000);
   }
@@ -457,12 +511,12 @@ function startVoter() {
       const roundChanged = state && state.r !== m.r;
       state = m;
       if (my && my.r !== state.r) { my = null; store.set(myKey, null); }
-      if (roundChanged) acked = null;
+      if (roundChanged) { acked = null; sel = []; }
       render();
     } else if (topic === base + 'a/' + vid) {
       if (!m) return;
       acked = m;
-      showStatus();
+      render();
     }
   }
 
@@ -471,9 +525,18 @@ function startVoter() {
 
   $('#vl').addEventListener('click', e => {
     const b = e.target.closest('[data-v]');
-    if (!b || !state || !state.open) return;
+    if (!b || !state || !state.open || voted()) return;
+    const id = b.dataset.v, max = maxPick();
+    if (sel.includes(id)) sel = sel.filter(x => x !== id);
+    else if (max === 1) sel = [id];
+    else if (sel.length < max) sel.push(id);
+    else { st('최대 ' + max + '명까지 고를 수 있어요. 다른 후보를 빼고 골라 주세요.', 'bad'); return; }
+    render();
+  });
+  $('#confirmBtn').addEventListener('click', () => {
+    if (!state || !state.open || !sel.length || voted()) return;
     if (!live()) { st('아직 연결 중이에요. 잠시 뒤 다시 눌러 주세요.', 'bad'); return; }
-    my = { c: b.dataset.v, r: state.r, at: Date.now() };
+    my = { c: sel.slice(0, maxPick()), r: state.r, at: Date.now() };
     store.set(myKey, my);
     render(); send(); scheduleRetry();
   });
