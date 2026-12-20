@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>인기 투표</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff8ef;--ink:#1c1a1f;--card:#fff;--line:#eadfd2;--mut:#6b645e;--red:#ff3b2f;--red2:#e22a1f;--yel:#ffe14d;--dk:#1c1a1f;--ok:#178a4c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.bh{font-family:"Black Han Sans","Noto Sans KR",sans-serif;font-weight:400}
+button,input{font:inherit;font-size:16px}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 18px;font-weight:700}
+button:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+[hidden]{display:none!important}
+.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,4vw,32px)}
+.top{background:var(--red);color:#fff}
+.top .wrap{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:flex-end;justify-content:space-between;padding-block:26px 22px}
+h1{font-size:clamp(38px,7vw,64px);line-height:1.05;margin:0;overflow-wrap:anywhere}
+.top p{margin:6px 0 0;opacity:.95}
+.stats{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.stats div{background:rgba(0,0,0,.18);border-radius:14px;padding:8px 14px;line-height:1.2}
+.stats b{display:block;font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:28px}
+.stats span{font-size:13px}
+.yel{background:var(--yel);color:var(--dk)}
+.wht{background:#fff;color:var(--dk)}
+.go{background:var(--dk);color:#fff}
+.red{background:var(--red);color:#fff}
+.warn{background:transparent;color:var(--red2);border:2px solid var(--red2)}
+.ghost{background:transparent;color:var(--mut);border:1px solid var(--line);font-weight:500}
+h2{font-size:26px;line-height:1.1;margin:0 0 12px}
+.panel{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:18px}
+.note{font-size:13px;color:var(--mut);margin:10px 2px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>*{flex:1 1 140px}
+input[type=text]{width:100%;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);padding:10px 12px;min-height:44px}
+label.f{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+.conn{display:inline-block;padding:2px 10px;border-radius:999px;background:rgba(0,0,0,.2);font-size:13px}
+.conn.on{background:#fff;color:var(--ok)}
+.alert{background:#fff1c2;border:2px solid #e6b800;color:#5a4600;border-radius:14px;padding:12px 14px;margin:0 0 16px;font-size:14px}
+
+/* host */
+.grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:28px;padding-block:26px 48px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+aside{display:grid;gap:22px;align-content:start}
+#cl{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:10px}
+#cl li{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:12px;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px 14px}
+#cl .no{width:40px;height:40px;border-radius:50%;background:var(--dk);color:#fff;display:grid;place-items:center;font-family:"Black Han Sans",sans-serif;font-size:20px}
+#cl b{display:block;font-size:18px;overflow-wrap:anywhere}
+#cl small{display:block;color:var(--mut);font-size:14px;overflow-wrap:anywhere}
+#cl .cnt{font-family:"Black Han Sans",sans-serif;font-size:24px}
+#cl .del{background:transparent;color:var(--mut);border:1px solid var(--line);min-height:36px;padding:0 12px;font-size:14px;font-weight:500}
+#cl li.empty{display:block;border-style:dashed;color:var(--mut);text-align:center;padding:24px}
+form{display:grid;gap:8px}
+.qrp{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}
+#qr{background:#fff;padding:10px;border-radius:12px;width:180px;height:180px;display:grid;place-items:center;color:#555;font-size:13px;text-align:center}
+#qr img,#qr canvas{width:160px!important;height:160px!important}
+#link{margin:4px 0 10px;font-size:13px;color:var(--mut);overflow-wrap:anywhere}
+@media(max-width:420px){.qrp{grid-template-columns:minmax(0,1fr)}}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut);margin-top:12px}
+.chk input{width:20px;height:20px}
+#stateNote{font-weight:700;margin:10px 2px 0}
+#stateNote.open{color:var(--ok)}#stateNote.closed{color:var(--red2)}
+
+/* overlays */
+.ov{position:fixed;inset:0;display:none;z-index:10;overflow:auto}
+.ov.on{display:block}
+.ov .x{position:fixed;top:16px;right:16px;background:#fff;color:var(--dk);z-index:2}
+#big{background:var(--red);color:#fff;text-align:center;padding:24px}
+#big.on{display:grid;place-items:center}
+#big h2{font-size:clamp(36px,7vw,76px);margin:0 0 14px}
+#bigQr{background:#fff;padding:16px;border-radius:20px;display:inline-grid}
+#big .tot{font-family:"Black Han Sans",sans-serif;font-size:clamp(22px,3vw,36px);margin-top:14px}
+#res{background:var(--dk);color:#fff;padding:clamp(24px,4vw,64px)}
+#res h2{font-size:clamp(40px,6vw,84px);line-height:1.05;margin:0 0 6px;color:var(--yel);padding-right:90px}
+#res .tot{font-family:"Black Han Sans",sans-serif;font-size:clamp(22px,3vw,38px);margin:0 0 clamp(18px,4vh,40px);opacity:.9}
+#resList{list-style:none;margin:0;padding:0;display:grid;gap:clamp(12px,2.4vh,26px);max-width:1400px}
+#resList li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:clamp(12px,2vw,32px);align-items:center}
+#resList .r{width:clamp(48px,6vw,88px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14);font-family:"Black Han Sans",sans-serif;font-size:clamp(24px,3.4vw,46px)}
+#resList li.win .r{background:var(--yel);color:var(--dk)}
+#resList b{font-family:"Black Han Sans",sans-serif;font-weight:400;font-size:clamp(26px,4vw,56px);line-height:1.1;display:block;overflow-wrap:anywhere}
+#resList .bar{height:clamp(16px,2.8vh,34px);background:rgba(255,255,255,.14);border-radius:999px;margin-top:10px;overflow:hidden}
+#resList .bar i{display:block;height:100%;background:var(--red);border-radius:999px;width:0;transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
+#resList li.win .bar i{background:var(--yel)}
+#resList .n{font-family:"Black Han Sans",sans-serif;font-size:clamp(34px,5.4vw,76px);text-align:right;line-height:1}
+#resList .n span{display:block;font-family:"Noto Sans KR",sans-serif;font-weight:700;font-size:clamp(14px,1.7vw,24px);opacity:.75;margin-top:4px}
+#resList li.none{display:block;font-size:24px;opacity:.7}
+
+/* voter */
+#voter main{padding-block:20px 40px;max-width:640px}
+#vst{min-height:1.5em;font-weight:700;margin:0 0 12px}
+#vst.ok{color:var(--ok)}#vst.bad{color:var(--red2)}
+#vl{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+#vl button{width:100%;text-align:left;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--card);color:var(--ink);border:3px solid var(--line);border-radius:18px;padding:16px;min-height:76px;font-weight:400}
+#vl .no{width:44px;height:44px;border-radius:50%;background:var(--dk);color:#fff;display:grid;place-items:center;font-family:"Black Han Sans",sans-serif;font-size:22px}
+#vl b{display:block;font-size:20px;line-height:1.25;overflow-wrap:anywhere}
+#vl small{display:block;color:var(--mut);font-size:14px;overflow-wrap:anywhere}
+#vl .tag{font-weight:700;font-size:14px;color:var(--mut)}
+#vl button.mine{border-color:var(--red);background:#fff1ef}
+#vl button.mine .no{background:var(--red)}
+#vl button.mine .tag{color:var(--red2)}
+#vl li.empty{border:2px dashed var(--line);border-radius:18px;padding:28px 16px;text-align:center;color:var(--mut)}
+@media(prefers-reduced-motion:reduce){#resList .bar i{transition:none}}
+</style>
+</head>
+<body>
+
+<!-- ===== 진행자 화면 ===== -->
+<div id="host" hidden>
+  <header class="top">
+    <div class="wrap">
+      <div>
+        <h1 id="hTitle">인기 투표</h1>
+        <p>방 코드 <b id="code">-</b> · <span class="conn" id="hConn">연결 중…</span></p>
+      </div>
+      <div class="stats">
+        <div><b id="sV">0</b><span>총 투표</span></div>
+        <div><b id="sC">0</b><span>후보</span></div>
+        <button class="yel" id="openBig" type="button">QR 크게 띄우기</button>
+        <button class="wht" id="openRes" type="button">결과 크게 보기</button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap grid">
+    <section>
+      <div class="alert" id="warn" hidden></div>
+      <h2>후보</h2>
+      <ul id="cl"></ul>
+      <form id="addC" class="panel">
+        <div class="row">
+          <input type="text" id="cn" maxlength="40" placeholder="후보 이름" required aria-label="후보 이름">
+          <input type="text" id="cd" maxlength="80" placeholder="한 줄 소개 (선택)" aria-label="한 줄 소개">
+        </div>
+        <button class="go" type="submit">후보 추가</button>
+      </form>
+      <label class="chk"><input type="checkbox" id="showCnt"> 이 화면에서도 득표수 보기 (결과 공개 전엔 꺼 두세요)</label>
+    </section>
+    <aside>
+      <div class="panel qrp">
+        <div id="qr">QR 준비 중</div>
+        <div>
+          <h2>QR로 투표</h2>
+          <p id="link"></p>
+          <button class="go" id="copy" type="button">링크 복사</button>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>진행</h2>
+        <label class="f">투표 제목<input type="text" id="title" maxlength="40" placeholder="인기 투표"></label>
+        <p id="stateNote"></p>
+        <div class="row" style="margin-top:10px">
+          <button class="red" id="toggle" type="button">투표 마감</button>
+          <button class="warn" id="reset" type="button">투표 초기화</button>
+        </div>
+        <p class="note">이 진행자 화면은 지금 이 컴퓨터(브라우저)에 저장돼요. 투표하는 동안 이 창을 켜 두세요.</p>
+      </div>
+    </aside>
+  </main>
+
+  <div id="big" class="ov" role="dialog" aria-modal="true" aria-label="QR 크게 보기">
+    <button class="x" id="closeBig" type="button">닫기</button>
+    <div>
+      <h2>QR 찍고 투표하기</h2>
+      <div id="bigQr"></div>
+      <div class="tot">지금까지 <span id="bigV">0</span>표</div>
+    </div>
+  </div>
+
+  <div id="res" class="ov" role="dialog" aria-modal="true" aria-label="투표 결과 크게 보기">
+    <button class="x" id="closeRes" type="button">닫기</button>
+    <h2 id="resTitle">인기 투표 결과</h2>
+    <div class="tot">총 <span id="resV">0</span>표</div>
+    <ol id="resList"></ol>
+  </div>
+</div>
+
+<!-- ===== 투표 화면 (휴대폰) ===== -->
+<div id="voter" hidden>
+  <header class="top">
+    <div class="wrap">
+      <div>
+        <h1 id="vTitle">인기 투표</h1>
+        <p>마음에 드는 후보를 눌러 한 표! 다른 후보를 누르면 표가 옮겨 가요.</p>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <p id="vst" role="status">연결 중…</p>
+    <ul id="vl"><li class="empty">후보를 불러오는 중…</li></ul>
+    <p class="note">휴대폰 한 대당 한 표예요. 결과는 진행자 화면에서 공개돼요.</p>
+  </main>
+</div>
+
+<script>
+(() => {
+'use strict';
+const BROKERS = window.JJ_BROKERS || [
+  'wss://broker.emqx.io:8084/mqtt',
+  'wss://broker.hivemq.com:8884/mqtt',
+  'wss://test.mosquitto.org:8081/mqtt'
+];
+const LIBS = {
+  mqtt: ['https://cdn.jsdelivr.net/npm/mqtt@5.18.0/dist/mqtt.min.js', 'https://unpkg.com/mqtt@5.18.0/dist/mqtt.min.js'],
+  qr: ['qrcode.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js', 'https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js']
+};
+const NS = 'jjpoll1/';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rid = (n = 10) => { const a = 'abcdefghjkmnpqrstuvwxyz23456789'; let s = ''; const r = crypto.getRandomValues(new Uint8Array(n)); for (const x of r) s += a[x % a.length]; return s; };
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+const parse = s => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
+
+function load(srcs) {
+  return new Promise((res, rej) => {
+    const t = i => {
+      if (i >= srcs.length) return rej(new Error('load'));
+      const s = document.createElement('script');
+      s.src = srcs[i]; s.onload = res; s.onerror = () => { s.remove(); t(i + 1); };
+      document.head.appendChild(s);
+    };
+    t(0);
+  });
+}
+
+/* ---- 여러 브로커에 동시에 연결 ---- */
+const clients = [];
+function connectAll(topics, onMsg, onStatus, onEach) {
+  for (const url of BROKERS) {
+    let c;
+    try { c = mqtt.connect(url, { clientId: 'jp_' + rid(12), clean: true, reconnectPeriod: 4000, connectTimeout: 8000, keepalive: 30, protocolVersion: 4 }); }
+    catch { continue; }
+    c.ok = false;
+    c.on('connect', () => { c.ok = true; c.subscribe(topics, { qos: 1 }); onStatus(); onEach && onEach(c); });
+    c.on('close', () => { if (c.ok) { c.ok = false; onStatus(); } });
+    c.on('offline', () => { if (c.ok) { c.ok = false; onStatus(); } });
+    c.on('error', () => {});
+    c.on('message', (t, p) => { try { onMsg(t, p.toString()); } catch (e) { console.error(e); } });
+    clients.push(c);
+  }
+}
+const live = () => clients.filter(c => c.ok).length;
+function pub(topic, obj, retain, only) {
+  const s = obj == null ? '' : JSON.stringify(obj);
+  for (const c of only ? [only] : clients) if (c.ok) c.publish(topic, s, { qos: 1, retain: !!retain });
+}
+
+const room = (new URLSearchParams(location.search).get('r') || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12);
+
+if (room) startVoter(); else startHost();
+
+/* ================= 진행자 ================= */
+function startHost() {
+  $('#host').hidden = false;
+  let S = store.get('jjpoll_host');
+  if (!S || !S.room) S = { room: rid(6), title: '인기 투표', cands: [], votes: {}, round: 1, open: true };
+  S.votes ||= {}; S.cands ||= [];
+  const save = () => store.set('jjpoll_host', S);
+  save();
+  const base = NS + S.room + '/';
+  const voteUrl = location.origin + location.pathname + '?r=' + S.room;
+  let showCnt = false, armed = null;
+
+  const proto = location.protocol, host = location.hostname;
+  if (proto === 'file:' || /claude|localhost|127\.0\.0\.1|app\.netlify\.com/i.test(host)) {
+    $('#warn').hidden = false;
+    $('#warn').textContent = '지금 주소(' + (proto === 'file:' ? '내 컴퓨터 파일' : host) + ')로는 휴대폰이 들어올 수 없어요. GitHub Pages에 올린 뒤 그 주소(…github.io/…/vote.html)로 이 화면을 여세요.';
+  }
+
+  $('#code').textContent = S.room.toUpperCase();
+  $('#link').textContent = voteUrl;
+  $('#title').value = S.title;
+
+  const stateMsg = () => ({ t: S.title, c: S.cands.map(x => ({ id: x.id, name: x.name, desc: x.desc || '' })), open: S.open, r: S.round });
+  const pubState = only => pub(base + 's', stateMsg(), true, only);
+
+  function tally() {
+    const ids = new Set(S.cands.map(x => x.id)), c = {}; let total = 0;
+    for (const k in S.votes) { const v = S.votes[k]; if (v && v.r === S.round && ids.has(v.c)) { c[v.c] = (c[v.c] || 0) + 1; total++; } }
+    return { c, total };
+  }
+
+  function render() {
+    const { c, total } = tally();
+    $('#hTitle').textContent = S.title || '인기 투표';
+    $('#resTitle').textContent = (S.title || '인기 투표') + ' 결과';
+    document.title = (S.title || '인기 투표') + ' · 진행자';
+    $('#sV').textContent = total; $('#bigV').textContent = total; $('#resV').textContent = total;
+    $('#sC').textContent = S.cands.length;
+    $('#cl').innerHTML = S.cands.length ? S.cands.map((x, i) => `<li><span class="no">${i + 1}</span>
+      <div><b>${esc(x.name)}</b>${x.desc ? `<small>${esc(x.desc)}</small>` : ''}</div>
+      <span class="cnt" ${showCnt ? '' : 'hidden'}>${c[x.id] || 0}표</span>
+      <button class="del" type="button" data-del="${esc(x.id)}">삭제</button></li>`).join('')
+      : '<li class="empty">아래에서 후보를 추가하세요.</li>';
+    $('#stateNote').textContent = S.open ? '● 투표 받는 중' : '■ 투표 마감됨';
+    $('#stateNote').className = S.open ? 'open' : 'closed';
+    $('#toggle').textContent = S.open ? '투표 마감' : '투표 다시 열기';
+    $('#toggle').className = S.open ? 'red' : 'go';
+    renderRes(false);
+  }
+
+  function renderRes(animate) {
+    const { c, total } = tally();
+    const sorted = [...S.cands].sort((a, b) => (c[b.id] || 0) - (c[a.id] || 0) || (a.order || 0) - (b.order || 0));
+    const list = $('#resList');
+    if (!sorted.length) { list.innerHTML = '<li class="none">아직 후보가 없어요.</li>'; return; }
+    list.innerHTML = sorted.map(x => {
+      const n = c[x.id] || 0, p = total ? Math.round(n / total * 100) : 0;
+      const r = 1 + sorted.filter(y => (c[y.id] || 0) > n).length;
+      return `<li class="${r === 1 && n > 0 ? 'win' : ''}"><span class="r">${r}</span><div><b>${esc(x.name)}</b><div class="bar"><i data-w="${p}" style="width:${animate ? 0 : p}%"></i></div></div><div class="n">${n}표<span>${p}%</span></div></li>`;
+    }).join('');
+    if (animate) requestAnimationFrame(() => requestAnimationFrame(() => list.querySelectorAll('.bar i').forEach(i => i.style.width = i.dataset.w + '%')));
+  }
+
+  const status = () => {
+    const n = live();
+    $('#hConn').textContent = n ? '연결됨' : '연결 중…';
+    $('#hConn').className = 'conn' + (n ? ' on' : '');
+  };
+
+  function onMsg(topic, payload) {
+    if (!topic.startsWith(base + 'v/')) return;
+    const vid = topic.slice((base + 'v/').length);
+    const m = parse(payload);
+    if (!vid || !m || typeof m.c !== 'string') return;
+    const cur = S.votes[vid];
+    if (cur && cur.r === S.round && (cur.at || 0) >= (m.at || 0)) { ack(vid); return; }
+    if (m.r !== S.round) return;
+    if (!S.open || !S.cands.some(x => x.id === m.c)) { ack(vid); return; }
+    S.votes[vid] = { c: m.c, r: m.r, at: m.at || Date.now() };
+    save(); render(); ack(vid);
+  }
+  function ack(vid) {
+    const v = S.votes[vid];
+    pub(base + 'a/' + vid, { c: v && v.r === S.round ? v.c : null, r: S.round, open: S.open }, true);
+  }
+
+  $('#addC').addEventListener('submit', e => {
+    e.preventDefault();
+    const name = $('#cn').value.trim(), desc = $('#cd').value.trim();
+    if (!name) return;
+    S.cands.push({ id: rid(8), name, desc, order: Date.now() });
+    save(); render(); pubState();
+    $('#cn').value = ''; $('#cd').value = ''; $('#cn').focus();
+  });
+  const arm = (key, btn, label) => {
+    if (armed === key) { armed = null; return true; }
+    armed = key; const old = btn.textContent; btn.textContent = label;
+    setTimeout(() => { if (armed === key) armed = null; if (btn.isConnected) btn.textContent = old; }, 3000);
+    return false;
+  };
+  $('#cl').addEventListener('click', e => {
+    const b = e.target.closest('[data-del]'); if (!b) return;
+    if (!arm('d' + b.dataset.del, b, '한 번 더')) return;
+    S.cands = S.cands.filter(x => x.id !== b.dataset.del);
+    save(); render(); pubState();
+  });
+  $('#title').addEventListener('change', () => { S.title = $('#title').value.trim() || '인기 투표'; save(); render(); pubState(); });
+  $('#toggle').addEventListener('click', () => { S.open = !S.open; save(); render(); pubState(); });
+  $('#reset').addEventListener('click', e => {
+    if (!arm('reset', e.currentTarget, '한 번 더 누르면 초기화')) return;
+    S.round++; S.votes = {}; S.open = true;
+    save(); render(); pubState();
+  });
+  $('#showCnt').addEventListener('change', e => { showCnt = e.target.checked; render(); });
+
+  function drawQr(el, size) {
+    el.innerHTML = '';
+    if (typeof QRCode === 'undefined') { el.textContent = 'QR을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'; return; }
+    new QRCode(el, { text: voteUrl, width: size, height: size, colorDark: '#1c1a1f', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+  }
+  load(LIBS.qr).then(() => drawQr($('#qr'), 320)).catch(() => drawQr($('#qr'), 320));
+
+  $('#copy').addEventListener('click', async e => {
+    const b = e.currentTarget;
+    try { await navigator.clipboard.writeText(voteUrl); b.textContent = '복사됨'; } catch { b.textContent = '위 주소를 직접 복사하세요'; }
+    setTimeout(() => b.textContent = '링크 복사', 2000);
+  });
+  $('#openBig').addEventListener('click', () => {
+    $('#big').classList.add('on');
+    drawQr($('#bigQr'), Math.max(200, Math.min(innerWidth - 100, innerHeight - 260, 640)));
+    $('#closeBig').focus();
+  });
+  $('#openRes').addEventListener('click', () => { $('#res').classList.add('on'); renderRes(true); $('#closeRes').focus(); });
+  const closeAll = () => { $('#big').classList.remove('on'); $('#res').classList.remove('on'); };
+  $('#closeBig').addEventListener('click', closeAll);
+  $('#closeRes').addEventListener('click', closeAll);
+  addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
+
+  render();
+  load(LIBS.mqtt).then(() => {
+    connectAll([base + 'v/+'], onMsg, status, c => pubState(c));
+  }).catch(() => { $('#hConn').textContent = '연결 도구를 불러오지 못했어요'; });
+}
+
+/* ================= 투표자 ================= */
+function startVoter() {
+  $('#voter').hidden = false;
+  let vid = store.get('jjpoll_vid');
+  if (!vid) { vid = rid(12); store.set('jjpoll_vid', vid); }
+  const base = NS + room + '/';
+  const myKey = 'jjpoll_my_' + room;
+  let state = null, my = store.get(myKey), acked = null, retry = null, tries = 0;
+
+  const st = (t, cls) => { $('#vst').textContent = t; $('#vst').className = cls || ''; };
+
+  function render() {
+    if (!state) return;
+    $('#vTitle').textContent = state.t || '인기 투표';
+    document.title = state.t || '인기 투표';
+    const mine = my && my.r === state.r ? my.c : null;
+    $('#vl').innerHTML = state.c.length ? state.c.map((x, i) => `<li><button type="button" data-v="${esc(x.id)}" class="${mine === x.id ? 'mine' : ''}" ${state.open ? '' : 'disabled'} aria-pressed="${mine === x.id}">
+      <span class="no">${i + 1}</span><span><b>${esc(x.name)}</b>${x.desc ? `<small>${esc(x.desc)}</small>` : ''}</span>
+      <span class="tag">${mine === x.id ? '내 선택' : ''}</span></button></li>`).join('')
+      : '<li class="empty">아직 후보가 없어요. 잠시만 기다려 주세요.</li>';
+    showStatus();
+  }
+
+  function showStatus() {
+    if (!state) return;
+    const mine = my && my.r === state.r ? my.c : null;
+    const name = id => (state.c.find(x => x.id === id) || {}).name || '';
+    if (!state.open) {
+      if (acked && acked.r === state.r && acked.c) st('투표가 마감됐어요. 내 표: ' + name(acked.c), 'bad');
+      else st('투표가 마감됐어요.', 'bad');
+      return;
+    }
+    if (!mine) { st(live() ? '후보를 눌러 투표하세요.' : '연결 중…'); return; }
+    if (acked && acked.r === state.r && acked.c === mine) st('✓ ' + name(mine) + '에게 투표했어요!', 'ok');
+    else if (tries > 6) st(name(mine) + '에게 보냈어요. 진행자 화면에 곧 반영돼요.', 'ok');
+    else st('보내는 중…');
+  }
+
+  function send(only) {
+    if (!my || !state || my.r !== state.r) return;
+    pub(base + 'v/' + vid, my, true, only);
+  }
+  function scheduleRetry() {
+    clearInterval(retry); tries = 0;
+    retry = setInterval(() => {
+      const mine = my && state && my.r === state.r ? my.c : null;
+      if (!mine || (acked && acked.r === state.r && acked.c === mine) || tries > 15) { clearInterval(retry); showStatus(); return; }
+      tries++; send(); showStatus();
+    }, 3000);
+  }
+
+  function onMsg(topic, payload) {
+    const m = parse(payload);
+    if (topic === base + 's') {
+      if (!m || !Array.isArray(m.c)) return;
+      const roundChanged = state && state.r !== m.r;
+      state = m;
+      if (my && my.r !== state.r) { my = null; store.set(myKey, null); }
+      if (roundChanged) acked = null;
+      render();
+    } else if (topic === base + 'a/' + vid) {
+      if (!m) return;
+      acked = m;
+      showStatus();
+    }
+  }
+
+  const onStatus = () => { if (!state) st(live() ? '투표 방을 찾는 중…' : '연결 중…'); else showStatus(); };
+  setTimeout(() => { if (!state) st(live() ? '투표 방을 찾지 못했어요. QR을 다시 찍거나 진행자에게 알려 주세요.' : '인터넷에 연결하지 못했어요. 와이파이나 데이터를 확인해 주세요.', 'bad'); }, 12000);
+
+  $('#vl').addEventListener('click', e => {
+    const b = e.target.closest('[data-v]');
+    if (!b || !state || !state.open) return;
+    if (!live()) { st('아직 연결 중이에요. 잠시 뒤 다시 눌러 주세요.', 'bad'); return; }
+    my = { c: b.dataset.v, r: state.r, at: Date.now() };
+    store.set(myKey, my);
+    render(); send(); scheduleRetry();
+  });
+
+  load(LIBS.mqtt).then(() => {
+    connectAll([base + 's', base + 'a/' + vid], onMsg, onStatus, c => send(c));
+  }).catch(() => st('연결 도구를 불러오지 못했어요. 인터넷을 확인하고 새로고침해 주세요.', 'bad'));
+}
+})();
+</script>
+</body>
+</html>
