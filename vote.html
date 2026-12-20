@@ -218,6 +218,7 @@ form{display:grid;gap:8px}
 (() => {
 'use strict';
 const BROKERS = window.JJ_BROKERS || [
+  'wss://mqtt.eclipseprojects.io:443/mqtt',
   'wss://broker.emqx.io:8084/mqtt',
   'wss://broker.hivemq.com:8884/mqtt',
   'wss://test.mosquitto.org:8081/mqtt'
@@ -266,6 +267,9 @@ function connectAll(topics, onMsg, onStatus, onEach) {
   }
 }
 const live = () => clients.filter(c => c.ok).length;
+const wake = () => { for (const c of clients) if (!c.ok && !c.disconnecting) { try { c.reconnect(); } catch {} } };
+addEventListener('online', wake);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
 function pub(topic, obj, retain, only) {
   const s = obj == null ? '' : JSON.stringify(obj);
   for (const c of only ? [only] : clients) if (c.ok) c.publish(topic, s, { qos: 1, retain: !!retain });
@@ -349,7 +353,7 @@ function startHost() {
 
   const status = () => {
     const n = live();
-    $('#hConn').textContent = n ? '연결됨' : '연결 중…';
+    $('#hConn').textContent = n ? '연결됨 (' + n + '/' + clients.length + ')' : '연결 중…';
     $('#hConn').className = 'conn' + (n ? ' on' : '');
   };
 
@@ -435,8 +439,9 @@ function startHost() {
 /* ================= 투표자 ================= */
 function startVoter() {
   $('#voter').hidden = false;
-  let vid = store.get('jjpoll_vid');
-  if (!vid) { vid = rid(12); store.set('jjpoll_vid', vid); }
+  const vkey = 'jjpoll_vid' + (new URLSearchParams(location.search).get('t') || '').replace(/[^0-9]/g, '').slice(0, 3);
+  let vid = store.get(vkey);
+  if (!vid) { vid = rid(12); store.set(vkey, vid); }
   const base = NS + room + '/';
   const myKey = 'jjpoll_my_' + room;
   let state = null, my = store.get(myKey), acked = null, retry = null, tries = 0, sel = [];
@@ -487,7 +492,7 @@ function startVoter() {
       return;
     }
     if (acked && acked.r === state.r && arr(acked.c).length) st('✓ ' + names(arr(acked.c)) + '에게 투표했어요! 결과 발표를 기다려 주세요.', 'ok');
-    else if (tries > 6) st(names(mine) + '에게 보냈어요. 진행자 화면에 곧 반영돼요.', 'ok');
+    else if (tries > 6) st('아직 진행자 화면에 안 들어갔어요. 계속 보내는 중이에요… (진행자 화면이 켜져 있는지 확인해 주세요)', 'bad');
     else st('보내는 중…');
   }
 
@@ -499,7 +504,7 @@ function startVoter() {
     clearInterval(retry); tries = 0;
     retry = setInterval(() => {
       const ok = acked && state && acked.r === state.r && arr(acked.c).length;
-      if (!my || !state || my.r !== state.r || ok || tries > 15) { clearInterval(retry); showStatus(); return; }
+      if (!my || !state || my.r !== state.r || ok) { clearInterval(retry); retry = null; showStatus(); return; }
       tries++; send(); showStatus();
     }, 3000);
   }
@@ -513,6 +518,7 @@ function startVoter() {
       if (my && my.r !== state.r) { my = null; store.set(myKey, null); }
       if (roundChanged) { acked = null; sel = []; }
       render();
+      if (my && my.r === state.r && !retry) scheduleRetry();
     } else if (topic === base + 'a/' + vid) {
       if (!m) return;
       acked = m;
