@@ -301,7 +301,7 @@ function startHost() {
   $('#link').textContent = voteUrl;
   $('#title').value = S.title;
 
-  const stateMsg = () => ({ t: S.title, c: S.cands.map(x => ({ id: x.id, name: x.name, desc: x.desc || '' })), open: S.open, r: S.round, m: S.max });
+  const stateMsg = () => ({ t: S.title, c: S.cands.map(x => ({ id: x.id, name: x.name, desc: x.desc || '' })), open: S.open, r: S.round, m: S.max, v: Date.now() });
   const pubState = only => pub(base + 's', stateMsg(), true, only);
 
   function tally() {
@@ -365,7 +365,7 @@ function startHost() {
     const picks = [...new Set(arr(m.c))];
     const cur = S.votes[vid];
     if (cur && cur.r === S.round) { ack(vid); return; } // 확정된 표는 바꾸지 않음
-    if (m.r !== S.round) return;
+    if (m.r !== S.round) { pubState(); ack(vid); return; } // 옛 회차 표: 최신 상태를 다시 알려 줌
     if (!S.open || !picks.length || picks.length > S.max || !picks.every(id => S.cands.some(x => x.id === id))) { ack(vid); return; }
     S.votes[vid] = { c: picks, r: m.r, at: m.at || Date.now() };
     save(); render(); ack(vid);
@@ -431,6 +431,7 @@ function startHost() {
   addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
 
   render();
+  setInterval(() => pubState(), 60000);
   load(LIBS.mqtt).then(() => {
     connectAll([base + 'v/+'], onMsg, status, c => pubState(c));
   }).catch(() => { $('#hConn').textContent = '연결 도구를 불러오지 못했어요'; });
@@ -439,9 +440,8 @@ function startHost() {
 /* ================= 투표자 ================= */
 function startVoter() {
   $('#voter').hidden = false;
-  const vkey = 'jjpoll_vid' + (new URLSearchParams(location.search).get('t') || '').replace(/[^0-9]/g, '').slice(0, 3);
-  let vid = store.get(vkey);
-  if (!vid) { vid = rid(12); store.set(vkey, vid); }
+  let vid = store.get('jjpoll_vid');
+  if (!vid) { vid = rid(12); store.set('jjpoll_vid', vid); }
   const base = NS + room + '/';
   const myKey = 'jjpoll_my_' + room;
   let state = null, my = store.get(myKey), acked = null, retry = null, tries = 0, sel = [];
@@ -493,7 +493,7 @@ function startVoter() {
     }
     if (acked && acked.r === state.r && arr(acked.c).length) st('✓ ' + names(arr(acked.c)) + '에게 투표했어요! 결과 발표를 기다려 주세요.', 'ok');
     else if (tries > 6) st('아직 진행자 화면에 안 들어갔어요. 계속 보내는 중이에요… (진행자 화면이 켜져 있는지 확인해 주세요)', 'bad');
-    else st('보내는 중…');
+    else st(live() ? '보내는 중…' : '인터넷 연결을 기다리는 중… 연결되면 자동으로 보내요.');
   }
 
   function send(only) {
@@ -513,6 +513,7 @@ function startVoter() {
     const m = parse(payload);
     if (topic === base + 's') {
       if (!m || !Array.isArray(m.c)) return;
+      if (state && (m.v || 0) < (state.v || 0)) return; // 다른 서버에 남은 옛 상태는 무시
       const roundChanged = state && state.r !== m.r;
       state = m;
       if (my && my.r !== state.r) { my = null; store.set(myKey, null); }
@@ -541,8 +542,7 @@ function startVoter() {
   });
   $('#confirmBtn').addEventListener('click', () => {
     if (!state || !state.open || !sel.length || voted()) return;
-    if (!live()) { st('아직 연결 중이에요. 잠시 뒤 다시 눌러 주세요.', 'bad'); return; }
-    my = { c: sel.slice(0, maxPick()), r: state.r, at: Date.now() };
+    my = { c: sel.slice(0, maxPick()), r: state.r, at: Date.now() }; // 연결이 잠깐 끊겨 있어도 저장해 두고, 다시 붙으면 자동으로 보냄
     store.set(myKey, my);
     render(); send(); scheduleRetry();
   });
