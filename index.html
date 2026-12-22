@@ -411,6 +411,52 @@
                     </div>
 
                     <!-- 찬양 퀴즈: 난이도 대신 CCM / 찬송가 선택 -->
+                    <div id="king-count-section" class="hidden p-3 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2">
+                        <div class="flex items-center justify-between gap-2 flex-wrap">
+                            <span class="text-xs font-black text-amber-400 uppercase tracking-wider">2. 문제 수 · 시간 정하기 (최대 100문제)</span>
+                            <span id="king-count-desc" class="text-xs text-slate-300 font-medium">총 30문제 · OX 70% · 객관식 30%</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div class="p-2 rounded-xl bg-slate-800/60 border-2 border-emerald-500/50 flex flex-col items-center gap-1">
+                                <span class="text-sm font-black text-emerald-300">⭕ OX <span id="king-ox-max" class="text-[11px] font-medium text-slate-400">최대 147개</span></span>
+                                <div class="flex items-center gap-1.5">
+                                    <button type="button" onclick="kingStep('ox', -1)" class="w-9 h-9 rounded-lg bg-slate-700 text-white font-black text-xl">−</button>
+                                    <input id="king-ox-input" type="number" inputmode="numeric" min="0" max="100" value="21" onchange="setKingCounts()" class="w-16 py-1 rounded-lg bg-slate-950 border border-slate-600 text-center text-xl font-black text-white">
+                                    <button type="button" onclick="kingStep('ox', 1)" class="w-9 h-9 rounded-lg bg-slate-700 text-white font-black text-xl">+</button>
+                                </div>
+                            </div>
+                            <div class="p-2 rounded-xl bg-slate-800/60 border-2 border-amber-500/50 flex flex-col items-center gap-1">
+                                <span class="text-sm font-black text-amber-300">🔢 객관식 <span id="king-mc-max" class="text-[11px] font-medium text-slate-400">최대 63개</span></span>
+                                <div class="flex items-center gap-1.5">
+                                    <button type="button" onclick="kingStep('mc', -1)" class="w-9 h-9 rounded-lg bg-slate-700 text-white font-black text-xl">−</button>
+                                    <input id="king-mc-input" type="number" inputmode="numeric" min="0" max="63" value="9" onchange="setKingCounts()" class="w-16 py-1 rounded-lg bg-slate-950 border border-slate-600 text-center text-xl font-black text-white">
+                                    <button type="button" onclick="kingStep('mc', 1)" class="w-9 h-9 rounded-lg bg-slate-700 text-white font-black text-xl">+</button>
+                                </div>
+                            </div>
+                            <div class="p-2 rounded-xl bg-slate-800/60 border-2 border-sky-500/50 flex flex-col items-center gap-1">
+                                <span class="text-sm font-black text-sky-300">⏱ 문제당 시간 <span class="text-[11px] font-medium text-slate-400">0 = 제한 없음</span></span>
+                                <div class="flex items-center gap-1.5">
+                                    <button type="button" onclick="setKingTime((kingCounts.time || 0) - 5)" class="w-9 h-9 rounded-lg bg-slate-700 text-white font-black text-xl">−</button>
+                                    <input id="king-time-input" type="number" inputmode="numeric" min="0" max="300" value="20" onchange="setKingTime()" class="w-16 py-1 rounded-lg bg-slate-950 border border-slate-600 text-center text-xl font-black text-white">
+                                    <button type="button" onclick="setKingTime((kingCounts.time || 0) + 5)" class="w-9 h-9 rounded-lg bg-slate-700 text-white font-black text-xl">+</button>
+                                    <span class="text-sm font-bold text-slate-300">초</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5 justify-center">
+                            <button type="button" onclick="setKingCounts(14, 6)" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs font-bold text-slate-200">20문제</button>
+                            <button type="button" onclick="setKingCounts(21, 9)" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs font-bold text-slate-200">30문제</button>
+                            <button type="button" onclick="setKingCounts(35, 15)" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs font-bold text-slate-200">50문제</button>
+                            <button type="button" onclick="setKingCounts(70, 30)" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs font-bold text-slate-200">100문제</button>
+                            <span class="w-px bg-slate-700 mx-1"></span>
+                            <button type="button" data-king-time="10" onclick="setKingTime(10)">10초</button>
+                            <button type="button" data-king-time="15" onclick="setKingTime(15)">15초</button>
+                            <button type="button" data-king-time="20" onclick="setKingTime(20)">20초</button>
+                            <button type="button" data-king-time="30" onclick="setKingTime(30)">30초</button>
+                            <button type="button" data-king-time="0" onclick="setKingTime(0)">제한 없음</button>
+                        </div>
+                    </div>
+
                     <div id="praise-type-section" class="hidden p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2.5">
                         <div class="flex items-center justify-between">
                             <span class="text-xs font-black text-amber-400 uppercase tracking-wider">2. 찬양 종류 선택</span>
@@ -793,7 +839,7 @@
                 label: '🏆 바이블 킹 (초등부)',
                 shortLabel: '🏆 바이블킹',
                 icon: '🏆',
-                desc: '초등부 하반기 본문 · 30문제 (OX 21 + 객관식 9) · 문제당 20초',
+                desc: '초등부 하반기 본문 · OX·객관식 개수와 시간을 정해서 출제',
                 prompt: '바이블 킹 퀴즈! 맞으면 O, 틀리면 X (객관식은 정답 번호)'
             },
             reaction: {
@@ -1636,7 +1682,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-11-kingmix';
+        const QUIZ_VER = '2026-12-mqtt-12-kingcount';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -2170,21 +2216,86 @@
             return catKey === 'movie' || catKey === 'king';
         }
         // 바이블 킹: 한 게임 30문제 중 OX 21 · 객관식 9 (정확히 70:30)
-        const KING_GAME_COUNT = 30, KING_MC_COUNT = 9, KING_TIME_LIMIT = 20; // 문제당 20초
+        // 바이블 킹 문제 수: 진행자가 OX·객관식 개수를 정함 (합계 최대 100, 이 컴퓨터에 기억)
+        const KING_MAX_TOTAL = 100, KING_DEFAULT_TIME = 20;
+        let kingCounts = (() => {
+            try { const v = JSON.parse(localStorage.getItem('king-counts')); if (v && v.ox >= 0 && v.mc >= 0) return Object.assign({ time: KING_DEFAULT_TIME }, v); } catch (e) {}
+            return { ox: 21, mc: 9, time: KING_DEFAULT_TIME };
+        })();
+        // 문제당 제한시간(초). 0이면 시간 제한 없음. 참가자 휴대폰은 진행자가 보낸 값을 씀
+        function clampKingTime(t) { t = Math.floor(Number(t) || 0); return t <= 0 ? 0 : Math.max(5, Math.min(300, t)); }
+        function kingTimeLimit() {
+            if (currentRole === 'player' && latestRoomData && latestRoomData.kingTime !== undefined) return clampKingTime(latestRoomData.kingTime);
+            return clampKingTime(kingCounts.time);
+        }
+        function kingTimeText(t) { return t > 0 ? `${t}초` : '시간 제한 없음'; }
+        function setKingTime(t) {
+            if (t === undefined) t = document.getElementById('king-time-input').value;
+            kingCounts.time = clampKingTime(t);
+            try { localStorage.setItem('king-counts', JSON.stringify(kingCounts)); } catch (e) {}
+            renderKingCounts();
+            updateStartButtonText();
+        }
+        function kingPoolSizes() {
+            const pool = (QUESTION_BANK.king || {}).easy || [];
+            const mc = pool.filter(q => q.kind === 'mc').length;
+            return { ox: pool.length - mc, mc };
+        }
+        function clampKingCounts(ox, mc) {
+            const max = kingPoolSizes();
+            ox = Math.max(0, Math.min(max.ox, Math.floor(Number(ox) || 0)));
+            mc = Math.max(0, Math.min(max.mc, Math.floor(Number(mc) || 0)));
+            if (ox + mc > KING_MAX_TOTAL) mc = Math.max(0, KING_MAX_TOTAL - ox);
+            if (ox + mc === 0) ox = 1;
+            return { ox, mc };
+        }
+        function setKingCounts(ox, mc) {
+            if (ox === undefined) {
+                ox = document.getElementById('king-ox-input').value;
+                mc = document.getElementById('king-mc-input').value;
+            }
+            kingCounts = Object.assign(clampKingCounts(ox, mc), { time: kingCounts.time });
+            try { localStorage.setItem('king-counts', JSON.stringify(kingCounts)); } catch (e) {}
+            renderKingCounts();
+            updateStartButtonText();
+        }
+        function kingStep(kind, d) {
+            const c = Object.assign({}, kingCounts);
+            c[kind] += d;
+            setKingCounts(c.ox, c.mc);
+        }
+        function renderKingCounts() {
+            const oxIn = document.getElementById('king-ox-input'), mcIn = document.getElementById('king-mc-input');
+            if (!oxIn) return;
+            kingCounts = Object.assign(clampKingCounts(kingCounts.ox, kingCounts.mc), { time: clampKingTime(kingCounts.time) });
+            oxIn.value = kingCounts.ox; mcIn.value = kingCounts.mc;
+            const tIn = document.getElementById('king-time-input');
+            if (tIn) tIn.value = kingCounts.time;
+            document.querySelectorAll('[data-king-time]').forEach(b => {
+                const on = Number(b.dataset.kingTime) === kingCounts.time;
+                b.className = 'px-2.5 py-1 rounded-lg text-xs font-bold border ' + (on ? 'bg-sky-500 text-slate-950 border-sky-400' : 'bg-slate-800 text-slate-200 border-slate-600');
+            });
+            const max = kingPoolSizes();
+            document.getElementById('king-ox-max').textContent = `최대 ${max.ox}개`;
+            document.getElementById('king-mc-max').textContent = `최대 ${max.mc}개`;
+            const t = kingCounts.ox + kingCounts.mc;
+            const pct = Math.round(kingCounts.ox / t * 100);
+            document.getElementById('king-count-desc').textContent = `총 ${t}문제 · OX ${pct}% · 객관식 ${100 - pct}% · ${kingTimeText(kingCounts.time)}`;
+        }
         function allMovieQuestions() {
             const bank = QUESTION_BANK.movie || {};
             return Object.values(bank).flat();
         }
         function gameQuestionCount(catKey, diffKey) {
             if (catKey === 'reaction') return RX_ROUNDS;
-            if (catKey === 'king') return Math.min(KING_GAME_COUNT, ((QUESTION_BANK.king || {}).easy || []).length);
+            if (catKey === 'king') { const c = clampKingCounts(kingCounts.ox, kingCounts.mc); return c.ox + c.mc; }
             if (isNoDifficultyCategory(catKey)) return Math.min(MOVIE_GAME_COUNT, allMovieQuestions().length);
             const pool = ((QUESTION_BANK[catKey] || {})[diffKey] || []).length;
             return Math.min(DIFFICULTY_CONFIG[diffKey].count, pool);
         }
         function diffLabelFor(catKey, diffKey) {
             if (catKey === 'reaction') return `${RX_ROUNDS}라운드`;
-            if (catKey === 'king') return `OX + 객관식 · ${KING_TIME_LIMIT}초`;
+            if (catKey === 'king') return `OX + 객관식 · ${kingTimeText(kingTimeLimit())}`;
             if (isNoDifficultyCategory(catKey)) return '📸 전체';
             return (DIFFICULTY_CONFIG[diffKey] || DIFFICULTY_CONFIG.easy).label;
         }
@@ -2224,11 +2335,10 @@
         function pickQuestionsForGame(catKey, diffKey) {
             if (catKey === 'king') {
                 const pool = (QUESTION_BANK.king || {}).easy || [];
-                const count = gameQuestionCount('king', 'easy');
+                const want = clampKingCounts(kingCounts.ox, kingCounts.mc);
                 const mcPool = pool.filter(q => q.kind === 'mc'), oxPool = pool.filter(q => q.kind !== 'mc');
-                const nMc = Math.min(mcPool.length, KING_MC_COUNT);
-                const mc = pickFreshQuestions(mcPool, nMc, 'king:mc');
-                const ox = pickFreshQuestions(oxPool, Math.min(oxPool.length, count - mc.length), 'king:ox');
+                const mc = want.mc ? pickFreshQuestions(mcPool, want.mc, 'king:mc') : [];
+                const ox = want.ox ? pickFreshQuestions(oxPool, want.ox, 'king:ox') : [];
                 // 객관식이 한쪽에 몰리지 않게 전체에 고르게 섞음 (구간마다 객관식 1문제씩, 구간 안 위치는 무작위)
                 const total = ox.length + mc.length, out = [];
                 const oxQ = shuffleArray(ox), mcQ = shuffleArray(mc);
@@ -2388,6 +2498,9 @@
             if (diffSection && isPraise) diffSection.classList.add('hidden');
             const praiseSection = document.getElementById('praise-type-section');
             if (praiseSection) praiseSection.classList.toggle('hidden', !isPraise);
+            const kingSection = document.getElementById('king-count-section');
+            if (kingSection) kingSection.classList.toggle('hidden', catKey !== 'king');
+            if (catKey === 'king') renderKingCounts();
             if (isPraise && !isPraiseType(selectedDifficulty)) selectDifficulty('ccm');
             if (!isPraise && isPraiseType(selectedDifficulty)) selectDifficulty('easy');
 
@@ -2431,7 +2544,7 @@
             const cfg = DIFFICULTY_CONFIG[diffKey];
             const count = gameQuestionCount(catKey, diffKey);
             if (catKey === 'reaction') return `${RX_ROUNDS}라운드 · 빨리 누른 순서대로 점수`;
-            if (catKey === 'king') return `${count}문제 (OX ${count - KING_MC_COUNT} · 객관식 ${KING_MC_COUNT}) · 문제당 ${KING_TIME_LIMIT}초 · 문제당 ${cfg.points}점`;
+            if (catKey === 'king') return `${count}문제 (OX ${kingCounts.ox} · 객관식 ${kingCounts.mc}) · ${kingTimeLimit() ? `문제당 ${kingTimeLimit()}초` : '시간 제한 없음'} · 문제당 ${cfg.points}점`;
             if (isChatCategory(catKey)) return `${count}문제 · 선착순 정답 ${cfg.points}점`;
             const time = cfg.timeLimit > 0 ? `문제당 ${cfg.timeLimit}초` : '제한시간 없음';
             const score = `문제당 ${cfg.points}점`;
@@ -3204,6 +3317,7 @@
 
             latestRoomData.category = selectedCategory;
             latestRoomData.difficulty = selectedDifficulty;
+            latestRoomData.kingTime = kingTimeLimit();
             latestRoomData.status = 'playing';
             latestRoomData.questions = gameQuestions;
             latestRoomData.roundWinners = {};
@@ -3904,7 +4018,7 @@
 
             // 난이도별 제한 시간 타이머
             const timerBox = document.getElementById('player-timer-box');
-            const timeLimit = selectedCategory === 'king' ? KING_TIME_LIMIT : (selectedCategory === 'bible' ? diffConfig.timeLimit : 0);
+            const timeLimit = selectedCategory === 'king' ? kingTimeLimit() : (selectedCategory === 'bible' ? diffConfig.timeLimit : 0);
             if (timeLimit > 0) {
                 timerBox.classList.remove('hidden');
                 questionTimeLeft = timeLimit;
