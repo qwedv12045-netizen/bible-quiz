@@ -137,7 +137,8 @@
             html.tv-host #host-movie-hint { font-size: 2rem; line-height: 1.35; font-weight: 900; color: #fff; }
             html.tv-host #host-movie-revealed { font-size: 2.2rem; }
             html.tv-host #host-movie-visual .verse-card p { font-size: 2.6rem; line-height: 1.5; }
-            html.tv-host #host-movie-visual svg.h-48 { height: 7rem; }
+            /* 인물 퀴즈 그림 카드: TV에서 크게 (남는 세로 공간을 채움) */
+            html.tv-host #host-movie-visual svg.h-48 { height: max(7rem, calc(100dvh - 32rem)); }
             html.tv-host body.host-live #host-live-scoreboard-list { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.5rem; max-height: 8.4rem; }
             html.tv-host body.host-live #host-live-scoreboard-list > div { padding: 0.4rem 0.7rem; gap: 0.5rem; border-width: 1px; }
             html.tv-host body.host-live #host-live-scoreboard-list > div > div:first-child > div:first-child { width: 2rem; height: 2rem; font-size: 0.9rem; border-radius: 0.6rem; }
