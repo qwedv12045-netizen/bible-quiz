@@ -110,6 +110,50 @@
         body.host-screen #fit-btn { display: flex; }
         /* TV·큰 모니터(가로로 넓은 화면): 양옆이 비지 않게 화면 높이에 맞춰 자동으로 크게 */
         body.tv-scale > header, body.tv-scale #app-container { zoom: var(--tv, 1); }
+        /* 누르기 게임 */
+        .buzz-overlay.hidden { display: none !important; }
+        .buzz-overlay { position: fixed; inset: 0; z-index: 45; color: #fff; overflow: hidden; }
+        .buzz-host { height: 100%; display: flex; flex-direction: column; padding: clamp(10px, 1.6vw, 28px); gap: clamp(8px, 1.2vw, 20px); }
+        .buzz-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .buzz-title { font-weight: 900; font-size: clamp(22px, 3vw, 52px); color: #fbbf24; white-space: nowrap; }
+        .buzz-chip { padding: .2em .8em; border-radius: 999px; background: #1e293b; border: 1px solid #334155; font-weight: 800; font-size: clamp(14px, 1.6vw, 26px); color: #e2e8f0; white-space: nowrap; }
+        .buzz-btn-sub { padding: .55em 1em; border-radius: 12px; background: #1e293b; border: 1px solid #475569; font-weight: 800; font-size: clamp(13px, 1.2vw, 20px); color: #cbd5e1; }
+        .buzz-body { flex: 1; min-height: 0; display: flex; gap: clamp(10px, 1.4vw, 24px); }
+        .buzz-stage { flex: 1.55; min-width: 0; border-radius: 28px; background: #111827; border: 2px solid #1f2937; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(10px, 2vh, 28px); padding: 2vh 2vw; text-align: center; }
+        .buzz-stage.is-go { background: #15803d; border-color: #4ade80; }
+        .buzz-stage.is-go .buzz-msg { color: #fff; }
+        .buzz-lights { display: flex; gap: clamp(10px, 2vw, 36px); padding: clamp(12px, 1.6vw, 26px) clamp(16px, 2.4vw, 40px); background: #020617; border-radius: 999px; }
+        .buzz-lights span { width: clamp(52px, min(9vw, 15vh), 170px); aspect-ratio: 1; border-radius: 50%; background: #1f2937; box-shadow: inset 0 -6px 12px rgba(0,0,0,.5); }
+        .buzz-lights span.on { background: #ef4444; box-shadow: 0 0 40px #ef4444, inset 0 -6px 12px rgba(0,0,0,.3); }
+        .buzz-lights.is-go span { background: #4ade80; box-shadow: 0 0 60px #4ade80, inset 0 -6px 12px rgba(0,0,0,.2); }
+        .buzz-msg { font-weight: 900; font-size: clamp(26px, min(4.6vw, 8vh), 110px); line-height: 1.15; }
+        .buzz-sub { color: #94a3b8; font-weight: 700; font-size: clamp(14px, min(1.7vw, 3vh), 34px); line-height: 1.45; }
+        .buzz-btn-main { padding: .45em 2.2em; border-radius: 20px; background: linear-gradient(#fbbf24, #f59e0b); color: #0f172a; font-weight: 900; font-size: clamp(22px, min(3vw, 5.5vh), 64px); box-shadow: 0 10px 30px rgba(245,158,11,.35); }
+        .buzz-btn-main:disabled { opacity: .35; }
+        .buzz-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: clamp(10px, 1.4vw, 24px); }
+        .buzz-panel { flex: 1.4; min-height: 0; border-radius: 24px; background: #111827; border: 2px solid #1f2937; padding: clamp(10px, 1.2vw, 22px); display: flex; flex-direction: column; overflow: hidden; }
+        .buzz-panel + .buzz-panel { flex: 1; }
+        .buzz-panel-title { font-weight: 900; color: #fbbf24; font-size: clamp(16px, min(1.7vw, 3vh), 32px); margin-bottom: .4em; }
+        .buzz-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .3em; font-size: clamp(16px, min(2vw, 3.6vh), 40px); overflow: hidden; }
+        .buzz-list-sm { font-size: clamp(14px, min(1.5vw, 2.8vh), 30px); }
+        .buzz-list li { display: flex; align-items: center; gap: .5em; padding: .25em .5em; border-radius: 12px; background: #1e293b; font-weight: 800; }
+        .buzz-list li .r { width: 2.1em; text-align: center; flex-shrink: 0; }
+        .buzz-list li .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .buzz-list li .t { color: #fde68a; font-variant-numeric: tabular-nums; }
+        .buzz-list li.first { background: #854d0e; }
+        .buzz-list li.fs { background: #3f1d2b; color: #fda4af; }
+        .buzz-list li.fs .t { color: #fda4af; }
+        @media (max-aspect-ratio: 1/1) { .buzz-body { flex-direction: column; } }
+        .buzz-player { display: flex; flex-direction: column; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+        .buzz-pad { flex: 1; margin: 14px; border-radius: 32px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; padding: 20px; background: #1e293b; border: 3px solid #334155; transition: background .08s, transform .06s; }
+        .buzz-pad.armed { background: #b45309; border-color: #fbbf24; }
+        .buzz-pad.armed:active { transform: scale(.98); }
+        .buzz-pad.pressed { background: #15803d; border-color: #4ade80; }
+        .buzz-pad.fs { background: #9f1239; border-color: #fb7185; }
+        .buzz-pad-icon { font-size: 64px; line-height: 1; }
+        .buzz-pad-main { font-size: clamp(30px, 10vw, 64px); font-weight: 900; line-height: 1.15; }
+        .buzz-pad-sub { font-size: clamp(16px, 4.6vw, 24px); font-weight: 700; color: rgba(255,255,255,.85); line-height: 1.4; }
+        .buzz-pad-foot { text-align: center; padding: 0 0 18px; color: #94a3b8; font-weight: 800; font-size: 16px; }
         /* 찬양 퀴즈 이퀄라이저 */
         .praise-eq { display: flex; justify-content: center; align-items: flex-end; gap: 6px; height: 56px; }
         .praise-eq span { width: 9px; height: 12px; border-radius: 4px; background: linear-gradient(#fbbf24, #f59e0b); opacity: .45; }
@@ -384,6 +428,9 @@
                             퀴즈 시작하기 (✝️ 성경 · 🌱 쉬움 · 25문제)
                         </button>
                     </div>
+                    <button type="button" onclick="startBuzzer()" class="w-full py-3 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border-2 border-emerald-500/60 text-emerald-200 font-black text-base flex items-center justify-center gap-2">
+                        <span class="text-xl">⚡</span><span>누르기 게임 (시험용) · 초록불 켜지면 폰 빨리 누르기</span>
+                    </button>
                 </div>
             </div>
         </section>
@@ -606,6 +653,51 @@
     </main>
 
     <!-- 참가자 휴대폰: 정답 공개 시 화면 가득 크게 -->
+    <!-- 누르기 게임: 진행자(TV) 화면 -->
+    <section id="view-host-buzzer" class="hidden buzz-overlay" style="background:#0b1120;">
+        <div class="buzz-host">
+            <div class="buzz-top">
+                <div class="flex items-center gap-3 min-w-0">
+                    <span class="buzz-title">⚡ 누르기 게임</span>
+                    <span id="buzz-round-label" class="buzz-chip">준비</span>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <div class="text-right leading-tight"><div class="text-slate-400" style="font-size:clamp(11px,1.1vw,16px)">입장 코드</div><div id="buzz-room-code" class="font-black text-white" style="font-size:clamp(18px,2.2vw,34px);letter-spacing:.12em">----</div></div>
+                    <div id="buzz-mini-qr" class="bg-white rounded-lg p-1" style="width:clamp(56px,6vw,96px);height:clamp(56px,6vw,96px)"></div>
+                    <button type="button" onclick="buzzerToLobby()" class="buzz-btn-sub">대기실로</button>
+                </div>
+            </div>
+            <div class="buzz-body">
+                <div id="buzz-stage" class="buzz-stage">
+                    <div id="buzz-lights" class="buzz-lights"><span></span><span></span><span></span><span></span><span></span></div>
+                    <div id="buzz-msg" class="buzz-msg">시작 버튼을 누르면 불이 하나씩 켜져요</div>
+                    <div id="buzz-sub" class="buzz-sub">빨간불 5개가 켜진 뒤 <b style="color:#4ade80">초록불</b>로 바뀌는 순간 휴대폰을 누르세요!<br>초록불 전에 누르면 부정출발</div>
+                    <button id="buzz-start-btn" type="button" onclick="buzzerArm()" class="buzz-btn-main">▶ 시작</button>
+                </div>
+                <div class="buzz-side">
+                    <div class="buzz-panel">
+                        <div class="buzz-panel-title">이번 판 순위 <span id="buzz-count" class="text-slate-400 font-bold"></span></div>
+                        <ol id="buzz-rank" class="buzz-list"></ol>
+                    </div>
+                    <div class="buzz-panel">
+                        <div class="buzz-panel-title">누적 점수 <span class="text-slate-400 font-bold" style="font-size:.75em">1등 3점 · 2등 2점 · 3등 1점</span></div>
+                        <ol id="buzz-total" class="buzz-list buzz-list-sm"></ol>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 누르기 게임: 참가자 휴대폰 화면 (화면 아무 곳이나 누르면 됨) -->
+    <section id="view-player-buzzer" class="hidden buzz-overlay buzz-player" style="background:#0f172a;">
+        <div id="buzz-pad" class="buzz-pad">
+            <div id="buzz-pad-icon" class="buzz-pad-icon">⏳</div>
+            <div id="buzz-pad-main" class="buzz-pad-main">잠시만요</div>
+            <div id="buzz-pad-sub" class="buzz-pad-sub">진행자가 시작하면 TV에 불이 켜져요</div>
+        </div>
+        <div class="buzz-pad-foot"><span id="buzz-pad-name"></span> · <span id="buzz-pad-total">0점</span></div>
+    </section>
+
     <div id="answer-overlay" onclick="hideAnswerOverlay()" class="hidden fixed inset-0 z-40 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-5">
         <div class="w-full max-w-md rounded-3xl bg-slate-900 border-4 border-amber-400 shadow-2xl px-6 py-8 text-center space-y-4">
             <p id="answer-overlay-head" class="text-2xl font-black text-amber-300 break-keep">📢 정답 공개!</p>
@@ -1488,7 +1580,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-7-again';
+        const QUIZ_VER = '2026-12-mqtt-8-buzzer';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -1944,7 +2036,9 @@
                 'view-player-quiz',
                 'view-player-submitted',
                 'view-host-scoreboard',
-                'view-results'
+                'view-results',
+                'view-host-buzzer',
+                'view-player-buzzer'
             ];
             views.forEach(v => {
                 const el = document.getElementById(v);
@@ -2009,9 +2103,254 @@
             if (h * z > window.innerHeight * 0.97 || h * z < window.innerHeight * 0.80) updateTvScale();
         }, 1500);
 
+        // ===================== 누르기 게임 (시험용) =====================
+        // 진행자 TV에 빨간불 5개가 하나씩 켜지고, 무작위 시간 뒤 초록불로 바뀌면 참가자가 휴대폰을 누름.
+        // 공정하게 재기 위해: 휴대폰이 진행자 컴퓨터와 시계를 맞춘 뒤(왕복 시간 측정), 누른 순간을 진행자 시계로 바꿔 보냄.
+        // → 인터넷이 느린 폰이라도 늦게 도착한 만큼 손해 보지 않음.
+        const BUZZ_LIGHT_GAP = 700, BUZZ_LEAD = 800, BUZZ_WAIT_AFTER_GO = 6000;
+        let buzzHostTimers = [];
+        let buzzMyPress = null;          // 참가자: { round, ms, fs }
+        let buzzClock = { offset: 0, rtt: Infinity, synced: false };
+        let buzzPingWait = {};
+        let buzzSyncRound = -1;
+
+        function buzzClearHostTimers() { buzzHostTimers.forEach(clearTimeout); buzzHostTimers = []; }
+        function buzzFmt(ms) { return (Math.max(0, ms) / 1000).toFixed(3) + '초'; }
+        function buzzMedal(i) { return ['🥇', '🥈', '🥉'][i] || (i + 1) + '등'; }
+        function buzzRanking(buzz) {
+            const pr = (buzz && buzz.presses) || {};
+            const ok = Object.keys(pr).filter(id => !pr[id].fs).sort((a, b) => pr[a].ms - pr[b].ms);
+            const fs = Object.keys(pr).filter(id => pr[id].fs);
+            return { ok, fs };
+        }
+        function buzzName(id) {
+            const p = latestRoomData && latestRoomData.players && latestRoomData.players[id];
+            return p ? p.name : '(나감)';
+        }
+
+        // ---------- 진행자 ----------
+        function startBuzzer() {
+            if (currentRole !== 'host' || !latestRoomData) return;
+            buzzClearHostTimers();
+            latestRoomData.status = 'buzzer';
+            latestRoomData.questions = [];
+            latestRoomData.buzz = { round: 0, phase: 'idle', armedAt: 0, goAt: 0, presses: {}, totals: {} };
+            document.getElementById('buzz-room-code').textContent = currentRoomCode || '----';
+            const qr = document.getElementById('buzz-mini-qr');
+            qr.innerHTML = '';
+            try { drawQR(qr, getJoinUrl(currentRoomCode), 120); } catch (e) {}
+            switchView('view-host-buzzer');
+            renderHostBuzzer();
+            broadcastRoomState();
+        }
+
+        function buzzerToLobby() {
+            if (currentRole !== 'host' || !latestRoomData) return;
+            buzzClearHostTimers();
+            latestRoomData.status = 'lobby';
+            delete latestRoomData.buzz;
+            renderHostLobbyPlayers(latestRoomData.players);
+            switchView('view-host-lobby');
+            updateStartButtonText();
+            broadcastRoomState();
+        }
+
+        function buzzerArm() {
+            const buzz = latestRoomData && latestRoomData.buzz;
+            if (currentRole !== 'host' || !buzz || buzz.phase === 'armed') return;
+            buzzClearHostTimers();
+            const now = Date.now();
+            buzz.round += 1;
+            buzz.phase = 'armed';
+            buzz.presses = {};
+            buzz.armedAt = now + BUZZ_LEAD;
+            // 마지막 빨간불 뒤 0.7~3.2초 사이 무작위로 초록불 (외워서 누를 수 없게)
+            buzz.goAt = buzz.armedAt + BUZZ_LIGHT_GAP * 4 + 700 + Math.floor(Math.random() * 2500);
+            broadcastRoomState();
+            renderHostBuzzer();
+            const at = (t, fn) => buzzHostTimers.push(setTimeout(fn, Math.max(0, t - Date.now())));
+            for (let i = 0; i < 5; i++) at(buzz.armedAt + i * BUZZ_LIGHT_GAP, () => renderHostBuzzer());
+            at(buzz.goAt, () => renderHostBuzzer());
+            at(buzz.goAt + BUZZ_WAIT_AFTER_GO, () => buzzFinishRound());
+            // 테스트 참가자(봇)
+            Object.keys(latestRoomData.players).forEach(id => {
+                if (!latestRoomData.players[id].isBot) return;
+                const t = Math.random() < 0.12 ? buzz.goAt - 200 - Math.random() * 600 : buzz.goAt + 170 + Math.random() * 380;
+                at(t, () => buzzRecordPress(id, buzz.round, t));
+            });
+        }
+
+        function buzzRecordPress(pId, round, hostTime) {
+            const buzz = latestRoomData && latestRoomData.buzz;
+            if (!buzz || buzz.phase !== 'armed' || round !== buzz.round || buzz.presses[pId]) return;
+            const t = Number(hostTime);
+            if (!isFinite(t)) return;
+            const ms = Math.round(t - buzz.goAt);
+            if (ms > BUZZ_WAIT_AFTER_GO) return;
+            buzz.presses[pId] = { ms, fs: ms < 0 };
+            // 접속 중인 사람이 모두 눌렀으면 바로 끝냄
+            const active = Object.keys(latestRoomData.players).filter(id => latestRoomData.players[id].connected !== false || latestRoomData.players[id].isBot);
+            if (Date.now() >= buzz.goAt && active.every(id => buzz.presses[id])) {
+                buzzFinishRound();
+                return;
+            }
+            renderHostBuzzer();
+            broadcastRoomState();
+        }
+
+        function buzzFinishRound() {
+            const buzz = latestRoomData && latestRoomData.buzz;
+            if (!buzz || buzz.phase !== 'armed') return;
+            buzzClearHostTimers();
+            buzz.phase = 'done';
+            const { ok } = buzzRanking(buzz);
+            ok.slice(0, 3).forEach((id, i) => { buzz.totals[id] = (buzz.totals[id] || 0) + (3 - i); });
+            renderHostBuzzer();
+            broadcastRoomState();
+        }
+
+        function renderHostBuzzer() {
+            const buzz = latestRoomData && latestRoomData.buzz;
+            if (!buzz) return;
+            const now = Date.now();
+            const stage = document.getElementById('buzz-stage');
+            const lights = document.getElementById('buzz-lights');
+            const msg = document.getElementById('buzz-msg'), sub = document.getElementById('buzz-sub');
+            const btn = document.getElementById('buzz-start-btn');
+            const go = buzz.phase === 'armed' && now >= buzz.goAt;
+            const lit = buzz.phase === 'armed' ? Math.max(0, Math.min(5, Math.floor((now - buzz.armedAt) / BUZZ_LIGHT_GAP) + 1)) : 0;
+            [...lights.children].forEach((el, i) => el.classList.toggle('on', !go && i < lit));
+            lights.classList.toggle('is-go', go || buzz.phase === 'done');
+            stage.classList.toggle('is-go', go);
+            document.getElementById('buzz-round-label').textContent = buzz.round ? `${buzz.round}판` : '준비';
+            const { ok, fs } = buzzRanking(buzz);
+            if (buzz.phase === 'idle') {
+                lights.classList.remove('is-go');
+                msg.textContent = '시작 버튼을 누르면 불이 하나씩 켜져요';
+                sub.innerHTML = '빨간불 5개가 켜진 뒤 <b style="color:#4ade80">초록불</b>로 바뀌는 순간 휴대폰을 누르세요!<br>초록불 전에 누르면 부정출발';
+            } else if (buzz.phase === 'armed' && !go) {
+                msg.textContent = '준비…';
+                sub.innerHTML = '<b style="color:#4ade80">초록불</b>이 켜지면 휴대폰 누르기!';
+            } else if (go) {
+                msg.textContent = '지금 누르세요!';
+                sub.textContent = ok.length ? `${ok.length}명 눌렀어요` : '';
+            } else {
+                msg.textContent = ok.length ? `${buzzMedal(0)} ${buzzName(ok[0])}  ${buzzFmt(buzz.presses[ok[0]].ms)}` : '아무도 못 눌렀어요';
+                sub.textContent = '다음 판을 하려면 ▶ 다음 판';
+            }
+            btn.disabled = buzz.phase === 'armed';
+            btn.style.visibility = buzz.phase === 'armed' ? 'hidden' : '';
+            btn.textContent = buzz.phase === 'armed' ? '진행 중…' : (buzz.round ? '▶ 다음 판' : '▶ 시작');
+
+            const players = latestRoomData.players || {};
+            const total = Object.keys(players).length;
+            document.getElementById('buzz-count').textContent = `${ok.length + fs.length} / ${total}명`;
+            const rows = ok.map((id, i) => `<li class="${i === 0 ? 'first' : ''}"><span class="r">${buzzMedal(i)}</span><span class="n">${escapeHtml(buzzName(id))}</span><span class="t">${buzzFmt(buzz.presses[id].ms)}</span></li>`)
+                .concat(fs.map(id => `<li class="fs"><span class="r">🚫</span><span class="n">${escapeHtml(buzzName(id))}</span><span class="t">부정출발</span></li>`));
+            document.getElementById('buzz-rank').innerHTML = rows.join('') ||
+                `<li style="background:transparent;color:#64748b">${buzz.phase === 'armed' ? '누른 사람이 여기 순서대로 떠요' : (total ? `참가자 ${total}명 대기 중` : 'QR을 찍고 입장하세요')}</li>`;
+            const tot = Object.keys(buzz.totals).filter(id => buzz.totals[id] > 0).sort((a, b) => buzz.totals[b] - buzz.totals[a]);
+            document.getElementById('buzz-total').innerHTML = tot.map((id, i) =>
+                `<li><span class="r">${i + 1}</span><span class="n">${escapeHtml(buzzName(id))}</span><span class="t">${buzz.totals[id]}점</span></li>`).join('') ||
+                '<li style="background:transparent;color:#64748b">아직 없음</li>';
+        }
+
+        // ---------- 참가자 ----------
+        function buzzSyncClock() {
+            if (!hostConn || !hostConn.open) return;
+            const batch = Date.now().toString(36);
+            let best = null, n = 0;
+            const one = () => {
+                if (n >= 4 || !hostConn || !hostConn.open) return;
+                const k = batch + '-' + (n++);
+                const t0 = Date.now();
+                buzzPingWait[k] = (h) => {
+                    const t1 = Date.now(), rtt = t1 - t0;
+                    const off = h - (t0 + rtt / 2);
+                    if (!best || rtt < best.rtt) best = { rtt, offset: off };
+                    // 이번 측정이 지난번보다 나쁘지 않으면 바로 적용
+                    if (!buzzClock.synced || best.rtt <= buzzClock.rtt * 1.5 + 30) {
+                        buzzClock = { offset: best.offset, rtt: best.rtt, synced: true };
+                    }
+                    one();
+                };
+                try { hostConn.send({ type: 'BUZZ_PING', k, t0 }); } catch (e) {}
+                setTimeout(() => { if (buzzPingWait[k]) { delete buzzPingWait[k]; one(); } }, 2500);
+            };
+            one();
+        }
+
+        function playerBuzzUpdate(prevStatus) {
+            const buzz = latestRoomData.buzz || {};
+            if (prevStatus !== 'buzzer') {
+                buzzMyPress = null;
+                buzzClock.rtt = Infinity; // 새로 맞춤
+                buzzSyncClock();
+                switchView('view-player-buzzer');
+            }
+            if (buzz.phase === 'armed' && buzzSyncRound !== buzz.round) {
+                buzzSyncRound = buzz.round;
+                buzzClock.rtt = buzzClock.synced ? buzzClock.rtt * 2 : Infinity; // 판마다 다시 확인
+                buzzSyncClock();
+            }
+            renderPlayerBuzzer();
+        }
+
+        function buzzPlayerPress(e) {
+            if (e) e.preventDefault();
+            const buzz = latestRoomData && latestRoomData.buzz;
+            if (currentRole !== 'player' || !buzz || buzz.phase !== 'armed') return;
+            if (buzzMyPress && buzzMyPress.round === buzz.round) return;
+            const t = Date.now() + buzzClock.offset;
+            const ms = Math.round(t - buzz.goAt);
+            buzzMyPress = { round: buzz.round, ms, fs: ms < 0 };
+            try { navigator.vibrate && navigator.vibrate(ms < 0 ? [60, 40, 60] : 40); } catch (err) {}
+            if (hostConn && hostConn.open) {
+                try { hostConn.send({ type: 'BUZZ_PRESS', round: buzz.round, t }); } catch (err) {}
+            }
+            renderPlayerBuzzer();
+        }
+
+        function renderPlayerBuzzer() {
+            const buzz = (latestRoomData && latestRoomData.buzz) || { phase: 'idle', presses: {}, totals: {} };
+            const pad = document.getElementById('buzz-pad');
+            const set = (cls, icon, main, sub) => {
+                pad.className = 'buzz-pad' + (cls ? ' ' + cls : '');
+                document.getElementById('buzz-pad-icon').textContent = icon;
+                document.getElementById('buzz-pad-main').textContent = main;
+                document.getElementById('buzz-pad-sub').textContent = sub;
+            };
+            const mine = (buzz.presses || {})[playerId];
+            const local = buzzMyPress && buzzMyPress.round === buzz.round ? buzzMyPress : null;
+            const press = mine || local;
+            const { ok } = buzzRanking(buzz);
+            const rank = ok.indexOf(playerId);
+            if (buzz.phase === 'idle') {
+                set('', '⏳', '준비하세요', '진행자가 시작하면 TV에 불이 켜져요. 이 화면 아무 곳이나 누르면 돼요');
+            } else if (press && press.fs) {
+                set('fs', '🚫', '부정출발!', '초록불이 켜지기 전에 눌렀어요');
+            } else if (press) {
+                const head = rank >= 0 ? `${buzzMedal(rank)}${rank < 3 ? ' ' + (rank + 1) + '등' : ''}` : '';
+                set('pressed', '⚡', buzzFmt(press.ms), rank >= 0 ? `${head} · ${buzz.phase === 'done' ? '이번 판 끝' : '다른 사람 기다리는 중'}` : '눌렀어요! 순위 확인 중…');
+            } else if (buzz.phase === 'armed') {
+                set('armed', '👀', 'TV를 보세요!', '초록불이 켜지는 순간 여기를 누르세요');
+            } else {
+                set('', '😅', '이번 판은 못 눌렀어요', '다음 판에 다시 도전!');
+            }
+            document.getElementById('buzz-pad-name').textContent = playerName || '';
+            document.getElementById('buzz-pad-total').textContent = `누적 ${(buzz.totals || {})[playerId] || 0}점`;
+        }
+        document.addEventListener('DOMContentLoaded', () => {
+            const pad = document.getElementById('buzz-pad');
+            if (pad) pad.addEventListener('pointerdown', buzzPlayerPress);
+        });
+        // ===================== 누르기 게임 끝 =====================
+
         function resetToHome(keepSession) {
             leavingIntentionally = true;
             clearInterval(questionTimerInterval);
+            buzzClearHostTimers();
+            buzzMyPress = null;
             clearTimeout(joinTimeout);
             clearTimeout(reconnectTimer);
             if (currentRole === 'host') {
@@ -2437,7 +2776,9 @@
 
         function refreshHostViews() {
             if (!latestRoomData) return;
-            if (latestRoomData.status === 'lobby') {
+            if (latestRoomData.status === 'buzzer') {
+                renderHostBuzzer();
+            } else if (latestRoomData.status === 'lobby') {
                 renderHostLobbyPlayers(latestRoomData.players);
             } else if (latestRoomData.status === 'playing') {
                 renderHostScoreboard();
@@ -2630,6 +2971,10 @@
                 checkAllPlayersFinished();
             } else if (msg.type === 'MOVIE_CHAT') {
                 processMovieChatFromPlayer(pId, latestRoomData.players[pId].name, msg.text);
+            } else if (msg.type === 'BUZZ_PING') {
+                try { conn.send({ type: 'BUZZ_PONG', k: String(msg.k || ''), h: Date.now() }); } catch (e) {}
+            } else if (msg.type === 'BUZZ_PRESS') {
+                if (latestRoomData.status === 'buzzer') buzzRecordPress(pId, msg.round, msg.t);
             }
         }
 
@@ -3261,6 +3606,12 @@
                 return;
             }
 
+            if (msg.type === 'BUZZ_PONG') {
+                const f = buzzPingWait[msg.k];
+                if (f) { delete buzzPingWait[msg.k]; f(Number(msg.h)); }
+                return;
+            }
+
             if (msg.type === 'MOVIE_ROUND_UPDATE') {
                 movieCurrentIndex = msg.movieCurrentIndex;
                 movieAnswerRevealedIndex = typeof msg.movieAnswerRevealedIndex === 'number' ? msg.movieAnswerRevealedIndex : -1;
@@ -3283,7 +3634,11 @@
                 const lobbyCatBadge = document.getElementById('player-lobby-cat-badge');
                 if (lobbyCatBadge) lobbyCatBadge.textContent = catConfig.label;
 
-                if (latestRoomData.status === 'playing' && prevStatus !== 'playing') {
+                if (latestRoomData.status === 'buzzer') {
+                    clearInterval(questionTimerInterval);
+                    hideAnswerOverlay();
+                    playerBuzzUpdate(prevStatus);
+                } else if (latestRoomData.status === 'playing' && prevStatus !== 'playing') {
                     activeQuestions = latestRoomData.questions || [];
                     const chat = isChatCategory(selectedCategory);
                     const me = (latestRoomData.players || {})[playerId];
