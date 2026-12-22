@@ -383,6 +383,9 @@
                         <button id="btn-start-game" onclick="startGame()" class="flex-1 py-4 rounded-xl btn-gold text-slate-950 font-black text-lg shadow-lg">
                             퀴즈 시작하기 (✝️ 성경 · 🌱 쉬움 · 25문제)
                         </button>
+                        <button onclick="reactOpen()" class="sm:w-56 py-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-lg shadow-lg" title="화면에 불이 들어오면 휴대폰을 빨리 누르는 게임">
+                            ⚡ 누르기 게임
+                        </button>
                     </div>
                 </div>
             </div>
@@ -614,6 +617,26 @@
             <p id="answer-overlay-team" class="hidden text-xl font-black text-emerald-300 break-keep"></p>
             <p class="pt-2 text-xs text-slate-500">화면을 누르면 닫혀요</p>
         </div>
+    </div>
+
+
+    <!-- ⚡ 누르기 게임: 진행자(TV) 화면 -->
+    <div id="react-host" class="hidden fixed inset-0 z-[60] flex flex-col text-white transition-colors duration-75" style="background:#0f172a">
+        <div class="flex items-center justify-between gap-3 px-[2vw] py-[1.5vh]">
+            <div class="font-black" style="font-size:clamp(18px,2.2vw,44px)">⚡ 누르기 게임 <span id="react-host-round" class="text-amber-300"></span></div>
+            <div class="flex gap-2">
+                <button onclick="reactShowFinal()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black" style="font-size:clamp(13px,1.1vw,22px)">🏆 최종 순위</button>
+                <button onclick="reactClose()" class="px-4 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-600 font-bold" style="font-size:clamp(13px,1.1vw,22px)">✕ 대기실로</button>
+            </div>
+        </div>
+        <div id="react-host-body" class="flex-1 min-h-0 flex flex-col items-center justify-center px-[3vw] pb-[3vh] text-center"></div>
+    </div>
+
+    <!-- ⚡ 누르기 게임: 참가자 휴대폰 (화면 전체가 버튼) -->
+    <div id="react-player" class="hidden fixed inset-0 z-[60] flex flex-col items-center justify-center text-center text-white select-none p-6" style="background:#0f172a; touch-action:manipulation; -webkit-user-select:none; -webkit-touch-callout:none">
+        <p id="react-player-top" class="text-lg font-bold opacity-80"></p>
+        <p id="react-player-big" class="mt-4 text-6xl font-black leading-tight break-keep"></p>
+        <p id="react-player-sub" class="mt-5 text-xl font-bold opacity-90 break-keep"></p>
     </div>
 
     <!-- 커스텀 알림 토스트 (alert 대체) -->
@@ -1488,7 +1511,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-7-again';
+        const QUIZ_VER = '2026-12-mqtt-8-react';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -2009,9 +2032,301 @@
             if (h * z > window.innerHeight * 0.97 || h * z < window.innerHeight * 0.80) updateTvScale();
         }, 1500);
 
+        // ==========================================
+        // ⚡ 누르기 게임 (반응 속도)
+        // 진행자 화면과 참가자 휴대폰이 동시에 초록색으로 바뀌면 휴대폰을 누름.
+        // 각 휴대폰이 "초록색을 받은 순간부터 누른 순간까지"를 직접 재서 보내므로
+        // 와이파이·데이터 속도가 달라도 공정하게 순위가 정해짐.
+        // ==========================================
+        const REACT_POINTS = [100, 70, 50, 30];   // 1~4등, 그 밖에 누른 사람은 10점
+        const REACT_TIMEOUT_MS = 5000;            // 초록색 뒤 이 시간 안에 안 누르면 놓침
+        const react = { open: false, round: 0, phase: 'idle', taps: {}, scores: {}, timers: [], last: null, results: [] };
+
+        function reactClearTimers() { react.timers.forEach(t => clearTimeout(t)); react.timers = []; }
+        function reactName(pId) { const p = latestRoomData && latestRoomData.players[pId]; return p ? p.name : '참가자'; }
+        function reactSecs(ms) { return (ms / 1000).toFixed(3) + '초'; }
+        function reactSend(payload) { react.last = payload; broadcastCustomPayload(payload); }
+        function reactTotals() {
+            return Object.keys(latestRoomData.players || {})
+                .map(id => ({ id, name: reactName(id), score: react.scores[id] || 0 }))
+                .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+        }
+
+        function reactOpen() {
+            if (!latestRoomData || Object.keys(latestRoomData.players || {}).length === 0) {
+                showToast('참가자가 1명 이상 들어와야 시작할 수 있어요!');
+                return;
+            }
+            reactClearTimers();
+            Object.assign(react, { open: true, round: 0, phase: 'idle', taps: {}, scores: {}, results: [] });
+            document.getElementById('react-host').classList.remove('hidden');
+            reactRenderHost();
+            reactSend({ type: 'REACT', phase: 'idle', round: 0 });
+        }
+
+        function reactClose() {
+            reactClearTimers();
+            react.open = false; react.phase = 'idle';
+            document.getElementById('react-host').classList.add('hidden');
+            reactSend({ type: 'REACT', phase: 'closed' });
+            react.last = null;
+        }
+
+        function reactStartRound() {
+            if (!react.open || react.phase === 'wait' || react.phase === 'go') return;
+            reactClearTimers();
+            react.round++; react.phase = 'wait'; react.taps = {};
+            reactRenderHost();
+            reactSend({ type: 'REACT', phase: 'wait', round: react.round });
+            // 테스트 참가자: 가끔 부정출발
+            Object.entries(latestRoomData.players).forEach(([id, p]) => {
+                if (p.isBot && Math.random() < 0.1) react.timers.push(setTimeout(() => reactTap(id, { round: react.round, early: true }), 600 + Math.random() * 1200));
+            });
+            const delay = 2000 + Math.random() * 3500; // 2~5.5초 뒤 랜덤하게 불이 들어옴
+            react.timers.push(setTimeout(reactGo, delay));
+        }
+
+        function reactGo() {
+            if (!react.open || react.phase !== 'wait') return;
+            react.phase = 'go';
+            reactRenderHost();
+            reactSend({ type: 'REACT', phase: 'go', round: react.round });
+            Object.entries(latestRoomData.players).forEach(([id, p]) => {
+                if (p.isBot) react.timers.push(setTimeout(() => reactTap(id, { round: react.round, ms: Math.round(180 + Math.random() * 380) }), 250 + Math.random() * 500));
+            });
+            react.timers.push(setTimeout(reactFinishRound, REACT_TIMEOUT_MS + 800));
+        }
+
+        function reactTap(pId, msg) {
+            if (!react.open || !latestRoomData.players[pId]) return;
+            if (Number(msg.round) !== react.round || react.taps[pId]) return;
+            if (react.phase !== 'wait' && react.phase !== 'go') return;
+            if (msg.early || react.phase === 'wait') {
+                react.taps[pId] = { early: true };
+            } else {
+                const ms = Number(msg.ms);
+                if (!isFinite(ms) || ms < 0 || ms > REACT_TIMEOUT_MS) return;
+                react.taps[pId] = { ms: Math.round(ms) };
+            }
+            reactRenderHost();
+            // 들어와 있는 사람이 모두 눌렀으면 바로 결과
+            const ids = Object.keys(latestRoomData.players).filter(id => latestRoomData.players[id].connected !== false || latestRoomData.players[id].isBot);
+            if (react.phase === 'go' && ids.every(id => react.taps[id])) {
+                reactClearTimers();
+                react.timers.push(setTimeout(reactFinishRound, 400));
+            }
+        }
+
+        function reactFinishRound() {
+            if (!react.open || react.phase !== 'go') return;
+            reactClearTimers();
+            react.phase = 'result';
+            const ranked = Object.entries(react.taps).filter(([, t]) => !t.early)
+                .sort((a, b) => a[1].ms - b[1].ms)
+                .map(([id, t], i) => ({ id, name: reactName(id), ms: t.ms, rank: i + 1, pts: REACT_POINTS[i] || 10 }));
+            ranked.forEach(r => { react.scores[r.id] = (react.scores[r.id] || 0) + r.pts; });
+            const early = Object.entries(react.taps).filter(([, t]) => t.early).map(([id]) => ({ id, name: reactName(id) }));
+            const missed = Object.keys(latestRoomData.players).filter(id => !react.taps[id]).map(id => ({ id, name: reactName(id) }));
+            react.results = { ranked, early, missed };
+            reactRenderHost();
+            reactSend({
+                type: 'REACT', phase: 'result', round: react.round,
+                ranked: ranked.map(r => ({ id: r.id, name: r.name, ms: r.ms, rank: r.rank, pts: r.pts })),
+                early: early.map(e => e.id), total: Object.keys(latestRoomData.players).length,
+                totals: reactTotals()
+            });
+        }
+
+        function reactShowFinal() {
+            if (!react.open) return;
+            reactClearTimers();
+            react.phase = 'final';
+            reactRenderHost();
+            reactSend({ type: 'REACT', phase: 'final', round: react.round, totals: reactTotals() });
+            try { confetti({ particleCount: 160, spread: 90, origin: { y: 0.6 } }); } catch (e) {}
+        }
+
+        function reactRenderHost() {
+            const box = document.getElementById('react-host');
+            const body = document.getElementById('react-host-body');
+            document.getElementById('react-host-round').textContent = react.round ? `· ${react.round}라운드` : '';
+            const big = 'font-size:clamp(40px,9vw,200px)';
+            const mid = 'font-size:clamp(18px,2.4vw,52px)';
+            const btn = `<button onclick="reactStartRound()" class="mt-[4vh] px-[4vw] py-[2.2vh] rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black shadow-2xl" style="${mid}">`;
+            const players = Object.keys(latestRoomData.players || {}).length;
+            const tapped = Object.keys(react.taps).length;
+            if (react.phase === 'idle') {
+                box.style.background = '#0f172a';
+                body.innerHTML = `<div class="font-black" style="${big}">⚡ 누르기 게임</div>
+                    <div class="mt-[3vh] font-bold text-slate-200 leading-relaxed" style="${mid}">화면이 <span class="text-red-400">빨간색</span>일 때는 기다리고<br><span class="text-green-400">초록색</span>으로 바뀌는 순간 휴대폰을 누르세요!</div>
+                    <div class="mt-[2vh] text-slate-400 font-bold" style="font-size:clamp(14px,1.5vw,30px)">미리 누르면 부정출발 · 1등 100점, 2등 70점, 3등 50점, 4등 30점, 그 밖에 10점</div>
+                    ${btn}▶ 1라운드 시작 <span class="opacity-60 text-[0.6em]">(스페이스바)</span></button>`;
+            } else if (react.phase === 'wait') {
+                box.style.background = '#991b1b';
+                body.innerHTML = `<div class="font-black" style="${big}">준비…</div>
+                    <div class="mt-[3vh] font-bold" style="${mid}">초록색이 되면 누르세요! 아직 누르면 안 돼요</div>
+                    <div class="mt-[2vh] font-bold opacity-80" style="${mid}">${react.round}라운드</div>`;
+            } else if (react.phase === 'go') {
+                box.style.background = '#16a34a';
+                body.innerHTML = `<div class="font-black" style="font-size:clamp(60px,16vw,360px); line-height:1">지금!</div>
+                    <div class="mt-[3vh] font-black" style="${mid}">누른 사람 ${tapped} / ${players}명</div>`;
+            } else if (react.phase === 'result') {
+                box.style.background = '#0f172a';
+                const r = react.results;
+                const medal = ['🥇', '🥈', '🥉'];
+                const rows = r.ranked.slice(0, 8).map(x => `
+                    <div class="flex items-center gap-[1.5vw] px-[1.5vw] py-[1.1vh] rounded-2xl ${x.rank === 1 ? 'bg-amber-500/25 border-2 border-amber-400' : 'bg-slate-800/80'}" style="${mid}">
+                        <span class="min-w-[4.5vw] whitespace-nowrap text-center font-black">${medal[x.rank - 1] || x.rank + '등'}</span>
+                        <span class="flex-1 text-left font-black truncate">${escapeHtml(x.name)}</span>
+                        <span class="font-black text-amber-300 tabular-nums">${reactSecs(x.ms)}</span>
+                        <span class="w-[7vw] text-right font-bold text-emerald-300">+${x.pts}</span>
+                    </div>`).join('');
+                const more = r.ranked.length > 8 ? `<div class="text-slate-400 font-bold" style="font-size:clamp(13px,1.3vw,26px)">외 ${r.ranked.length - 8}명</div>` : '';
+                const bad = [];
+                if (r.early.length) bad.push(`🚫 부정출발: ${r.early.map(e => escapeHtml(e.name)).join(', ')}`);
+                if (r.missed.length) bad.push(`⏰ 못 누름: ${r.missed.map(e => escapeHtml(e.name)).join(', ')}`);
+                const totals = reactTotals().slice(0, 10).map((t, i) => `<div class="flex justify-between gap-3 py-[0.5vh] border-b border-slate-700/60"><span class="truncate">${i + 1}. ${escapeHtml(t.name)}</span><span class="font-black text-amber-300 tabular-nums">${t.score}</span></div>`).join('');
+                body.innerHTML = `<div class="w-full max-w-[92vw] grid gap-[2vw] items-start" style="grid-template-columns: 2fr 1fr">
+                    <div class="space-y-[1vh]">
+                        <div class="text-left font-black mb-[1vh]" style="font-size:clamp(22px,3vw,64px)">${react.round}라운드 결과</div>
+                        ${rows || `<div class="font-bold text-slate-300" style="${mid}">아무도 제때 누르지 못했어요!</div>`}
+                        ${more}
+                        ${bad.length ? `<div class="text-left font-bold text-red-300 pt-[1vh]" style="font-size:clamp(14px,1.5vw,30px)">${bad.join('<br>')}</div>` : ''}
+                    </div>
+                    <div class="rounded-2xl bg-slate-900/80 border border-slate-700 p-[1.5vw] text-left" style="font-size:clamp(14px,1.6vw,34px)">
+                        <div class="font-black text-amber-300 mb-[1vh]">🏆 전체 점수</div>${totals}
+                    </div>
+                </div>
+                ${btn}▶ ${react.round + 1}라운드 시작 <span class="opacity-60 text-[0.6em]">(스페이스바)</span></button>`;
+            } else if (react.phase === 'final') {
+                box.style.background = '#0f172a';
+                const t = reactTotals();
+                const top = t.slice(0, 3);
+                const order = [1, 0, 2].filter(i => top[i]);
+                const h = ['h-[30vh]', 'h-[22vh]', 'h-[16vh]'];
+                const podium = order.map(i => `<div class="flex flex-col items-center justify-end w-[18vw]">
+                        <div class="font-black truncate max-w-full" style="${mid}">${escapeHtml(top[i].name)}</div>
+                        <div class="font-black text-amber-300" style="font-size:clamp(16px,2vw,44px)">${top[i].score}점</div>
+                        <div class="${h[i]} w-full mt-[1vh] rounded-t-2xl ${i === 0 ? 'bg-amber-500' : i === 1 ? 'bg-slate-400' : 'bg-orange-700'} flex items-start justify-center pt-[1vh] font-black text-slate-950" style="font-size:clamp(28px,4vw,90px)">${i + 1}</div>
+                    </div>`).join('');
+                const rest = t.slice(3, 12).map((x, i) => `<span class="px-3 py-1 rounded-xl bg-slate-800">${i + 4}. ${escapeHtml(x.name)} ${x.score}</span>`).join(' ');
+                body.innerHTML = `<div class="font-black mb-[3vh]" style="font-size:clamp(28px,4vw,90px)">🏆 최종 순위 (${react.round}라운드)</div>
+                    <div class="flex items-end justify-center gap-[1.5vw]">${podium}</div>
+                    <div class="mt-[3vh] flex flex-wrap justify-center gap-2 font-bold" style="font-size:clamp(13px,1.4vw,28px)">${rest}</div>
+                    <button onclick="reactOpen()" class="mt-[4vh] px-[3vw] py-[1.6vh] rounded-2xl bg-slate-700 hover:bg-slate-600 font-black" style="font-size:clamp(14px,1.6vw,34px)">🔁 처음부터 다시</button>`;
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (!react.open || currentRole !== 'host') return;
+            if (e.code === 'Space' || e.key === ' ') {
+                e.preventDefault();
+                if (react.phase === 'idle' || react.phase === 'result') reactStartRound();
+            }
+        });
+
+        // ---------- 참가자 휴대폰 쪽 ----------
+        const reactMe = { phase: 'closed', round: 0, goAt: 0, tapped: false, timer: null };
+
+        function reactPlayerMsg(msg) {
+            const box = document.getElementById('react-player');
+            const top = document.getElementById('react-player-top');
+            const big = document.getElementById('react-player-big');
+            const sub = document.getElementById('react-player-sub');
+            clearTimeout(reactMe.timer);
+            if (msg.phase === 'closed') {
+                reactMe.phase = 'closed';
+                box.classList.add('hidden');
+                return;
+            }
+            hideAnswerOverlay();
+            box.classList.remove('hidden');
+            if (msg.round !== reactMe.round) reactMe.tapped = false; // 새 라운드
+            reactMe.phase = msg.phase; reactMe.round = msg.round;
+            top.textContent = msg.round ? `⚡ 누르기 게임 · ${msg.round}라운드` : '⚡ 누르기 게임';
+            if (msg.phase === 'idle') {
+                box.style.background = '#0f172a';
+                big.textContent = '곧 시작해요';
+                sub.innerHTML = '화면이 <b class="text-red-400">빨간색</b>일 땐 기다리고<br><b class="text-green-400">초록색</b>이 되는 순간 화면 아무 데나 누르세요!';
+            } else if (msg.phase === 'wait') {
+                if (reactMe.tapped) return;
+                box.style.background = '#991b1b';
+                big.textContent = '준비…';
+                sub.textContent = '초록색이 되면 누르세요! 아직 누르면 부정출발';
+                if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) {}
+            } else if (msg.phase === 'go') {
+                if (reactMe.tapped) return; // 이미 부정출발한 사람
+                reactMe.goAt = performance.now();
+                box.style.background = '#16a34a';
+                big.textContent = '지금 눌러!';
+                sub.textContent = '';
+                reactMe.timer = setTimeout(() => {
+                    if (!reactMe.tapped && reactMe.phase === 'go') { reactMe.tapped = true; box.style.background = '#334155'; big.textContent = '시간 초과'; sub.textContent = '다음 라운드를 기다려 주세요'; }
+                }, REACT_TIMEOUT_MS);
+            } else if (msg.phase === 'result') {
+                box.style.background = '#0f172a';
+                const mine = (msg.ranked || []).find(r => r.id === playerId);
+                const total = (msg.totals || []).find(t => t.id === playerId);
+                if (mine) {
+                    big.innerHTML = `${mine.rank === 1 ? '🥇 ' : mine.rank === 2 ? '🥈 ' : mine.rank === 3 ? '🥉 ' : ''}${mine.rank}등!`;
+                    sub.innerHTML = `${reactSecs(mine.ms)} · +${mine.pts}점`;
+                } else if ((msg.early || []).includes(playerId)) {
+                    big.textContent = '🚫 부정출발';
+                    sub.textContent = '초록색이 된 다음에 누르세요!';
+                } else {
+                    big.textContent = '⏰ 못 눌렀어요';
+                    sub.textContent = '';
+                }
+                if (total) sub.innerHTML += `<br><span class="text-amber-300">전체 ${total.score}점 · ${(msg.totals || []).indexOf(total) + 1}위</span>`;
+            } else if (msg.phase === 'final') {
+                box.style.background = '#0f172a';
+                const t = msg.totals || [];
+                const i = t.findIndex(x => x.id === playerId);
+                big.textContent = i >= 0 ? `최종 ${i + 1}위` : '게임 끝!';
+                sub.innerHTML = i >= 0 ? `${t[i].score}점` : '';
+                if (i === 0) try { confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } }); } catch (e) {}
+            }
+        }
+
+        function reactPlayerTap(e) {
+            if (currentRole !== 'player' || reactMe.tapped) return;
+            if (reactMe.phase !== 'wait' && reactMe.phase !== 'go') return;
+            if (e) e.preventDefault();
+            const now = performance.now();
+            reactMe.tapped = true;
+            clearTimeout(reactMe.timer);
+            const box = document.getElementById('react-player');
+            const big = document.getElementById('react-player-big');
+            const sub = document.getElementById('react-player-sub');
+            let payload;
+            if (reactMe.phase === 'wait') {
+                payload = { type: 'REACT_TAP', round: reactMe.round, early: true };
+                box.style.background = '#334155';
+                big.textContent = '🚫 부정출발!';
+                sub.textContent = '이번 라운드는 실격이에요';
+                if (navigator.vibrate) try { navigator.vibrate([80, 60, 80]); } catch (e2) {}
+            } else {
+                const ms = Math.round(now - reactMe.goAt);
+                payload = { type: 'REACT_TAP', round: reactMe.round, ms };
+                box.style.background = '#1e3a8a';
+                big.textContent = reactSecs(ms);
+                sub.textContent = '눌렀어요! 순위를 기다리는 중…';
+            }
+            // 연결이 잠깐 끊겼어도 들어갈 수 있게 몇 번 다시 보냄 (진행자는 한 번만 셈)
+            const send = () => { try { if (hostConn && hostConn.open) hostConn.send(payload); } catch (e3) {} };
+            send(); setTimeout(send, 700); setTimeout(send, 2000);
+        }
+        (function () {
+            const el = document.getElementById('react-player');
+            el.addEventListener('pointerdown', reactPlayerTap);
+            el.addEventListener('touchstart', reactPlayerTap, { passive: false });
+        })();
+
         function resetToHome(keepSession) {
             leavingIntentionally = true;
             clearInterval(questionTimerInterval);
+            if (react.open) reactClose();
+            reactMe.phase = 'closed'; document.getElementById('react-player').classList.add('hidden');
             clearTimeout(joinTimeout);
             clearTimeout(reconnectTimer);
             if (currentRole === 'host') {
@@ -2614,6 +2929,7 @@
                     try { conn.send(movieRoundPayload()); } catch (e) {} // 중간 입장자도 현재 문제로 동기화
                 }
                 broadcastRoomState();
+                if (react.open && react.last) { try { conn.send(react.last); } catch (e) {} } // 누르기 게임 중이면 그 화면으로
                 return;
             }
 
@@ -2630,6 +2946,8 @@
                 checkAllPlayersFinished();
             } else if (msg.type === 'MOVIE_CHAT') {
                 processMovieChatFromPlayer(pId, latestRoomData.players[pId].name, msg.text);
+            } else if (msg.type === 'REACT_TAP') {
+                reactTap(pId, msg);
             }
         }
 
@@ -3260,6 +3578,8 @@
                 resetToHome();
                 return;
             }
+
+            if (msg.type === 'REACT') { reactPlayerMsg(msg); return; }
 
             if (msg.type === 'MOVIE_ROUND_UPDATE') {
                 movieCurrentIndex = msg.movieCurrentIndex;
