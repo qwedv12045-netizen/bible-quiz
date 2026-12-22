@@ -34,6 +34,7 @@
     <script src="questions-extra.js?v=praise1"></script>
     <script src="praise-songs.js?v=praise7"></script>
     <script src="verse-questions.js?v=verse1"></script>
+    <script src="bible-king-questions.js?v=king1"></script>
     
     <style>
         body {
@@ -283,6 +284,10 @@
                         <span class="text-lg">📖</span>
                         <span>성경 구절 빈칸 채우기 시험하기</span>
                     </button>
+                    <button onclick="startSoloTest('king', 'easy')" class="py-3.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-500/50 text-amber-300 font-black text-sm transition-all flex items-center justify-center gap-2 sm:col-span-2">
+                        <span class="text-lg">🏆</span>
+                        <span>바이블 킹 퀴즈 (초등부) 시험하기</span>
+                    </button>
                 </div>
             </div>
         </section>
@@ -348,7 +353,7 @@
                     <!-- 퀴즈 주제(항목) 선택 영역: 성경 / 영화 / 인물 / 찬양 -->
                     <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2.5">
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-black text-amber-400 uppercase tracking-wider">1. 퀴즈 주제(항목) 선택 (총 6종목)</span>
+                            <span class="text-xs font-black text-amber-400 uppercase tracking-wider">1. 퀴즈 주제(항목) 선택 (총 7종목)</span>
                             <span id="category-desc-badge" class="text-xs text-slate-300 font-medium">개역개정 성경 구절 진위 퀴즈</span>
                         </div>
                         <div id="cat-grid" class="grid grid-cols-2 gap-2.5">
@@ -371,6 +376,10 @@
                             <button type="button" id="cat-btn-verse" onclick="selectCategory('verse')" class="p-3 rounded-xl border-2 border-slate-700 bg-slate-800/60 hover:border-slate-500 text-slate-300 font-black text-sm transition-all flex items-center justify-center gap-2">
                                 <span class="text-xl">📖</span>
                                 <span>성경 구절 빈칸</span>
+                            </button>
+                            <button type="button" id="cat-btn-king" onclick="selectCategory('king')" class="p-3 rounded-xl border-2 border-slate-700 bg-slate-800/60 hover:border-slate-500 text-slate-300 font-black text-sm transition-all flex items-center justify-center gap-2">
+                                <span class="text-xl">🏆</span>
+                                <span>바이블 킹 (초등부)</span>
                             </button>
                             <button type="button" id="cat-btn-reaction" onclick="selectCategory('reaction')" class="p-3 rounded-xl border-2 border-slate-700 bg-slate-800/60 hover:border-slate-500 text-slate-300 font-black text-sm transition-all flex items-center justify-center gap-2">
                                 <span class="text-xl">⚡</span>
@@ -466,6 +475,7 @@
             <div class="p-4 rounded-2xl bg-slate-900/70 border border-slate-800 text-xs text-slate-400 space-y-1.5 text-left">
                 <p class="font-bold text-slate-200 text-center mb-1">💡 진행 방식 안내</p>
                 <p>• <strong>성경 퀴즈:</strong> 제시된 말씀이 진짜 개역개정 구절이면 [O], 지어낸 말이면 [X]를 선택해 끝까지 풉니다.</p>
+                <p>• <strong>바이블 킹:</strong> 문장이 맞으면 [O], 틀리면 [X]. 객관식은 정답 번호를 누릅니다.</p>
                 <p>• <strong>영화·인물·찬양 퀴즈:</strong> 사진·힌트·찬양을 보고 들으며 가장 먼저 채팅으로 정답을 입력한 사람이 선착순 점수를 획득합니다!</p>
             </div>
         </section>
@@ -515,18 +525,21 @@
 
             <!-- [성경 모드] O / X 선택 버튼 -->
             <div id="bible-ox-controls" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <button onclick="answerPlayerQuestion(true)" class="p-6 rounded-2xl bg-emerald-600/20 hover:bg-emerald-600/30 active:scale-95 border-2 border-emerald-500/60 hover:border-emerald-400 transition-all flex flex-col items-center justify-center gap-2 group">
+                <button id="ox-btn-o" onclick="answerPlayerQuestion(true)" class="p-6 rounded-2xl bg-emerald-600/20 hover:bg-emerald-600/30 active:scale-95 border-2 border-emerald-500/60 hover:border-emerald-400 transition-all flex flex-col items-center justify-center gap-2 group">
                     <span class="text-4xl font-black text-emerald-400 group-hover:scale-110 transition-transform">O</span>
-                    <span class="text-lg font-black text-white">진짜 성경 구절이다</span>
-                    <span class="text-xs text-emerald-300/80">개역개정 성경에 있는 말씀</span>
+                    <span class="ox-main text-lg font-black text-white">진짜 성경 구절이다</span>
+                    <span class="ox-sub text-xs text-emerald-300/80">개역개정 성경에 있는 말씀</span>
                 </button>
 
-                <button onclick="answerPlayerQuestion(false)" class="p-6 rounded-2xl bg-rose-600/20 hover:bg-rose-600/30 active:scale-95 border-2 border-rose-500/60 hover:border-rose-400 transition-all flex flex-col items-center justify-center gap-2 group">
+                <button id="ox-btn-x" onclick="answerPlayerQuestion(false)" class="p-6 rounded-2xl bg-rose-600/20 hover:bg-rose-600/30 active:scale-95 border-2 border-rose-500/60 hover:border-rose-400 transition-all flex flex-col items-center justify-center gap-2 group">
                     <span class="text-4xl font-black text-rose-400 group-hover:scale-110 transition-transform">X</span>
-                    <span class="text-lg font-black text-white">그냥 지어낸 말이다</span>
-                    <span class="text-xs text-rose-300/80">성경에 없는 말·속담·변형문</span>
+                    <span class="ox-main text-lg font-black text-white">그냥 지어낸 말이다</span>
+                    <span class="ox-sub text-xs text-rose-300/80">성경에 없는 말·속담·변형문</span>
                 </button>
             </div>
+
+            <!-- [바이블 킹] 객관식 4지선다 -->
+            <div id="king-mc-controls" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
 
             <!-- [영화 / 인물 / 찬양 모드] 실시간 채팅 선착순 정답 입력 영역 -->
             <div id="movie-chat-controls" class="hidden space-y-3">
@@ -774,6 +787,14 @@
                 icon: '📖',
                 desc: '개역개정 구절의 빈칸에 들어갈 말을 맞히는 게임',
                 prompt: '구절의 빈칸에 들어갈 말을 가장 빨리 채팅으로 입력하세요!'
+            },
+            king: {
+                id: 'king',
+                label: '🏆 바이블 킹 (초등부)',
+                shortLabel: '🏆 바이블킹',
+                icon: '🏆',
+                desc: '초등부 하반기 본문 · OX 70% + 객관식 30%',
+                prompt: '바이블 킹 퀴즈! 맞으면 O, 틀리면 X (객관식은 정답 번호)'
             },
             reaction: {
                 id: 'reaction',
@@ -1507,6 +1528,16 @@
             const sub = String(reference || '').split('·')[0].trim();
             return `<svg viewBox="0 0 400 210" class="w-full h-48 object-cover"><rect width="400" height="210" fill="#1e293b"/><circle cx="200" cy="82" r="34" fill="#334155"/><text x="200" y="96" font-size="38" text-anchor="middle">👤</text><text x="200" y="150" fill="#fbbf24" font-size="20" font-weight="900" text-anchor="middle">${tag}</text><text x="200" y="178" fill="#94a3b8" font-size="12" text-anchor="middle">${escSvg(sub)} · 나는 누구일까요?</text></svg>`;
         }
+        // 바이블 킹 (초등부 하반기): 본문별 OX + 객관식
+        (function mergeBibleKing() {
+            const list = [];
+            (window.BIBLE_KING || []).forEach(sec => {
+                (sec.ox || []).forEach(x => list.push({ kind: 'ox', text: x[0], isBible: !!x[1], reference: `${sec.p} · ${x[2]}`, explanation: x[3], passage: sec.p, fixed: !!x[4] }));
+                (sec.mc || []).forEach(x => list.push({ kind: 'mc', text: x[0], choices: x[1], answer: x[2], reference: `${sec.p} · ${x[3]}`, explanation: x[4], passage: sec.p }));
+            });
+            QUESTION_BANK.king = { easy: list };
+        })();
+
         (function mergeExtraQuestions() {
             const extra = Object.assign({}, window.EXTRA_QUESTIONS || {});
             const build = {
@@ -1605,7 +1636,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-8-reaction';
+        const QUIZ_VER = '2026-12-mqtt-9-king';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -2136,20 +2167,24 @@
         // 영화 장면 퀴즈는 난이도 없이 전체 문제에서 한 번에 출제
         const MOVIE_GAME_COUNT = 25;
         function isNoDifficultyCategory(catKey) {
-            return catKey === 'movie';
+            return catKey === 'movie' || catKey === 'king';
         }
+        // 바이블 킹: 한 게임 25문제 중 OX 18 · 객관식 7 (약 70:30)
+        const KING_GAME_COUNT = 25, KING_MC_COUNT = 7;
         function allMovieQuestions() {
             const bank = QUESTION_BANK.movie || {};
             return Object.values(bank).flat();
         }
         function gameQuestionCount(catKey, diffKey) {
             if (catKey === 'reaction') return RX_ROUNDS;
+            if (catKey === 'king') return Math.min(KING_GAME_COUNT, ((QUESTION_BANK.king || {}).easy || []).length);
             if (isNoDifficultyCategory(catKey)) return Math.min(MOVIE_GAME_COUNT, allMovieQuestions().length);
             const pool = ((QUESTION_BANK[catKey] || {})[diffKey] || []).length;
             return Math.min(DIFFICULTY_CONFIG[diffKey].count, pool);
         }
         function diffLabelFor(catKey, diffKey) {
             if (catKey === 'reaction') return `${RX_ROUNDS}라운드`;
+            if (catKey === 'king') return 'OX + 객관식';
             if (isNoDifficultyCategory(catKey)) return '📸 전체';
             return (DIFFICULTY_CONFIG[diffKey] || DIFFICULTY_CONFIG.easy).label;
         }
@@ -2187,6 +2222,15 @@
         // 영화 퀴즈 마지막 문제로 항상 나오는 영화 (제목 그대로)
         const MOVIE_FINAL_TITLE = '에브리씽에브리웨어올앳원스';
         function pickQuestionsForGame(catKey, diffKey) {
+            if (catKey === 'king') {
+                const pool = (QUESTION_BANK.king || {}).easy || [];
+                const count = gameQuestionCount('king', 'easy');
+                const mcPool = pool.filter(q => q.kind === 'mc'), oxPool = pool.filter(q => q.kind !== 'mc');
+                const nMc = Math.min(mcPool.length, KING_MC_COUNT);
+                const mc = pickFreshQuestions(mcPool, nMc, 'king:mc');
+                const ox = pickFreshQuestions(oxPool, Math.min(oxPool.length, count - mc.length), 'king:ox');
+                return shuffleArray(ox.concat(mc));
+            }
             if (isNoDifficultyCategory(catKey)) {
                 const all = allMovieQuestions();
                 const finalQ = all.find(q => q.title === MOVIE_FINAL_TITLE);
@@ -2313,7 +2357,7 @@
             document.getElementById('category-desc-badge').textContent = cat.desc;
             document.getElementById('header-icon').textContent = cat.icon;
 
-            ['bible', 'movie', 'person', 'praise', 'verse', 'reaction'].forEach(key => {
+            ['bible', 'movie', 'person', 'praise', 'verse', 'king', 'reaction'].forEach(key => {
                 const btn = document.getElementById(`cat-btn-${key}`);
                 if (!btn) return;
                 if (key === catKey) {
@@ -3770,6 +3814,7 @@
                 document.getElementById('player-question-card').classList.toggle('p-5', !mediaQ);
                 document.getElementById('player-question-card').classList.toggle('p-3', mediaQ);
                 bibleControls.classList.add('hidden');
+                document.getElementById('king-mc-controls').classList.add('hidden');
                 movieControls.classList.remove('hidden');
                 const skipBtn = document.getElementById('btn-solo-skip');
                 if (skipBtn) skipBtn.classList.toggle('hidden', currentRole !== 'solo');
@@ -3818,8 +3863,32 @@
                 document.getElementById('player-verse-text').className = 'serif-font text-xl sm:text-3xl font-bold text-white leading-relaxed break-keep';
                 document.getElementById('player-question-card').classList.add('p-5');
                 document.getElementById('player-question-card').classList.remove('p-3');
-                document.getElementById('player-verse-text').textContent = `“${q.text}”`;
-                bibleControls.classList.remove('hidden');
+                const isKing = selectedCategory === 'king';
+                const mcBox = document.getElementById('king-mc-controls');
+                document.getElementById('player-verse-text').textContent = isKing ? q.text : `“${q.text}”`;
+                document.getElementById('player-question-prompt').textContent = isKing
+                    ? (q.kind === 'mc' ? `객관식 · ${q.passage}` : `O / X · ${q.passage}`)
+                    : catConfig.prompt;
+                const oxLabels = isKing ? [['맞아요', '문장이 성경 내용과 맞다'], ['틀려요', '문장이 성경 내용과 다르다']]
+                    : [['진짜 성경 구절이다', '개역개정 성경에 있는 말씀'], ['그냥 지어낸 말이다', '성경에 없는 말·속담·변형문']];
+                ['ox-btn-o', 'ox-btn-x'].forEach((id, i) => {
+                    const b = document.getElementById(id);
+                    if (!b) return;
+                    b.querySelector('.ox-main').textContent = oxLabels[i][0];
+                    b.querySelector('.ox-sub').textContent = oxLabels[i][1];
+                });
+                if (isKing && q.kind === 'mc') {
+                    bibleControls.classList.add('hidden');
+                    mcBox.innerHTML = q.choices.map((c, i) => `
+                        <button type="button" onclick="answerPlayerQuestion(${i})" class="p-4 sm:p-5 rounded-2xl bg-slate-800/80 hover:bg-slate-700 active:scale-95 border-2 border-amber-500/40 hover:border-amber-400 transition-all flex items-center gap-3 text-left">
+                            <span class="w-10 h-10 shrink-0 rounded-full bg-amber-500 text-slate-950 font-black text-xl flex items-center justify-center">${i + 1}</span>
+                            <span class="text-lg font-black text-white break-keep">${escapeHtml(c)}</span>
+                        </button>`).join('');
+                    mcBox.classList.remove('hidden');
+                } else {
+                    bibleControls.classList.remove('hidden');
+                    mcBox.classList.add('hidden');
+                }
                 movieControls.classList.add('hidden');
             }
 
@@ -3928,13 +3997,14 @@
             if (!q) return;
 
             const diffConfig = DIFFICULTY_CONFIG[selectedDifficulty];
-            const isCorrect = (choice !== null && choice === q.isBible);
+            const isMc = q.kind === 'mc';
+            const isCorrect = choice !== null && (isMc ? choice === q.answer : choice === q.isBible);
 
             if (isCorrect) playerScore += diffConfig.points; // 틀려도 점수는 깎지 않음
 
             playerAnswers[playerCurrentIndex] = { choice: choice, isCorrect: isCorrect };
             // 바로 맞았는지 알려줌
-            const ansMark = q.isBible ? 'O' : 'X';
+            const ansMark = isMc ? `${q.answer + 1}번 ${q.choices[q.answer]}` : (q.isBible ? 'O' : 'X');
             if (choice === null) showToast(`⏰ 시간 초과! 정답은 ${ansMark}`);
             else showToast(isCorrect ? `⭕ 정답! (${ansMark})` : `❌ 오답! 정답은 ${ansMark}`);
             playerCurrentIndex++;
@@ -4067,7 +4137,13 @@
                 const userAns = playerAnswers[idx];
                 const state = (isPlayerView && userAns) ? (userAns.isCorrect ? 'right' : 'wrong')
                     : (isPlayerView ? 'wrong' : '');
-                const myPick = userAns ? (userAns.choice === null ? '시간 초과' : (userAns.choice ? 'O' : 'X')) : '';
+                const myPick = userAns ? (userAns.choice === null ? '시간 초과'
+                    : q.kind === 'mc' ? `${userAns.choice + 1}번` : (userAns.choice ? 'O' : 'X')) : '';
+                const isKingQ = catKey === 'king';
+                const ansText = q.kind === 'mc' ? `정답: ${q.answer + 1}번 ${escapeHtml(q.choices[q.answer])}`
+                    : isKingQ ? (q.isBible ? '정답: O' : '정답: X')
+                    : (q.isBible ? '정답: O (진짜 성경)' : '정답: X (지어낸 말)');
+                const choiceList = q.kind === 'mc' ? `<p class="text-xs text-slate-300">${q.choices.map((c, i) => `${i + 1}) ${escapeHtml(c)}`).join(' · ')}</p>` : '';
                 const mark = !isPlayerView ? ''
                     : !userAns ? badgeHtml('wrong', '안 풂 ❌')
                     : badgeHtml(state, `내 선택: ${myPick} → ${userAns.isCorrect ? '정답 ⭕' : '오답 ❌'}`);
@@ -4080,10 +4156,11 @@
                                 ${mark}
                             </div>
                             <span class="px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-500/20 text-amber-300">
-                                ${q.isBible ? '정답: O (진짜 성경)' : '정답: X (지어낸 말)'}
+                                ${ansText}
                             </span>
                         </div>
-                        <p class="serif-font text-base sm:text-lg font-bold text-white">“${q.text}”</p>
+                        <p class="serif-font text-base sm:text-lg font-bold text-white">${isKingQ ? escapeHtml(q.text) : `“${q.text}”`}</p>
+                        ${choiceList}
                         <div class="text-xs text-slate-300 pt-1 border-t border-white/10">
                             <span class="text-amber-400 font-bold">${q.reference}</span> · ${q.explanation}
                         </div>
