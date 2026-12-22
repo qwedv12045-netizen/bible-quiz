@@ -88,6 +88,14 @@
         }
         /* 진행자가 영화·찬양·인물 퀴즈를 진행할 때: 스크롤 없이 한 화면에 다 보이게 위쪽을 줄임 */
         body.host-live > header { display: none; }
+        /* 올인원: TV(진행자) 화면에는 문제 없이 점수만 (찬양 소리는 계속 나옴) */
+        body.mix-score-only #host-movie-live-panel { display: none !important; }
+        body.mix-score-only #host-finished-summary { display: none !important; }
+        body.mix-score-only #host-live-scoreboard-list { max-height: none; }
+        body.mix-score-only .score-progress { display: none !important; }
+        body.mix-score-only .score-card { padding-top: 1.25rem; padding-bottom: 1.25rem; }
+        body.mix-score-only .score-card .score-name { font-size: 1.875rem; }
+        body.mix-score-only .score-card .score-num { font-size: 3rem; }
         body.host-live #app-container { padding-top: 8px; padding-bottom: 8px; }
         body.host-live #view-host-scoreboard { padding: 12px 16px; }
         body.host-live #view-host-scoreboard > * + * { margin-top: 12px; }
@@ -415,24 +423,30 @@
                     </div>
 
                     <!-- 찬양 퀴즈: 난이도 대신 CCM / 찬송가 선택 -->
-                    <label id="phone-audio-row" class="hidden flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-800 text-sm font-bold text-slate-200 cursor-pointer">
+                    <label id="phone-audio-row" class="hidden flex items-center justify-center gap-2 px-3 py-1 rounded-xl bg-slate-900/80 border border-slate-800 text-xs font-bold text-slate-200 cursor-pointer">
                         <input type="checkbox" class="phone-audio-check w-4 h-4" onchange="setPhoneAudio(this.checked)"> 📱 찬양 문제를 참가자 휴대폰에서도 들을 수 있게 하기 <span class="text-xs text-slate-400 font-medium">(폰에서 '내 폰으로 듣기'를 누른 사람만)</span>
                     </label>
 
                     <div id="mix-section" class="hidden p-2.5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-1.5">
                         <div class="flex items-center justify-between gap-2 flex-wrap">
-                            <span class="text-xs font-black text-amber-400 uppercase tracking-wider">2. 문제 담기 (종류별 개수 · 최대 100문제)</span>
+                            <span class="flex items-center gap-3"><span class="text-xs font-black text-amber-400 uppercase tracking-wider">2. 문제 담기 (최대 100문제)</span>
+                            <label class="flex items-center gap-1 text-xs font-bold text-slate-200 cursor-pointer"><input type="checkbox" class="phone-audio-check w-4 h-4" onchange="setPhoneAudio(this.checked)"> 📱 찬양을 폰에서도 듣기</label></span>
                             <span id="mix-desc" class="text-xs text-slate-300 font-medium">총 0문제</span>
                         </div>
                         <div id="mix-rows" class="grid grid-cols-2 lg:grid-cols-4 gap-1.5"></div>
-                        <div class="flex flex-wrap items-center justify-center gap-2 text-sm">
-                            <span class="font-black text-sky-300">⏱ OX·객관식 문제당 시간</span>
+                        <div class="flex flex-wrap items-center justify-center gap-1.5 text-sm">
+                            <span class="font-black text-sky-300">⏱ OX·객관식</span>
                             <button type="button" onclick="setMixTime((mixCfg.time || 0) - 5)" class="w-7 h-7 rounded-lg bg-slate-700 text-white font-black">−</button>
                             <input id="mix-time-input" type="number" inputmode="numeric" min="0" max="300" onchange="setMixTime(this.value)" class="w-12 py-0.5 rounded-lg bg-slate-950 border border-slate-600 text-center text-base font-black text-white">
                             <button type="button" onclick="setMixTime((mixCfg.time || 0) + 5)" class="w-7 h-7 rounded-lg bg-slate-700 text-white font-black">+</button>
-                            <span class="text-slate-400 text-xs">초 (0 = 제한 없음)</span>
-                            <label class="ml-2 flex items-center gap-1.5 text-slate-200 font-bold cursor-pointer"><input id="mix-order-input" type="checkbox" onchange="setMixOrder(this.checked)" class="w-4 h-4"> 담은 순서대로 내기 (끄면 섞음)</label>
-                            <button type="button" onclick="clearMix()" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs font-bold text-slate-300">모두 0으로</button>
+                            <span class="text-slate-400 text-xs">초</span>
+                            <span class="ml-1 font-black text-sky-300">💬 채팅 문제</span>
+                            <button type="button" onclick="setMixChatTime((mixCfg.chatTime || 0) - 5)" class="w-7 h-7 rounded-lg bg-slate-700 text-white font-black">−</button>
+                            <input id="mix-chat-time-input" type="number" inputmode="numeric" min="0" max="300" onchange="setMixChatTime(this.value)" class="w-12 py-0.5 rounded-lg bg-slate-950 border border-slate-600 text-center text-base font-black text-white">
+                            <button type="button" onclick="setMixChatTime((mixCfg.chatTime || 0) + 5)" class="w-7 h-7 rounded-lg bg-slate-700 text-white font-black">+</button>
+                            <span class="text-slate-400 text-xs">초 (0=맞힐 때까지)</span>
+                            <label class="ml-1 flex items-center gap-1 text-slate-200 text-xs font-bold cursor-pointer"><input id="mix-order-input" type="checkbox" onchange="setMixOrder(this.checked)" class="w-4 h-4"> 순서대로</label>
+                            <button type="button" onclick="clearMix()" class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs font-bold text-slate-300">모두 0</button>
                         </div>
                     </div>
 
@@ -682,6 +696,14 @@
                     <button onclick="forceFinishQuiz()" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm shadow-lg">
                         지금 마감 및 정답 공개
                     </button>
+                </div>
+            </div>
+
+            <!-- [올인원] TV에는 점수만: 진행 상황 한 줄 -->
+            <div id="mix-host-bar" class="hidden flex items-center justify-between gap-3 flex-wrap px-4 py-3 rounded-2xl bg-slate-900/90 border border-amber-500/40">
+                <span id="mix-host-bar-text" class="text-lg sm:text-2xl font-black text-amber-300">문제 1 / 1</span>
+                <div class="flex gap-2">
+                    <button type="button" onclick="mixHostSkip()" class="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-sm font-black">⏭ 건너뛰기</button>
                 </div>
             </div>
 
@@ -1801,7 +1823,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-16-compat';
+        const QUIZ_VER = '2026-12-mqtt-17-mixauto';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -2372,8 +2394,8 @@
         }
         function isMixTap(q) { return selectedCategory === 'mix' && mixMode(q) !== 'chat'; }
         let mixCfg = (() => {
-            try { const v = JSON.parse(localStorage.getItem('mix-cfg')); if (v && v.counts) return Object.assign({ time: 20, ordered: false }, v); } catch (e) {}
-            return { counts: { bibleox: 5, movie: 5, ccm: 5, kingmc: 5 }, time: 20, ordered: false };
+            try { const v = JSON.parse(localStorage.getItem('mix-cfg')); if (v && v.counts) return Object.assign({ time: 20, chatTime: 30, ordered: false }, v); } catch (e) {}
+            return { counts: { bibleox: 5, movie: 5, ccm: 5, kingmc: 5 }, time: 20, chatTime: 30, ordered: false };
         })();
         function saveMixCfg() { try { localStorage.setItem('mix-cfg', JSON.stringify(mixCfg)); } catch (e) {} }
         function mixCounts() {
@@ -2396,6 +2418,11 @@
             mixCfg.counts = mixCounts(); // 최대치·합계 100에 맞춰 줄임
             saveMixCfg(); renderMixRows(); updateStartButtonText();
         }
+        function mixChatTimeLimit() {
+            const t = (currentRole === 'player' && latestRoomData && latestRoomData.mixChatTime !== undefined) ? latestRoomData.mixChatTime : mixCfg.chatTime;
+            return clampKingTime(t);
+        }
+        function setMixChatTime(t) { mixCfg.chatTime = clampKingTime(t); saveMixCfg(); renderMixRows(); }
         function setMixTime(t) { mixCfg.time = clampKingTime(t); saveMixCfg(); renderMixRows(); updateStartButtonText(); }
         function setMixOrder(on) { mixCfg.ordered = !!on; saveMixCfg(); }
         function clearMix() { mixCfg.counts = {}; saveMixCfg(); renderMixRows(); updateStartButtonText(); }
@@ -2405,8 +2432,8 @@
             const c = mixCounts();
             box.innerHTML = MIX_SOURCES.map(src => {
                 const n = c[src.key], max = mixSourcePool(src.key).length;
-                return `<div class="px-1.5 py-1 rounded-xl border-2 ${n ? 'border-amber-500/70 bg-amber-500/10' : 'border-slate-700 bg-slate-800/50'} flex flex-col items-center gap-0.5">
-                    <span class="text-xs font-black ${n ? 'text-white' : 'text-slate-300'}">${src.label} <span class="text-[10px] font-medium text-slate-400">/${max}</span></span>
+                return `<div class="px-2 py-1 rounded-xl border-2 ${n ? 'border-amber-500/70 bg-amber-500/10' : 'border-slate-700 bg-slate-800/50'} flex items-center justify-between gap-1">
+                    <span class="text-xs font-black whitespace-nowrap ${n ? 'text-white' : 'text-slate-300'}" title="최대 ${max}문제">${src.label.replace('성경 진위 OX', '성경 OX').replace('바이블킹 객관식', '킹 객관식').replace('바이블킹 OX', '킹 OX')}</span>
                     <div class="flex items-center gap-1">
                         <button type="button" onclick="setMixCount('${src.key}', ${n - 1})" class="w-7 h-7 rounded-lg bg-slate-700 text-white font-black">−</button>
                         <input type="number" inputmode="numeric" min="0" value="${n}" onchange="setMixCount('${src.key}', this.value)" class="w-12 py-0.5 rounded-lg bg-slate-950 border border-slate-600 text-center text-base font-black text-white">
@@ -2415,6 +2442,7 @@
                 </div>`;
             }).join('');
             const ti = document.getElementById('mix-time-input'); if (ti) ti.value = clampKingTime(mixCfg.time);
+            const tc = document.getElementById('mix-chat-time-input'); if (tc) tc.value = clampKingTime(mixCfg.chatTime);
             const oi = document.getElementById('mix-order-input'); if (oi) oi.checked = !!mixCfg.ordered;
             const total = mixTotal();
             const parts = MIX_SOURCES.filter(x => c[x.key]).map(x => `${x.label.split(' ').slice(1).join(' ')} ${c[x.key]}`);
@@ -2479,19 +2507,64 @@
             return Object.keys(latestRoomData.players || {}).filter(id => { const p = latestRoomData.players[id]; return !p.isBot && p.connected !== false; });
         }
         // 새 문제가 화면에 뜰 때 (진행자)
+        const MIX_SHOW_ANSWER_SEC = 5; // 정답 보여주고 다음 문제로 넘어가기까지
+        let mixNextAt = 0, mixNextTimer = null;
+        function mixScheduleNext() {
+            if (selectedCategory !== 'mix' || currentRole !== 'host') return;
+            clearTimeout(mixNextTimer);
+            const idx = movieCurrentIndex;
+            mixNextAt = Date.now() + MIX_SHOW_ANSWER_SEC * 1000;
+            mixNextTimer = setTimeout(() => {
+                mixNextAt = 0;
+                if (latestRoomData && latestRoomData.status === 'playing' && movieCurrentIndex === idx) hostNextMovieQuestion();
+            }, MIX_SHOW_ANSWER_SEC * 1000);
+            renderMixHostBar();
+        }
+        function mixClearTimers() { clearInterval(mixTimer); clearTimeout(mixNextTimer); mixDeadline = 0; mixNextAt = 0; }
+        // TV에는 점수만: 문제 진행 상황을 한 줄로
+        function renderMixHostBar() {
+            const bar = document.getElementById('mix-host-bar');
+            if (!bar) return;
+            const on = selectedCategory === 'mix' && currentRole === 'host' && latestRoomData && latestRoomData.status === 'playing';
+            document.body.classList.toggle('mix-score-only', !!on);
+            bar.classList.toggle('hidden', !on);
+            if (!on) return;
+            const q = activeQuestions[movieCurrentIndex];
+            const kind = !q ? '' : mixMode(q) === 'mc' ? '🔢 객관식' : mixMode(q) === 'ox' ? '⭕ OX' : q.yt ? '🎵 찬양' : q.verseParts ? '📖 빈칸' : q.img ? '🎬 영화' : '👤 인물';
+            const revealed = movieAnswerRevealedIndex === movieCurrentIndex;
+            let state;
+            if (revealed) {
+                const left = mixNextAt ? Math.max(0, Math.ceil((mixNextAt - Date.now()) / 1000)) : 0;
+                const last = movieCurrentIndex + 1 >= activeQuestions.length;
+                state = `✅ 정답 공개 · ${left}초 뒤 ${last ? '최종 결과' : '다음 문제'}`;
+            } else if (mixDeadline) {
+                state = `⏱ ${Math.max(0, Math.ceil((mixDeadline - Date.now()) / 1000))}초`;
+            } else {
+                state = isMixTap(q) ? '답을 기다리는 중…' : '먼저 맞히는 사람을 기다리는 중…';
+            }
+            if (isMixTap(q)) {
+                const ans = mixAnswers[movieCurrentIndex] || {};
+                state += ` · ${Object.keys(ans).length}/${Object.keys(latestRoomData.players || {}).length}명 답함`;
+            }
+            document.getElementById('mix-host-bar-text').textContent = `문제 ${movieCurrentIndex + 1} / ${activeQuestions.length} · ${kind} · ${state}`;
+        }
+        function mixHostSkip() { if (latestRoomData && latestRoomData.status === 'playing') { mixClearTimers(); hostNextMovieQuestion(); } }
         function mixBeginQuestion() {
-            clearInterval(mixTimer);
-            mixDeadline = 0;
+            mixClearTimers();
             if (selectedCategory !== 'mix') return;
             const q = activeQuestions[movieCurrentIndex];
-            if (!isMixTap(q)) return;
-            mixAnswers[movieCurrentIndex] = mixAnswers[movieCurrentIndex] || {};
-            const t = mixTimeLimit();
+            if (!q) return;
+            if (isMixTap(q)) mixAnswers[movieCurrentIndex] = mixAnswers[movieCurrentIndex] || {};
+            const t = isMixTap(q) ? mixTimeLimit() : mixChatTimeLimit();
+            renderMixHostBar();
+            mixTimer = setInterval(renderMixHostBar, 500);
             if (t > 0) {
                 mixDeadline = Date.now() + t * 1000;
+                clearInterval(mixTimer);
                 mixTimer = setInterval(() => {
-                    if (movieAnswerRevealedIndex === movieCurrentIndex) { clearInterval(mixTimer); return; }
-                    if (Date.now() >= mixDeadline) { clearInterval(mixTimer); revealMovieAnswer(); return; }
+                    renderMixHostBar();
+                    if (movieAnswerRevealedIndex === movieCurrentIndex) return;
+                    if (Date.now() >= mixDeadline) { revealMovieAnswer(); return; }
                     renderHostMoviePanel();
                 }, 500);
             }
@@ -2522,7 +2595,6 @@
             const right = Object.keys(ans).filter(id => mixIsCorrect(q, ans[id]));
             right.forEach(id => { if (latestRoomData.players[id]) latestRoomData.players[id].score += pts; });
             latestRoomData.mixCorrect[idx] = right;
-            clearInterval(mixTimer);
             renderHostScoreboard();
         }
 
@@ -2577,15 +2649,20 @@
             } else {
                 st.classList.add('hidden');
             }
-            // 남은 시간 표시
+            mixShowTimer(revealed);
+        }
+        // 참가자 폰: 남은 시간 / 다음 문제까지 표시
+        function mixShowTimer(revealed) {
             clearInterval(questionTimerInterval);
             const box = document.getElementById('player-timer-box');
-            if (!revealed && mixRound.timeLeft !== null && mixRound.timeLeft !== undefined) {
-                const end = mixRound.at + mixRound.timeLeft * 1000;
-                const tick = () => { document.getElementById('player-timer-sec').textContent = Math.max(0, Math.ceil((end - Date.now()) / 1000)); };
-                tick(); box.classList.remove('hidden');
-                questionTimerInterval = setInterval(tick, 300);
-            } else box.classList.add('hidden');
+            const secEl = document.getElementById('player-timer-sec');
+            let end = null, label = '';
+            if (!revealed && mixRound.timeLeft !== null && mixRound.timeLeft !== undefined) end = mixRound.at + mixRound.timeLeft * 1000;
+            else if (revealed && mixRound.nextIn !== null && mixRound.nextIn !== undefined) { end = mixRound.at + mixRound.nextIn * 1000; label = '다음 문제까지 '; }
+            if (end === null) { box.classList.add('hidden'); return; }
+            const tick = () => { secEl.textContent = label + Math.max(0, Math.ceil((end - Date.now()) / 1000)); };
+            tick(); box.classList.remove('hidden');
+            questionTimerInterval = setInterval(tick, 300);
         }
         // ===================== 올인원 끝 =====================
 
@@ -2875,7 +2952,8 @@
             const praiseSection = document.getElementById('praise-type-section');
             if (praiseSection) praiseSection.classList.toggle('hidden', !isPraise);
             const paRow = document.getElementById('phone-audio-row');
-            if (paRow) { paRow.classList.toggle('hidden', !(catKey === 'mix' || catKey === 'praise')); paRow.querySelector('input').checked = phoneAudioOn; }
+            if (paRow) { paRow.classList.toggle('hidden', catKey !== 'praise'); }
+            document.querySelectorAll('.phone-audio-check').forEach(el => { el.checked = phoneAudioOn; });
             const mixSection = document.getElementById('mix-section');
             if (mixSection) mixSection.classList.toggle('hidden', catKey !== 'mix');
             if (catKey === 'mix') renderMixRows();
@@ -2925,7 +3003,7 @@
             const cfg = DIFFICULTY_CONFIG[diffKey];
             const count = gameQuestionCount(catKey, diffKey);
             if (catKey === 'reaction') return `${RX_ROUNDS}라운드 · 빨리 누른 순서대로 점수`;
-            if (catKey === 'mix') return count ? `${count}문제 · 채팅 선착순 + OX·객관식은 맞힌 사람 모두 ${cfg.points}점` : '아래에서 문제를 담아 주세요';
+            if (catKey === 'mix') return count ? `${count}문제 · 자동으로 넘어감 · 채팅 선착순 + OX·객관식은 맞힌 사람 모두 ${cfg.points}점` : '아래에서 문제를 담아 주세요';
             if (catKey === 'king') return `${count}문제 (OX ${kingCounts.ox} · 객관식 ${kingCounts.mc}) · ${kingTimeLimit() ? `문제당 ${kingTimeLimit()}초` : '시간 제한 없음'} · 문제당 ${cfg.points}점`;
             if (isChatCategory(catKey)) return `${count}문제 · 선착순 정답 ${cfg.points}점`;
             const time = cfg.timeLimit > 0 ? `문제당 ${cfg.timeLimit}초` : '제한시간 없음';
@@ -3734,6 +3812,7 @@
             latestRoomData.difficulty = selectedDifficulty;
             latestRoomData.kingTime = kingTimeLimit();
             latestRoomData.mixTime = mixTimeLimit();
+            latestRoomData.mixChatTime = mixChatTimeLimit();
             latestRoomData.phoneAudio = phoneAudioOn;
             latestRoomData.status = 'playing';
             latestRoomData.questions = gameQuestions;
@@ -3891,6 +3970,7 @@
                 }
                 showToast(`🎉 ${pName}님이 《${q.title}》 선착순 정답!`);
                 renderHostScoreboard();
+                if (selectedCategory === 'mix') setTimeout(() => { if (movieAnswerRevealedIndex !== movieCurrentIndex) revealMovieAnswer(); }, 50);
             }
 
             renderHostMoviePanel();
@@ -3907,9 +3987,10 @@
             if (!latestRoomData || latestRoomData.status !== 'playing') return;
             const q = activeQuestions[movieCurrentIndex];
             if (!q) return;
-            if (movieAnswerRevealedIndex === movieCurrentIndex && isMixTap(q)) return;
+            if (movieAnswerRevealedIndex === movieCurrentIndex && selectedCategory === 'mix') return;
             movieAnswerRevealedIndex = movieCurrentIndex;
             if (isMixTap(q)) mixScoreQuestion(movieCurrentIndex);
+            if (selectedCategory === 'mix') { mixDeadline = 0; mixScheduleNext(); }
             renderHostMoviePanel();
             broadcastMovieRoundState();
             showToast(`📢 정답 공개: ${isMixTap(q) ? mixAnswerText(q) : `《${q.title}》`}`);
@@ -3927,6 +4008,7 @@
                 praise: hostPraiseSnapshot(),
                 mixAnswered: Object.keys(mixAnswers[movieCurrentIndex] || {}),
                 mixTimeLeft: mixDeadline && movieAnswerRevealedIndex !== movieCurrentIndex ? Math.max(0, (mixDeadline - Date.now()) / 1000) : null,
+                mixNextIn: mixNextAt ? Math.max(0, (mixNextAt - Date.now()) / 1000) : null,
                 mixCorrect: (latestRoomData && latestRoomData.mixCorrect) ? latestRoomData.mixCorrect[movieCurrentIndex] || null : null
             };
         }
@@ -3936,6 +4018,7 @@
         }
 
         function hostNextMovieQuestion() {
+            if (selectedCategory === 'mix') mixClearTimers();
             if (movieCurrentIndex + 1 >= activeQuestions.length) {
                 forceFinishQuiz();
                 return;
@@ -3971,20 +4054,20 @@
                 const isFirst = rank === 1 && p.score > 0;
 
                 return `
-                    <div class="p-4 sm:p-5 rounded-2xl border-2 ${isFirst ? 'bg-amber-500/15 border-amber-400 shadow-lg' : 'bg-slate-900/90 border-slate-800'} flex items-center justify-between gap-4 transition-all">
+                    <div class="score-card p-4 sm:p-5 rounded-2xl border-2 ${isFirst ? 'bg-amber-500/15 border-amber-400 shadow-lg' : 'bg-slate-900/90 border-slate-800'} flex items-center justify-between gap-4 transition-all">
                         <div class="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
                             <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl ${isFirst ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-200'} font-black text-lg sm:text-xl flex items-center justify-center shrink-0">
                                 ${medal}
                             </div>
                             <div class="min-w-0 flex-1">
                                 <div class="flex items-center gap-2 mb-1">
-                                    <span class="text-lg sm:text-xl font-black text-white truncate">${escapeHtml(p.name)}</span>${p.connected === false ? '<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 text-[10px] font-bold shrink-0">연결 끊김</span>' : ''}
+                                    <span class="score-name text-lg sm:text-xl font-black text-white truncate">${escapeHtml(p.name)}</span>${p.connected === false ? '<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 text-[10px] font-bold shrink-0">연결 끊김</span>' : ''}
                                     ${p.finished
-                                        ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[11px] font-black shrink-0">제출 완료</span>'
-                                        : `<span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 text-[11px] font-bold shrink-0">${p.progress}/${p.total} 진행</span>`
+                                        ? '<span class="score-progress px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[11px] font-black shrink-0">제출 완료</span>'
+                                        : `<span class="score-progress px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 text-[11px] font-bold shrink-0">${p.progress}/${p.total} 진행</span>`
                                     }
                                 </div>
-                                <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+                                <div class="score-progress w-full h-2 rounded-full bg-slate-800 overflow-hidden">
                                     <div class="h-full ${p.finished ? 'bg-emerald-400' : 'bg-amber-400'} transition-all duration-300" style="width: ${pct}%"></div>
                                 </div>
                             </div>
@@ -3992,7 +4075,7 @@
 
                         <div class="flex items-center gap-3 shrink-0">
                             <div class="text-right">
-                                <span class="text-2xl sm:text-4xl font-black ${isFirst ? 'gold-gradient' : 'text-amber-400'} tracking-tight">
+                                <span class="score-num text-2xl sm:text-4xl font-black ${isFirst ? 'gold-gradient' : 'text-amber-400'} tracking-tight">
                                     ${(p.score || 0).toLocaleString()}
                                 </span>
                                 <span class="text-xs sm:text-sm font-bold text-slate-400 ml-0.5">점</span>
@@ -4021,7 +4104,7 @@
         // 게임이 끝난 뒤 방을 닫지 않고 대기실로 돌아가기 (참가자는 QR을 다시 찍을 필요 없음)
         function hostBackToLobby() {
             if (currentRole !== 'host' || !latestRoomData) return;
-            clearInterval(mixTimer); mixDeadline = 0;
+            mixClearTimers(); renderMixHostBar();
             try { praiseStop(); } catch (e) {}
             rxStop();
             activeQuestions = [];
@@ -4051,8 +4134,9 @@
 
         function forceFinishQuiz() {
             if (!latestRoomData) return;
-            clearInterval(mixTimer); mixDeadline = 0;
+            mixClearTimers();
             latestRoomData.status = 'results';
+            renderMixHostBar();
             broadcastRoomState();
             renderFinalResults(latestRoomData);
         }
@@ -4308,7 +4392,7 @@
                 if (movieRoundWinner && movieRoundWinner.playerId) recordRoundWinner(movieCurrentIndex, movieRoundWinner.playerId, movieRoundWinner.name);
                 movieChatMessages = msg.movieChatMessages || [];
                 if (latestRoomData) latestRoomData.players = msg.players || latestRoomData.players;
-                mixRound = { answered: msg.mixAnswered || [], correct: msg.mixCorrect || null, timeLeft: (typeof msg.mixTimeLeft === 'number') ? msg.mixTimeLeft : null, at: Date.now() };
+                mixRound = { answered: msg.mixAnswered || [], correct: msg.mixCorrect || null, timeLeft: (typeof msg.mixTimeLeft === 'number') ? msg.mixTimeLeft : null, nextIn: (typeof msg.mixNextIn === 'number') ? msg.mixNextIn : null, at: Date.now() };
                 // 낸 답이 진행자에게 아직 안 들어갔으면 다시 보냄
                 if (selectedCategory === 'mix' && mixMyAnswers[movieCurrentIndex] !== undefined && movieAnswerRevealedIndex !== movieCurrentIndex
                     && !mixRound.answered.includes(playerId) && hostConn && hostConn.open) {
@@ -4495,7 +4579,9 @@
             // 난이도별 제한 시간 타이머
             const timerBox = document.getElementById('player-timer-box');
             const timeLimit = selectedCategory === 'king' ? kingTimeLimit() : (selectedCategory === 'bible' ? diffConfig.timeLimit : 0);
-            if (timeLimit > 0) {
+            if (selectedCategory === 'mix') {
+                mixShowTimer(movieAnswerRevealedIndex === idx);
+            } else if (timeLimit > 0) {
                 timerBox.classList.remove('hidden');
                 questionTimeLeft = timeLimit;
                 document.getElementById('player-timer-sec').textContent = questionTimeLeft;
