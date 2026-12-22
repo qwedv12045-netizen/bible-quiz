@@ -1636,7 +1636,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-10-king30';
+        const QUIZ_VER = '2026-12-mqtt-11-kingmix';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -2229,7 +2229,16 @@
                 const nMc = Math.min(mcPool.length, KING_MC_COUNT);
                 const mc = pickFreshQuestions(mcPool, nMc, 'king:mc');
                 const ox = pickFreshQuestions(oxPool, Math.min(oxPool.length, count - mc.length), 'king:ox');
-                return shuffleArray(ox.concat(mc));
+                // 객관식이 한쪽에 몰리지 않게 전체에 고르게 섞음 (구간마다 객관식 1문제씩, 구간 안 위치는 무작위)
+                const total = ox.length + mc.length, out = [];
+                const oxQ = shuffleArray(ox), mcQ = shuffleArray(mc);
+                const mcPos = new Set();
+                for (let i = 0; i < mcQ.length; i++) {
+                    const from = Math.floor(i * total / mcQ.length), to = Math.floor((i + 1) * total / mcQ.length);
+                    mcPos.add(from + Math.floor(Math.random() * Math.max(1, to - from)));
+                }
+                for (let i = 0; i < total; i++) out.push(mcPos.has(i) && mcQ.length ? mcQ.pop() : (oxQ.pop() || mcQ.pop()));
+                return out;
             }
             if (isNoDifficultyCategory(catKey)) {
                 const all = allMovieQuestions();
