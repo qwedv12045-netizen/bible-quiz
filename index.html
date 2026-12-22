@@ -108,6 +108,8 @@
         body.host-screen { zoom: var(--fit, 1); margin-top: calc(50dvh * (1 - var(--fit, 1)) / var(--fit, 1)); }
         #fit-btn { display: none; }
         body.host-screen #fit-btn { display: flex; }
+        /* TV·큰 모니터(가로로 넓은 화면): 양옆이 비지 않게 화면 높이에 맞춰 자동으로 크게 */
+        body.tv-scale > header, body.tv-scale #app-container { zoom: var(--tv, 1); }
         /* 찬양 퀴즈 이퀄라이저 */
         .praise-eq { display: flex; justify-content: center; align-items: flex-end; gap: 6px; height: 56px; }
         .praise-eq span { width: 9px; height: 12px; border-radius: 4px; background: linear-gradient(#fbbf24, #f59e0b); opacity: .45; }
@@ -130,6 +132,7 @@
             const next = SCREEN_FITS[(SCREEN_FITS.indexOf(cur) + 1) % SCREEN_FITS.length] || 1;
             try { localStorage.setItem('screenFit', String(next)); } catch (e) {}
             applyScreenFit(next);
+            if (typeof updateTvScale === 'function') updateTvScale();
         }
         applyScreenFit(parseFloat(localStorage.getItem('screenFit') || '1') || 1);
     </script>
@@ -1956,7 +1959,55 @@
             const hostPanel = document.getElementById('host-movie-live-panel');
             document.body.classList.toggle('host-live',
                 viewId === 'view-host-scoreboard' && !!hostPanel && !hostPanel.classList.contains('hidden'));
+            updateTvScale();
         }
+
+        // TV·큰 모니터: 화면 가운데에 작게 몰리지 않도록, 화면 높이에 맞춰 내용 전체를 키우고 폭도 넓힘
+        // (영화·찬양처럼 이미 화면을 꽉 채우는 진행 화면과 참가자 휴대폰은 그대로)
+        let tvScaleKey = '';
+        function updateTvScale(force) {
+            const body = document.body, header = document.querySelector('body > header'), main = document.getElementById('app-container');
+            if (!header || !main) return;
+            const W = window.innerWidth, H = window.innerHeight;
+            const on = W >= 1200 && W / H >= 1.25 && currentRole !== 'player' && !body.classList.contains('wide-mode');
+            if (!on) {
+                if (body.classList.contains('tv-scale')) { body.classList.remove('tv-scale'); header.style.maxWidth = main.style.maxWidth = ''; }
+                tvScaleKey = ''; return;
+            }
+            const fit = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fit')) || 1;
+            const availW = W / fit * 0.95, availH = H / fit * 0.93;
+            // 같은 레이아웃 안에서 그림을 그리기 전에 한 번에 재고 바꾸므로 화면이 깜빡이지 않음
+            body.classList.add('tv-scale');
+            const measure = (maxW) => {
+                document.documentElement.style.setProperty('--tv', 1);
+                header.style.maxWidth = main.style.maxWidth = maxW ? maxW + 'px' : '';
+                return header.offsetHeight + 24 + main.offsetHeight;
+            };
+            const h1 = measure(0), baseW = main.offsetWidth || 896;
+            let z = Math.min(availH / h1, availW / baseW, 2.2);
+            let maxW = 0;
+            if (z > 1 && availW / z > baseW * 1.05) {
+                // 높이 때문에 더 못 키우면, 폭을 넓혀서 내용이 낮아지게 한 뒤 다시 계산
+                maxW = Math.round(Math.min(availW / z, baseW * 1.45));
+                const h2 = measure(maxW);
+                z = Math.min(availH / h2, availW / maxW, 2.2);
+            }
+            z = Math.max(1, Math.round(z * 100) / 100);
+            if (z <= 1.02) { header.style.maxWidth = main.style.maxWidth = ''; body.classList.remove('tv-scale'); tvScaleKey = ''; return; }
+            document.documentElement.style.setProperty('--tv', z);
+            tvScaleKey = W + 'x' + H + ':' + h1;
+        }
+        window.addEventListener('resize', () => updateTvScale());
+        window.addEventListener('load', () => updateTvScale());
+        // 참가자 목록이 늘어나는 등 내용 높이가 바뀌면 다시 맞춤
+        setInterval(() => {
+            const main = document.getElementById('app-container');
+            if (!main || !document.body.classList.contains('tv-scale')) { if (window.innerWidth >= 1200 && !tvScaleKey) updateTvScale(); return; }
+            const z = parseFloat(document.documentElement.style.getPropertyValue('--tv')) || 1;
+            const header = document.querySelector('body > header');
+            const h = header.offsetHeight + 24 + main.offsetHeight;
+            if (h * z > window.innerHeight * 0.97 || h * z < window.innerHeight * 0.80) updateTvScale();
+        }, 1500);
 
         function resetToHome(keepSession) {
             leavingIntentionally = true;
