@@ -430,17 +430,17 @@
                     <div id="mix-section" class="hidden p-2.5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-1.5">
                         <div class="flex items-center justify-between gap-2 flex-wrap">
                             <span class="flex items-center gap-3"><span class="text-xs font-black text-amber-400 uppercase tracking-wider">2. 문제 담기 (최대 100문제)</span>
-                            <span class="text-xs font-bold text-slate-400">각자 폰에서 풀어요 · 찬양은 각자 폰에서 재생</span></span>
+                            <span class="text-xs font-bold text-slate-400">각자 폰에서 풀어요</span></span>
                             <span id="mix-desc" class="text-xs text-slate-300 font-medium">총 0문제</span>
                         </div>
-                        <div id="mix-rows" class="grid grid-cols-2 lg:grid-cols-4 gap-1.5"></div>
+                        <div id="mix-rows" class="grid grid-cols-2 lg:grid-cols-3 gap-1.5"></div>
                         <div class="flex flex-wrap items-center justify-center gap-1.5 text-sm">
                             <span class="font-black text-sky-300">⏱ OX·객관식</span>
                             <button type="button" onclick="setMixTime((mixCfg.time || 0) - 5)" class="w-7 h-7 rounded-lg bg-slate-700 text-white font-black">−</button>
                             <input id="mix-time-input" type="number" inputmode="numeric" min="0" max="300" onchange="setMixTime(this.value)" class="w-12 py-0.5 rounded-lg bg-slate-950 border border-slate-600 text-center text-base font-black text-white">
                             <button type="button" onclick="setMixTime((mixCfg.time || 0) + 5)" class="w-7 h-7 rounded-lg bg-slate-700 text-white font-black">+</button>
                             <span class="text-slate-400 text-xs">초</span>
-                            <span class="ml-1 font-black text-sky-300">💬 채팅 문제</span>
+                            <span class="ml-1 font-black text-sky-300">✏️ 영화·인물·빈칸</span>
                             <button type="button" onclick="setMixChatTime((mixCfg.chatTime || 0) - 5)" class="w-7 h-7 rounded-lg bg-slate-700 text-white font-black">−</button>
                             <input id="mix-chat-time-input" type="number" inputmode="numeric" min="0" max="300" onchange="setMixChatTime(this.value)" class="w-12 py-0.5 rounded-lg bg-slate-950 border border-slate-600 text-center text-base font-black text-white">
                             <button type="button" onclick="setMixChatTime((mixCfg.chatTime || 0) + 5)" class="w-7 h-7 rounded-lg bg-slate-700 text-white font-black">+</button>
@@ -1817,7 +1817,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-19-ads';
+        const QUIZ_VER = '2026-12-mqtt-20-nosong';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -2360,8 +2360,6 @@
             { key: 'bibleox', label: '✝️ 성경 진위 OX', pool: () => ['easy', 'medium', 'hard'].flatMap(d => (QUESTION_BANK.bible || {})[d] || []) },
             { key: 'movie', label: '🎬 영화 장면', pool: () => allMovieQuestions() },
             { key: 'person', label: '👤 인물 퀴즈', pool: () => ['easy', 'medium', 'hard'].flatMap(d => (QUESTION_BANK.person || {})[d] || []) },
-            { key: 'ccm', label: '🎸 찬양 CCM', pool: () => (QUESTION_BANK.praise || {}).ccm || [] },
-            { key: 'hymn', label: '📖 찬송가', pool: () => (QUESTION_BANK.praise || {}).hymn || [] },
             { key: 'verse', label: '📝 구절 빈칸', pool: () => ['easy', 'medium', 'hard'].flatMap(d => (QUESTION_BANK.verse || {})[d] || []) },
             { key: 'kingox', label: '🏆 바이블킹 OX', pool: () => ((QUESTION_BANK.king || {}).easy || []).filter(q => q.kind !== 'mc') },
             { key: 'kingmc', label: '🏆 바이블킹 객관식', pool: () => ((QUESTION_BANK.king || {}).easy || []).filter(q => q.kind === 'mc') }
@@ -2389,7 +2387,7 @@
         function isMixTap(q) { return selectedCategory === 'mix' && mixMode(q) !== 'chat'; }
         let mixCfg = (() => {
             try { const v = JSON.parse(localStorage.getItem('mix-cfg')); if (v && v.counts) return Object.assign({ time: 20, chatTime: 30, ordered: false }, v); } catch (e) {}
-            return { counts: { bibleox: 5, movie: 5, ccm: 5, kingmc: 5 }, time: 20, chatTime: 30, ordered: false };
+            return { counts: { bibleox: 5, movie: 5, person: 5, kingmc: 5 }, time: 20, chatTime: 30, ordered: false };
         })();
         function saveMixCfg() { try { localStorage.setItem('mix-cfg', JSON.stringify(mixCfg)); } catch (e) {} }
         function mixCounts() {
@@ -2633,7 +2631,7 @@
                 const songStarted = () => !q.yt || (praiseAudio.loadedId === q.yt && praiseTime() > 0.5);
                 const tick = () => {
                     if (!mixDeadlines[idx]) {
-                        if (!songStarted()) { document.getElementById('player-timer-sec').textContent = t; return; // 노래 시작 전엔 시간이 안 흐름 }
+                        if (!songStarted()) { document.getElementById('player-timer-sec').textContent = t; return; /* 노래 시작 전엔 시간이 안 흐름 */ }
                         mixDeadlines[idx] = Date.now() + t * 1000;
                     }
                     const end = mixDeadlines[idx];
