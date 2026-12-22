@@ -415,6 +415,10 @@
                     </div>
 
                     <!-- 찬양 퀴즈: 난이도 대신 CCM / 찬송가 선택 -->
+                    <label id="phone-audio-row" class="hidden flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-800 text-sm font-bold text-slate-200 cursor-pointer">
+                        <input type="checkbox" class="phone-audio-check w-4 h-4" onchange="setPhoneAudio(this.checked)"> 📱 찬양 문제를 참가자 휴대폰에서도 들을 수 있게 하기 <span class="text-xs text-slate-400 font-medium">(폰에서 '내 폰으로 듣기'를 누른 사람만)</span>
+                    </label>
+
                     <div id="mix-section" class="hidden p-2.5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-1.5">
                         <div class="flex items-center justify-between gap-2 flex-wrap">
                             <span class="text-xs font-black text-amber-400 uppercase tracking-wider">2. 문제 담기 (종류별 개수 · 최대 100문제)</span>
@@ -901,6 +905,76 @@
             error: '⚠️ 이 영상은 재생할 수 없어요. 다음 문제로 넘겨주세요.'
         };
         function canControlPraise() { return currentRole === 'host' || currentRole === 'solo'; }
+        // 📱 휴대폰으로도 찬양 듣기: 진행자가 허용하고, 참가자가 '내 폰으로 듣기'를 누르면 진행자 재생 위치에 맞춰 같이 나옴
+        let phoneListen = false;      // 참가자가 듣기를 켰는지
+        let hostPraise = null;        // 진행자 재생 상태 { yt, state, t, at }
+        let phoneAudioOn = (() => { try { return localStorage.getItem('phone-audio') !== '0'; } catch (e) { return true; } })();
+        function praiseAllowed() { return canControlPraise() || (currentRole === 'player' && phoneListen); }
+        function phoneAudioEnabled() {
+            if (currentRole === 'player') return !(latestRoomData && latestRoomData.phoneAudio === false);
+            return phoneAudioOn;
+        }
+        function setPhoneAudio(on) {
+            phoneAudioOn = !!on;
+            try { localStorage.setItem('phone-audio', on ? '1' : '0'); } catch (e) {}
+            document.querySelectorAll('.phone-audio-check').forEach(el => { el.checked = phoneAudioOn; });
+            if (latestRoomData) {
+                latestRoomData.phoneAudio = phoneAudioOn;
+                if (latestRoomData.status === 'playing') { broadcastMovieRoundState(); renderHostMoviePanel(); }
+                else broadcastRoomState();
+            }
+        }
+        // 진행자: 재생/멈춤/건너뛰기가 바뀔 때마다 휴대폰에 위치를 알림
+        let praiseSyncTimer = null;
+        function hostPraiseSnapshot() {
+            return { yt: praiseAudio.loadedId, state: praiseAudio.state, t: praiseTime() };
+        }
+        function queuePraiseSync() {
+            if (currentRole !== 'host' || !latestRoomData || latestRoomData.status !== 'playing') return;
+            clearTimeout(praiseSyncTimer);
+            praiseSyncTimer = setTimeout(() => {
+                try { broadcastCustomPayload(Object.assign({ type: 'PRAISE_SYNC', phoneAudio: phoneAudioOn }, hostPraiseSnapshot())); } catch (e) {}
+            }, 250);
+        }
+        // 참가자: 내 폰 소리를 진행자 상태에 맞춤
+        function phonePraiseApply() {
+            if (currentRole !== 'player') return;
+            const q = activeQuestions[movieCurrentIndex];
+            const ok = phoneListen && phoneAudioEnabled() && latestRoomData && latestRoomData.status === 'playing' && q && q.yt;
+            if (!ok) { if (praiseAudio.loadedId) praiseStop(); return; }
+            const hp = hostPraise && hostPraise.yt === q.yt ? hostPraise : null;
+            const shouldPlay = !!hp && (hp.state === 'playing' || hp.state === 'loading');
+            const target = hp ? hp.t + (hp.state === 'playing' ? (Date.now() - hp.at) / 1000 : 0) : 0;
+            ensurePraisePlayer(function () {
+                const pl = praiseAudio.player;
+                if (praiseAudio.loadedId !== q.yt) {
+                    praiseAudio.loadedId = q.yt;
+                    if (shouldPlay) { setPraiseState('loading'); pl.loadVideoById({ videoId: q.yt, startSeconds: Math.max(0, target) }); watchPraiseBlocked(q.yt); }
+                    else { pl.cueVideoById({ videoId: q.yt, startSeconds: Math.max(0, target) }); setPraiseState('idle'); }
+                } else if (shouldPlay) {
+                    if (Math.abs(praiseTime() - target) > 2) pl.seekTo(Math.max(0, target), true);
+                    pl.playVideo();
+                    watchPraiseBlocked(q.yt);
+                } else {
+                    try { pl.pauseVideo(); } catch (e) {}
+                    if (hp && Math.abs(praiseTime() - target) > 2) pl.seekTo(Math.max(0, target), true);
+                }
+                pl.setVolume(100);
+            });
+        }
+        function phonePraiseToggle() {
+            phoneListen = !phoneListen;
+            if (phoneListen) {
+                // 사파리는 화면을 누른 순간에만 소리를 허락하므로, 플레이어가 준비됐으면 지금 바로 재생 시작
+                const q = activeQuestions[movieCurrentIndex];
+                if (praiseAudio.ready && q && q.yt) { try { praiseAudio.player.playVideo(); } catch (e) {} }
+                phonePraiseApply();
+            } else {
+                praiseStop();
+                setPraiseState('idle');
+            }
+            renderPlayerCurrentQuestion();
+        }
         function setPraiseState(s) {
             praiseAudio.state = s;
             document.querySelectorAll('.praise-status').forEach(el => { el.textContent = PRAISE_STATUS_TEXT[s] || ''; });
@@ -935,6 +1009,7 @@
                             else if (e.data === 2) setPraiseState('paused');
                             else if (e.data === 0) setPraiseState('ended');
                             else if (e.data === 3) setPraiseState('loading');
+                            if (e.data === 1 || e.data === 2 || e.data === 0) queuePraiseSync();
                         },
                         onError: function () { setPraiseState('error'); }
                     }
@@ -958,6 +1033,7 @@
                     if (fromStart) p.seekTo(0, true);
                     p.playVideo();
                 }
+                setTimeout(queuePraiseSync, 600);
                 p.setVolume(100);
                 watchPraiseBlocked(q.yt);
             });
@@ -971,7 +1047,7 @@
             clearInterval(praiseWatchTimer);
             let last = praiseTime(), ticks = 0;
             praiseWatchTimer = setInterval(function () {
-                if (praiseAudio.loadedId !== id || !canControlPraise()) { clearInterval(praiseWatchTimer); return; }
+                if (praiseAudio.loadedId !== id || !praiseAllowed()) { clearInterval(praiseWatchTimer); return; }
                 const t = praiseTime();
                 const moving = t > last + 0.3;
                 last = t;
@@ -1012,6 +1088,7 @@
             const p = praiseAudio.player;
             p.seekTo(Math.max(0, (p.getCurrentTime() || 0) + sec), true);
             p.playVideo();
+            setTimeout(queuePraiseSync, 600);
         }
         function praiseStop() {
             clearInterval(praiseWatchTimer);
@@ -1041,13 +1118,22 @@
                         <button type="button" onclick="praisePlay(true)" class="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-black text-sm">⏮ 처음부터</button>
                    </div>
                    <p class="praise-status text-sm font-bold text-amber-300">${PRAISE_STATUS_TEXT[praiseAudio.loadedId === q.yt ? praiseAudio.state : 'idle']}</p>`
-                : `<p class="text-sm font-bold text-amber-300">🔊 진행자 화면(스피커)에서 찬양이 나와요. 잘 듣고 제목을 입력하세요!</p>`;
+                : !phoneAudioEnabled()
+                ? `<p class="text-sm font-bold text-amber-300">🔊 진행자 화면(스피커)에서 찬양이 나와요. 잘 듣고 제목을 입력하세요!</p>`
+                : `<div class="space-y-2">
+                        <button type="button" onclick="phonePraiseToggle()" class="px-5 py-3 rounded-xl ${phoneListen ? 'bg-slate-700 text-white' : 'bg-amber-500 text-slate-950'} font-black text-base active:scale-95">${phoneListen ? '🔇 내 폰 소리 끄기' : '🔊 내 폰으로 듣기'}</button>
+                        <p class="praise-status text-sm font-bold text-amber-300">${phoneListen ? (PRAISE_STATUS_TEXT[praiseAudio.loadedId === q.yt ? praiseAudio.state : 'idle'] || '') : '진행자 스피커로 들어도 되고, 버튼을 누르면 내 폰에서도 나와요'}</p>
+                   </div>`;
+            const hostPhoneToggle = currentRole === 'host'
+                ? `<label class="flex items-center justify-center gap-2 text-xs font-bold text-slate-300 cursor-pointer"><input type="checkbox" class="phone-audio-check w-4 h-4" ${phoneAudioOn ? 'checked' : ''} onchange="setPhoneAudio(this.checked)"> 📱 참가자 휴대폰에서도 듣기 허용</label>`
+                : '';
             const playing = praiseAudio.loadedId === q.yt && praiseAudio.state === 'playing';
             return `<div class="p-6 sm:p-8 text-center space-y-4 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900">
                         <div class="text-5xl">🎵</div>
                         <p class="text-xl sm:text-2xl font-black text-white">이 찬양의 제목은?</p>
                         <div class="praise-eq ${playing ? 'is-playing' : ''}">${bars}</div>
                         ${controls}
+                        ${hostPhoneToggle}
                     </div>`;
         }
 
@@ -1715,7 +1801,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-13-mix';
+        const QUIZ_VER = '2026-12-mqtt-14-phoneaudio';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -2788,6 +2874,8 @@
             if (diffSection && isPraise) diffSection.classList.add('hidden');
             const praiseSection = document.getElementById('praise-type-section');
             if (praiseSection) praiseSection.classList.toggle('hidden', !isPraise);
+            const paRow = document.getElementById('phone-audio-row');
+            if (paRow) { paRow.classList.toggle('hidden', !(catKey === 'mix' || catKey === 'praise')); paRow.querySelector('input').checked = phoneAudioOn; }
             const mixSection = document.getElementById('mix-section');
             if (mixSection) mixSection.classList.toggle('hidden', catKey !== 'mix');
             if (catKey === 'mix') renderMixRows();
@@ -3617,6 +3705,7 @@
             latestRoomData.difficulty = selectedDifficulty;
             latestRoomData.kingTime = kingTimeLimit();
             latestRoomData.mixTime = mixTimeLimit();
+            latestRoomData.phoneAudio = phoneAudioOn;
             latestRoomData.status = 'playing';
             latestRoomData.questions = gameQuestions;
             latestRoomData.roundWinners = {};
@@ -3805,6 +3894,8 @@
                 movieRoundWinner: movieRoundWinner,
                 movieChatMessages: movieChatMessages.slice(-40),
                 players: latestRoomData ? latestRoomData.players : {},
+                phoneAudio: phoneAudioOn,
+                praise: hostPraiseSnapshot(),
                 mixAnswered: Object.keys(mixAnswers[movieCurrentIndex] || {}),
                 mixTimeLeft: mixDeadline && movieAnswerRevealedIndex !== movieCurrentIndex ? Math.max(0, (mixDeadline - Date.now()) / 1000) : null,
                 mixCorrect: (latestRoomData && latestRoomData.mixCorrect) ? latestRoomData.mixCorrect[movieCurrentIndex] || null : null
@@ -4166,7 +4257,15 @@
                 return;
             }
 
+            if (msg.type === 'PRAISE_SYNC') {
+                hostPraise = { yt: msg.yt, state: msg.state, t: Number(msg.t) || 0, at: Date.now() };
+                if (latestRoomData && typeof msg.phoneAudio === 'boolean') latestRoomData.phoneAudio = msg.phoneAudio;
+                phonePraiseApply();
+                return;
+            }
             if (msg.type === 'MOVIE_ROUND_UPDATE') {
+                if (msg.praise) hostPraise = { yt: msg.praise.yt, state: msg.praise.state, t: Number(msg.praise.t) || 0, at: Date.now() };
+                if (latestRoomData && typeof msg.phoneAudio === 'boolean') latestRoomData.phoneAudio = msg.phoneAudio;
                 movieCurrentIndex = msg.movieCurrentIndex;
                 movieAnswerRevealedIndex = typeof msg.movieAnswerRevealedIndex === 'number' ? msg.movieAnswerRevealedIndex : -1;
                 movieRoundWinner = msg.movieRoundWinner;
@@ -4238,6 +4337,7 @@
 
         function renderPlayerCurrentQuestion() {
             clearInterval(questionTimerInterval);
+            if (currentRole === 'player') phonePraiseApply();
             const catConfig = CATEGORY_CONFIG[selectedCategory];
             const diffConfig = DIFFICULTY_CONFIG[selectedDifficulty];
             const total = activeQuestions.length;
@@ -4266,6 +4366,7 @@
                 movieVis.classList.toggle('max-w-2xl', !q.img);
                 movieVis.classList.remove('hidden');
                 if (currentRole === 'solo') syncPraiseForQuestion(q);
+                if (currentRole === 'player' && q.yt && phoneAudioEnabled() && !praiseAudio.ready) ensurePraisePlayer(function () {}); // 미리 준비해 두면 누르자마자 나옴
                 const hintEl = document.getElementById('player-verse-text');
                 hintEl.textContent = q.text;
                 // 사진·찬양 문제는 힌트를 작게, 사진/소리가 주인공이 되도록
