@@ -1801,7 +1801,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-15-verhint';
+        const QUIZ_VER = '2026-12-mqtt-16-compat';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -3105,6 +3105,23 @@
 
         // 짧은 참여 링크: https://…/bible-quiz/#1234
         // QR/링크에 버전 표시를 붙여서, 휴대폰이 예전에 저장해 둔(캐시된) 페이지 대신 항상 새 버전을 받게 함
+        // 모든 문제 목록의 지문(문제 번호로 주고받으므로, 이게 같으면 서로 호환됨)
+        let quizDataSigCache = null;
+        function quizDataSig() {
+            if (quizDataSigCache) return quizDataSigCache;
+            let h = 5381;
+            const add = (str) => { str = String(str); for (let i = 0; i < str.length; i++) h = ((h * 33) ^ str.charCodeAt(i)) >>> 0; };
+            Object.keys(QUESTION_BANK).sort().forEach(cat => {
+                add('#' + cat);
+                Object.keys(QUESTION_BANK[cat] || {}).sort().forEach(d => {
+                    add('@' + d);
+                    (QUESTION_BANK[cat][d] || []).forEach(q => add((q.text || '') + '|' + (q.title || '') + '|' + (q.yt || '') + '|' + (q.img || '')));
+                });
+            });
+            mixPool().forEach(q => add('m' + (q.text || '') + (q.title || '')));
+            quizDataSigCache = 'd' + h.toString(36) + '-' + mixPool().length;
+            return quizDataSigCache;
+        }
         function quizBuildNo(v) { const m = /mqtt-(\d+)/.exec(String(v || '')); return m ? +m[1] : 0; }
         // 휴대폰이 더 새 버전이면 = 이 컴퓨터(진행자) 페이지가 예전 것 → 크게 안내
         function showHostOldBanner() {
@@ -3205,7 +3222,8 @@
                     setTimeout(() => { try { conn.close(); } catch (e) {} }, 250);
                     return;
                 }
-                if (msg.ver !== QUIZ_VER) {
+                // 버전 글자가 달라도 문제 목록이 똑같으면 입장 허용 (작은 화면 수정 때문에 못 들어오는 일 방지)
+                if (msg.ver !== QUIZ_VER && !(msg.sig && msg.sig === quizDataSig())) {
                     try { conn.send({ type: 'VERSION_MISMATCH', hostVer: QUIZ_VER }); } catch (e) {}
                     if (quizBuildNo(msg.ver) > quizBuildNo(QUIZ_VER)) showHostOldBanner();
                     setTimeout(() => { try { conn.close(); } catch (e) {} }, 400);
@@ -4158,7 +4176,7 @@
                     setJoinButtonBusy(false);
                     showJoinStatus('');
                     setConnBadge(`방 #${currentRoomCode} 연결됨`, true);
-                    conn.send({ type: 'JOIN', playerId: playerId, name: playerName, ver: QUIZ_VER });
+                    conn.send({ type: 'JOIN', playerId: playerId, name: playerName, ver: QUIZ_VER, sig: quizDataSig() });
                     requestWakeLock();
                     if (firstTime) {
                         document.getElementById('player-welcome-name').textContent = `${playerName}님, 환영합니다!`;
@@ -4243,7 +4261,7 @@
                 // 한 번은 최신 버전으로 자동 새로고침 후 같은 방에 다시 입장 (무한 반복 방지: 2분에 1번)
                 let last = 0;
                 try { last = +sessionStorage.getItem('quiz-ver-reload') || 0; } catch (e) {}
-                const hostNewer = msg.hostVer ? quizBuildNo(msg.hostVer) > quizBuildNo(QUIZ_VER) : true;
+                const hostNewer = msg.hostVer ? quizBuildNo(msg.hostVer) > quizBuildNo(QUIZ_VER) : false; // hostVer가 없으면 진행자가 예전 버전
                 if (!hostNewer) {
                     // 내 폰이 더 새 버전 → 진행자 컴퓨터를 새로고침해야 함
                     showToast('진행자 컴퓨터 화면이 예전 버전이에요. 진행자 컴퓨터를 새로고침하고 방을 다시 만든 뒤 QR을 다시 찍어주세요.');
