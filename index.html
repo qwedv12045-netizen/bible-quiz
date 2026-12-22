@@ -1010,6 +1010,7 @@
             window.onYouTubeIframeAPIReady = function () {
                 praiseAudio.player = new YT.Player('yt-audio-player', {
                     width: 320, height: 180,
+                    host: 'https://www.youtube-nocookie.com', // 개인 맞춤 광고·기록 줄이기
                     playerVars: { autoplay: 0, controls: 1, playsinline: 1, rel: 0 },
                     events: {
                         onReady: function () {
@@ -1087,8 +1088,8 @@
                 tip.style.cssText = 'padding:8px 10px;font-weight:900;font-size:14px;color:#fcd34d;text-align:center;line-height:1.35;';
                 host.insertBefore(tip, host.firstChild);
             }
-            tip.textContent = '🔇 소리가 막혔어요! 아래 영상의 ▶를 한 번 눌러주세요';
-            document.querySelectorAll('.praise-status').forEach(el => { el.textContent = '🔇 자동 재생이 막혔어요. 오른쪽 아래 영상의 ▶를 눌러주세요'; });
+            tip.textContent = '📺 광고가 나오면 아래 영상에서 "건너뛰기"를, 소리가 안 나면 ▶를 눌러주세요';
+            document.querySelectorAll('.praise-status').forEach(el => { el.textContent = '📺 광고 중이거나 재생이 막혔어요. 오른쪽 아래 영상을 확인해 주세요 (광고 중엔 시간이 안 흘러요)'; });
             const iframe = host.querySelector('iframe');
             if (iframe) { iframe.style.display = 'block'; iframe.width = 320; iframe.height = 180; }
         }
@@ -1816,7 +1817,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-18-mixself';
+        const QUIZ_VER = '2026-12-mqtt-19-ads';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -2628,9 +2629,14 @@
             const box = document.getElementById('player-timer-box');
             const t = mixTimeFor(q);
             if (!done && t > 0) {
-                if (!mixDeadlines[idx]) mixDeadlines[idx] = Date.now() + t * 1000;
-                const end = mixDeadlines[idx];
+                // 찬양은 노래가 실제로 나오기 시작할 때부터 시간을 잼 (광고·불러오는 시간은 빼기)
+                const songStarted = () => !q.yt || (praiseAudio.loadedId === q.yt && praiseTime() > 0.5);
                 const tick = () => {
+                    if (!mixDeadlines[idx]) {
+                        if (!songStarted()) { document.getElementById('player-timer-sec').textContent = t; return; // 노래 시작 전엔 시간이 안 흐름 }
+                        mixDeadlines[idx] = Date.now() + t * 1000;
+                    }
+                    const end = mixDeadlines[idx];
                     const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
                     document.getElementById('player-timer-sec').textContent = left;
                     if (Date.now() >= end && playerCurrentIndex === idx && !playerAnswers[idx]) mixRecord({ timeout: true, isCorrect: false });
