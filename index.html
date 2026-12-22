@@ -793,7 +793,7 @@
                 label: '🏆 바이블 킹 (초등부)',
                 shortLabel: '🏆 바이블킹',
                 icon: '🏆',
-                desc: '초등부 하반기 본문 · OX 70% + 객관식 30%',
+                desc: '초등부 하반기 본문 · 30문제 (OX 21 + 객관식 9) · 문제당 20초',
                 prompt: '바이블 킹 퀴즈! 맞으면 O, 틀리면 X (객관식은 정답 번호)'
             },
             reaction: {
@@ -1636,7 +1636,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-9-king';
+        const QUIZ_VER = '2026-12-mqtt-10-king30';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -2169,8 +2169,8 @@
         function isNoDifficultyCategory(catKey) {
             return catKey === 'movie' || catKey === 'king';
         }
-        // 바이블 킹: 한 게임 25문제 중 OX 18 · 객관식 7 (약 70:30)
-        const KING_GAME_COUNT = 25, KING_MC_COUNT = 7;
+        // 바이블 킹: 한 게임 30문제 중 OX 21 · 객관식 9 (정확히 70:30)
+        const KING_GAME_COUNT = 30, KING_MC_COUNT = 9, KING_TIME_LIMIT = 20; // 문제당 20초
         function allMovieQuestions() {
             const bank = QUESTION_BANK.movie || {};
             return Object.values(bank).flat();
@@ -2184,7 +2184,7 @@
         }
         function diffLabelFor(catKey, diffKey) {
             if (catKey === 'reaction') return `${RX_ROUNDS}라운드`;
-            if (catKey === 'king') return 'OX + 객관식';
+            if (catKey === 'king') return `OX + 객관식 · ${KING_TIME_LIMIT}초`;
             if (isNoDifficultyCategory(catKey)) return '📸 전체';
             return (DIFFICULTY_CONFIG[diffKey] || DIFFICULTY_CONFIG.easy).label;
         }
@@ -2422,6 +2422,7 @@
             const cfg = DIFFICULTY_CONFIG[diffKey];
             const count = gameQuestionCount(catKey, diffKey);
             if (catKey === 'reaction') return `${RX_ROUNDS}라운드 · 빨리 누른 순서대로 점수`;
+            if (catKey === 'king') return `${count}문제 (OX ${count - KING_MC_COUNT} · 객관식 ${KING_MC_COUNT}) · 문제당 ${KING_TIME_LIMIT}초 · 문제당 ${cfg.points}점`;
             if (isChatCategory(catKey)) return `${count}문제 · 선착순 정답 ${cfg.points}점`;
             const time = cfg.timeLimit > 0 ? `문제당 ${cfg.timeLimit}초` : '제한시간 없음';
             const score = `문제당 ${cfg.points}점`;
@@ -3894,9 +3895,10 @@
 
             // 난이도별 제한 시간 타이머
             const timerBox = document.getElementById('player-timer-box');
-            if (diffConfig.timeLimit > 0 && selectedCategory === 'bible') {
+            const timeLimit = selectedCategory === 'king' ? KING_TIME_LIMIT : (selectedCategory === 'bible' ? diffConfig.timeLimit : 0);
+            if (timeLimit > 0) {
                 timerBox.classList.remove('hidden');
-                questionTimeLeft = diffConfig.timeLimit;
+                questionTimeLeft = timeLimit;
                 document.getElementById('player-timer-sec').textContent = questionTimeLeft;
 
                 questionTimerInterval = setInterval(() => {
