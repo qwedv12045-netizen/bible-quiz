@@ -186,6 +186,20 @@
         .praise-eq.is-playing span { opacity: 1; animation: praiseBar 0.9s ease-in-out infinite alternate; }
         @keyframes praiseBar { from { height: 10px; } to { height: 56px; } }
 
+        /* ===== 그림 맞히기 ===== */
+        .fx-urgent-tv { background: #e11d48 !important; color: #fff !important; animation: fxBeat .5s ease-in-out infinite alternate; }
+        .draw-board { background: #fff; border-radius: 1rem; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,.4); border: 4px solid #fbbf24; }
+        .draw-board canvas { display: block; touch-action: none; }
+        .draw-cover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: rgba(15,23,42,.82); color: #fff; font-weight: 900; padding: 1rem; }
+        .draw-cover.hidden { display: none; }
+        body.draw-host > header { display: none; }
+        body.draw-host #app-container { padding-top: 8px; }
+        .draw-cover .big { font-size: clamp(2rem, 6vw, 5rem); color: #fde68a; line-height: 1.15; word-break: keep-all; }
+        .draw-cover .small { font-size: clamp(1rem, 2.2vw, 2rem); margin-top: .5rem; word-break: keep-all; }
+        .dp-color { width: 2.6rem; height: 2.6rem; border-radius: 9999px; border: 3px solid rgba(255,255,255,.25); }
+        .dp-color.on, .dp-size.on { outline: 3px solid #fbbf24; outline-offset: 2px; }
+        .dopt { padding: .3rem .7rem; border-radius: .6rem; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.15); font-weight: 900; }
+        .dopt.on { background: #f59e0b; color: #0f172a; border-color: #f59e0b; }
         /* ===== 디자인 팩 ===== */
         /* 1. 정답자 축하 (TV) */
         #fx-celebrate { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; pointer-events: none; }
@@ -589,6 +603,9 @@
                                 <span class="text-xl">⚡</span>
                                 <span>반응속도 (빨리 누르기)</span>
                             </button>
+                            <button type="button" id="cat-btn-draw" onclick="selectCategory('draw')" class="p-3 rounded-xl border-2 border-slate-700 bg-slate-800/60 hover:border-slate-500 text-slate-300 font-black text-sm transition-all flex items-center justify-center gap-2">
+                                <span>🎨</span><span>그림 맞히기</span>
+                            </button>
                         </div>
                     </div>
 
@@ -619,7 +636,18 @@
                         <input type="checkbox" class="phone-audio-check w-4 h-4" onchange="setPhoneAudio(this.checked)"> 📱 찬양 문제를 참가자 휴대폰에서도 들을 수 있게 하기 <span class="text-xs text-slate-400 font-medium">(폰에서 '내 폰으로 듣기'를 누른 사람만)</span>
                     </label>
 
-                    <div id="mix-section" class="hidden p-2.5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-1.5">
+                    <div id="draw-section" class="hidden p-3 rounded-2xl bg-slate-900/80 border border-slate-700 space-y-2">
+                                <div class="flex items-center justify-between flex-wrap gap-2">
+                                    <span class="text-sm font-black text-amber-400">2. 그림 맞히기 설정</span>
+                                    <span class="text-xs text-slate-400">그릴 사람은 돌아가면서 자동으로 정해져요 · 단어는 그리는 사람 폰에만 보여요</span>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-300">
+                                    <span>그림 수</span><div id="draw-opt-rounds" class="flex gap-1"></div>
+                                    <span class="ml-3">그림마다</span><div id="draw-opt-time" class="flex gap-1"></div>
+                                    <span class="ml-3">단어</span><div id="draw-opt-words" class="flex gap-1"></div>
+                                </div>
+                            </div>
+                            <div id="mix-section" class="hidden p-2.5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-1.5">
                         <div class="flex items-center justify-between gap-2 flex-wrap">
                             <span class="flex items-center gap-3"><span class="text-xs font-black text-amber-400 uppercase tracking-wider">2. 문제 담기 (최대 100문제)</span>
                             <span class="text-xs font-bold text-slate-400">각자 폰에서 풀어요</span></span>
@@ -973,6 +1001,80 @@
             </button>
         </section>
 
+        <!-- 🎨 그림 맞히기: 진행자(TV) 화면 -->
+        <section id="view-host-draw" class="hidden glass-card rounded-3xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between gap-3 flex-wrap">
+                <div class="min-w-0">
+                    <span class="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs font-black">🎨 그림 맞히기 · 그림을 보고 폰으로 정답 입력!</span>
+                    <h2 id="dh-title" class="text-2xl sm:text-4xl font-black text-white mt-1 truncate">곧 시작해요</h2>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <div id="dh-timer" class="px-4 py-2 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-300 font-black text-3xl min-w-[6rem] text-center">--</div>
+                    <div class="px-4 py-1.5 rounded-xl bg-white text-slate-900 text-center leading-tight shadow">
+                        <span class="block text-[11px] font-black text-amber-600">방 코드</span>
+                        <span id="dh-code" class="block text-2xl font-black tracking-widest">----</span>
+                    </div>
+                    <button onclick="drawHostReveal()" class="px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 font-black text-sm">📢 정답 공개</button>
+                    <button onclick="drawHostSkip()" class="px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-lg shadow-lg">다음 그림 ▶</button>
+                    <button onclick="drawHostFinish()" class="px-4 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm shadow-lg">끝내고 결과 보기</button>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <div class="lg:col-span-2 flex flex-col items-center gap-2 min-w-0">
+                    <div id="dh-board" class="draw-board relative">
+                        <canvas id="dh-canvas"></canvas>
+                        <div id="dh-cover" class="draw-cover hidden"></div>
+                    </div>
+                    <p id="dh-hint" class="text-2xl sm:text-3xl font-black text-white text-center break-keep"></p>
+                </div>
+                <div class="flex flex-col gap-3 min-h-0">
+                    <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-3 flex flex-col min-h-0">
+                        <div class="text-base font-black text-amber-400 mb-2">💬 정답 채팅</div>
+                        <div id="dh-chat" class="space-y-1.5 overflow-y-auto text-lg" style="max-height: calc(100dvh - 31rem); min-height: 8rem;"></div>
+                    </div>
+                    <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-3">
+                        <div class="text-base font-black text-amber-400 mb-2">🏆 점수</div>
+                        <div id="dh-scores" class="grid grid-cols-2 gap-1.5 overflow-y-auto" style="max-height: 13rem;"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 🎨 그림 맞히기: 참가자(폰) 화면 -->
+        <section id="view-player-draw" class="hidden glass-card rounded-3xl p-3 space-y-2.5">
+            <div class="flex items-center justify-between gap-2 text-sm font-black">
+                <span id="dp-round" class="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300">🎨 그림 맞히기</span>
+                <span id="dp-score" class="text-amber-400">0점</span>
+                <span id="dp-timer" class="px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300">--</span>
+            </div>
+            <div id="dp-word-box" class="hidden p-3 rounded-2xl bg-amber-500 text-slate-950 text-center">
+                <div class="text-xs font-black">✏️ 내 차례! 이 단어를 그려 주세요 (글자는 쓰면 안 돼요)</div>
+                <div id="dp-word" class="text-3xl font-black leading-tight break-keep">-</div>
+            </div>
+            <p id="dp-status" class="text-center text-base font-black text-white break-keep"></p>
+            <div id="dp-board" class="draw-board relative mx-auto">
+                <canvas id="dp-canvas"></canvas>
+                <div id="dp-cover" class="draw-cover hidden"></div>
+            </div>
+            <div id="dp-tools" class="hidden space-y-2">
+                <div id="dp-colors" class="flex justify-center gap-2"></div>
+                <div class="grid grid-cols-4 gap-2">
+                    <button type="button" data-w="6" class="dp-size py-2.5 rounded-xl bg-slate-800 border border-slate-700 font-black text-sm">가늘게</button>
+                    <button type="button" data-w="14" class="dp-size py-2.5 rounded-xl bg-slate-800 border border-slate-700 font-black text-sm">굵게</button>
+                    <button type="button" onclick="drawUndo()" class="py-2.5 rounded-xl bg-slate-800 border border-slate-700 font-black text-sm">↩ 되돌리기</button>
+                    <button type="button" onclick="drawClearMine()" class="py-2.5 rounded-xl bg-rose-600/80 font-black text-sm text-white">🗑 다 지우기</button>
+                </div>
+                <button type="button" id="dp-reroll" onclick="drawReroll()" class="w-full py-2 rounded-xl bg-slate-800 border border-slate-600 text-slate-300 text-sm font-bold">🔄 다른 단어로 바꾸기 (한 번만)</button>
+            </div>
+            <div id="dp-guess" class="hidden space-y-2">
+                <div id="dp-chat" class="h-24 overflow-y-auto p-2.5 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-1 text-sm"></div>
+                <form onsubmit="drawSendGuess(event)" class="flex gap-2">
+                    <input type="text" id="dp-input" autocomplete="off" placeholder="정답을 입력하세요!" class="flex-1 min-w-0 px-4 py-3.5 rounded-xl bg-slate-900 border-2 border-amber-500/50 focus:border-amber-400 focus:outline-none text-white font-bold text-lg">
+                    <button type="submit" class="px-5 py-3.5 rounded-xl btn-gold text-slate-950 font-black text-base shrink-0 shadow-lg">전송</button>
+                </form>
+            </div>
+        </section>
+
         <!-- 6. 최종 결과, 순위표 및 전체 문제 정답·해설 화면 -->
         <section id="view-results" class="hidden glass-card rounded-3xl p-6 sm:p-10 space-y-8">
             <div id="results-head" class="text-center space-y-2">
@@ -1084,6 +1186,14 @@
                 icon: '🧩',
                 desc: '모든 퀴즈에서 종류별로 개수를 골라 담아 한 게임으로',
                 prompt: '올인원 퀴즈!'
+            },
+            draw: {
+                id: 'draw',
+                label: '🎨 그림 맞히기',
+                shortLabel: '🎨 그림 맞히기',
+                icon: '🎨',
+                desc: '한 명이 폰에 그림을 그리면 TV에 나오고, 나머지가 채팅으로 맞히기',
+                prompt: '그림을 보고 정답을 채팅으로 입력하세요!'
             },
             reaction: {
                 id: 'reaction',
@@ -2154,7 +2264,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-24-design2';
+        const QUIZ_VER = '2026-12-mqtt-26-draw';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -2613,6 +2723,8 @@
                 'view-host-scoreboard',
                 'view-host-reaction',
                 'view-player-reaction',
+                'view-host-draw',
+                'view-player-draw',
                 'view-results'
             ];
             views.forEach(v => {
@@ -3058,6 +3170,7 @@
         }
         function gameQuestionCount(catKey, diffKey) {
             if (catKey === 'reaction') return RX_ROUNDS;
+            if (catKey === 'draw') return drawCfg.rounds;
             if (catKey === 'king') { const c = clampKingCounts(kingCounts.ox, kingCounts.mc); return c.ox + c.mc; }
             if (catKey === 'mix') return mixTotal();
             if (isNoDifficultyCategory(catKey)) return Math.min(MOVIE_GAME_COUNT, allMovieQuestions().length);
@@ -3066,6 +3179,7 @@
         }
         function diffLabelFor(catKey, diffKey) {
             if (catKey === 'reaction') return `${RX_ROUNDS}라운드`;
+            if (catKey === 'draw') return `${drawCfg.rounds}그림 · ${drawCfg.time}초`;
             if (catKey === 'king') return `OX + 객관식 · ${kingTimeText(kingTimeLimit())}`;
             if (catKey === 'mix') return '내가 고른 문제';
             if (isNoDifficultyCategory(catKey)) return '📸 전체';
@@ -3249,7 +3363,7 @@
             document.getElementById('category-desc-badge').textContent = cat.desc;
             document.getElementById('header-icon').textContent = cat.icon;
 
-            ['bible', 'movie', 'person', 'praise', 'verse', 'king', 'mix', 'reaction'].forEach(key => {
+            ['bible', 'movie', 'person', 'praise', 'verse', 'king', 'mix', 'reaction', 'draw'].forEach(key => {
                 const btn = document.getElementById(`cat-btn-${key}`);
                 if (!btn) return;
                 if (key === catKey) {
@@ -3261,7 +3375,7 @@
 
             // 영화 장면은 난이도 없이 진행 (점수는 문제당 100점 고정)
             const diffSection = document.getElementById('difficulty-section');
-            const noDiff = isNoDifficultyCategory(catKey) || catKey === 'reaction';
+            const noDiff = isNoDifficultyCategory(catKey) || catKey === 'reaction' || catKey === 'draw';
             if (diffSection) diffSection.classList.toggle('hidden', noDiff);
             if (noDiff && selectedDifficulty !== 'easy') {
                 selectDifficulty('easy');
@@ -3273,6 +3387,8 @@
             if (praiseSection) praiseSection.classList.toggle('hidden', !isPraise);
             const paRow = document.getElementById('phone-audio-row');
             if (paRow) { paRow.classList.toggle('hidden', catKey !== 'praise'); }
+            const drawSec = document.getElementById('draw-section');
+            if (drawSec) drawSec.classList.toggle('hidden', catKey !== 'draw');
             document.querySelectorAll('.phone-audio-check').forEach(el => { el.checked = phoneAudioOn; });
             const mixSection = document.getElementById('mix-section');
             if (mixSection) mixSection.classList.toggle('hidden', catKey !== 'mix');
@@ -3323,6 +3439,7 @@
             const cfg = DIFFICULTY_CONFIG[diffKey];
             const count = gameQuestionCount(catKey, diffKey);
             if (catKey === 'reaction') return `${RX_ROUNDS}라운드 · 빨리 누른 순서대로 점수`;
+            if (catKey === 'draw') return `${drawCfg.rounds}그림 · 그림마다 ${drawCfg.time}초 · 맞힌 사람 100점 · 그린 사람 50점`;
             if (catKey === 'mix') return count ? `${count}문제 · 각자 폰에서 자기 속도로 · 맞히면 ${cfg.points}점 (답은 한 번만)` : '아래에서 문제를 담아 주세요';
             if (catKey === 'king') return `${count}문제 (OX ${kingCounts.ox} · 객관식 ${kingCounts.mc}) · ${kingTimeLimit() ? `문제당 ${kingTimeLimit()}초` : '시간 제한 없음'} · 문제당 ${cfg.points}점`;
             if (isChatCategory(catKey)) return `${count}문제 · 선착순 정답 ${cfg.points}점`;
@@ -3339,6 +3456,8 @@
             if (btn) {
                 btn.textContent = selectedCategory === 'reaction'
                     ? `게임 시작하기 (${cat.shortLabel} · ${RX_ROUNDS}라운드)`
+                    : selectedCategory === 'draw'
+                    ? `게임 시작하기 (🎨 그림 맞히기 · ${drawCfg.rounds}그림)`
                     : `퀴즈 시작하기 (${cat.shortLabel} · ${diffLabelFor(selectedCategory, selectedDifficulty)} · ${actualCount}문제)`;
             }
             const badge = document.getElementById('difficulty-desc-badge');
@@ -3672,12 +3791,14 @@
                 if (latestRoomData.status === 'playing' && latestRoomData.category === 'reaction' && rx) {
                     try { conn.send(rxStatePayload()); } catch (e) {} // 반응속도: 지금 라운드 상태
                 }
+                if (latestRoomData.status === 'playing' && latestRoomData.category === 'draw') drawOnJoin(conn, pId);
                 broadcastRoomState();
                 return;
             }
 
             const pId = conn.playerId;
             if (!pId || !latestRoomData.players[pId]) return; // 입장하지 않았거나 추방된 사람의 메시지는 무시
+            if (typeof msg.type === 'string' && msg.type.indexOf('DRAW_') === 0) { drawHostMsg(pId, msg); return; }
 
             if (msg.type === 'PROGRESS') {
                 if (latestRoomData.status !== 'playing' || isChatCategory(latestRoomData.category)) return;
@@ -3801,7 +3922,7 @@
 
         function rxLater(fn, ms) { if (!rx) return; const t = setTimeout(fn, ms); rx.timers.push(t); }
         function rxClearTimers() { if (rx) { rx.timers.forEach(clearTimeout); rx.timers = []; } }
-        function rxStop() { rxClearTimers(); rx = null; }
+        function rxStop() { rxClearTimers(); rx = null; if (typeof drawStop === 'function') drawStop(); }
 
         function startReactionGame() {
             rxStop();
@@ -3995,6 +4116,7 @@
         }
 
         function rxPlayerLeave() {
+            if (typeof drawPlayerLeave === 'function') drawPlayerLeave();
             clearTimeout(rxP.timer);
             rxP.active = false;
         }
@@ -4111,6 +4233,7 @@
                 return;
             }
             if (selectedCategory === 'reaction') { startReactionGame(); return; }
+            if (selectedCategory === 'draw') { startDrawGame(); return; }
             if (selectedCategory === 'mix' && mixTotal() === 0) { showToast('올인원에 담은 문제가 없어요. 종류별 개수를 먼저 정해 주세요!'); return; }
 
 
@@ -4702,6 +4825,8 @@
                 if (latestRoomData.status === 'playing' && selectedCategory === 'reaction') {
                     // ⚡ 반응속도 게임 (점수는 RX 메시지로 받음)
                     if (!rxP.active) rxPlayerEnter(); else rxUpdatePadScore();
+                } else if (latestRoomData.status === 'playing' && selectedCategory === 'draw') {
+                    drawPlayerEnter();
                 } else if (latestRoomData.status === 'playing' && prevStatus !== 'playing') {
                     activeQuestions = latestRoomData.questions || [];
                     const chat = isChatCategory(selectedCategory);
@@ -5402,6 +5527,405 @@
             showChurch(churchName);
         }
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+    })();
+    </script>
+    <script>
+    // ===== 🎨 그림 맞히기: 한 명이 폰에 그리면 TV·폰에 실시간으로 나오고, 나머지가 채팅으로 맞힘 =====
+    const DRAW_WORDS = {
+        bible: ['노아의 방주|방주|노아방주', '무지개', '십자가', '물고기', '다윗과 골리앗|골리앗|다윗골리앗', '사자', '뱀', '선악과|사과', '별', '양', '목자|목동', '왕관', '비둘기', '고래|큰물고기|요나', '지팡이', '십계명|돌판', '바벨탑', '홍해', '낙타', '당나귀|나귀', '구유|말구유', '촛불|초', '포도', '빵|떡', '천사', '기도|기도하는손', '성경책|성경', '교회', '종', '물 위를 걷는 예수님|물위를걷는예수님|물위를걸으심|물위를걷다', '오병이어|떡다섯개와물고기두마리', '아기 예수님|아기예수|아기예수님', '동방박사', '목수', '그물', '배|고깃배', '우물', '나무', '무덤|빈무덤', '어린양|어린 양', '방패', '칼', '나팔', '등불|등잔', '가시면류관', '열쇠', '사다리|야곱의사다리', '불기둥|불', '구름기둥|구름', '만나', '메추라기', '돌', '물맷돌|물매'],
+        easy: ['사과', '바나나', '자동차|차', '비행기', '우산', '눈사람', '기린', '코끼리', '피자', '아이스크림', '시계', '안경', '자전거', '집', '해|태양', '달', '꽃', '축구공|공', '케이크|생일케이크', '선물|선물상자', '크리스마스트리|트리', '산타|산타클로스|산타할아버지', '로켓', '휴대폰|핸드폰|스마트폰|폰', '텔레비전|티비|tv', '피아노', '기타', '토끼', '고양이', '강아지|개', '거북이', '문어', '펭귄', '햄버거', '라면', '김밥', '수박', '딸기', '모자', '신발|운동화', '가방', '연필', '책', '의자', '컴퓨터', '버스', '기차', '배', '해바라기', '눈', '비', '번개', '산', '바다', '돼지', '닭', '소', '말', '공룡', '눈사람', '풍선', '왕', '로봇', '하트', '손', '치킨|통닭', '떡볶이', '아이스크림콘', '팽이']
+    };
+    let drawCfg = { rounds: 8, time: 80, words: 'mix' };
+    try { Object.assign(drawCfg, JSON.parse(localStorage.getItem('draw-cfg') || '{}')); } catch (e) {}
+    function drawSetCfg(k, v) {
+        drawCfg[k] = v;
+        try { localStorage.setItem('draw-cfg', JSON.stringify(drawCfg)); } catch (e) {}
+        drawRenderOpts();
+        if (typeof updateStartButtonText === 'function') updateStartButtonText();
+    }
+    function drawRenderOpts() {
+        const box = (id, key, opts) => { const el = document.getElementById(id); if (el) el.innerHTML = opts.map(([v, l]) => `<button type="button" class="dopt ${drawCfg[key] === v ? 'on' : ''}" onclick="drawSetCfg('${key}', ${typeof v === 'number' ? v : `'${v}'`})">${l}</button>`).join(''); };
+        box('draw-opt-rounds', 'rounds', [[5, '5'], [8, '8'], [10, '10'], [15, '15']]);
+        box('draw-opt-time', 'time', [[60, '60초'], [80, '80초'], [100, '100초'], [120, '120초']]);
+        box('draw-opt-words', 'words', [['bible', '✝️ 성경'], ['easy', '🍎 일반'], ['mix', '🔀 섞어서']]);
+    }
+    const dNorm = t => String(t || '').toLowerCase().replace(/[\s.,!?~·'"()\-_/]/g, '');
+    const D$ = id => document.getElementById(id);
+    const D_W = 1000, D_H = 750; // 그림 좌표 (가로 1000 × 세로 750)
+
+    // ---------- 캔버스 그리기 ----------
+    function dCtx(cv) { const c = cv.getContext('2d'); c.lineCap = 'round'; c.lineJoin = 'round'; return c; }
+    function dSeg(cv, st, from) {
+        const k = cv.width / D_W, c = dCtx(cv), p = st.p;
+        c.strokeStyle = st.c; c.fillStyle = st.c; c.lineWidth = st.w * k;
+        if (p.length <= 2) { c.beginPath(); c.arc(p[0] * k, p[1] * k, st.w * k / 2, 0, Math.PI * 2); c.fill(); return; }
+        const s = Math.max(0, from - 2);
+        c.beginPath(); c.moveTo(p[s] * k, p[s + 1] * k);
+        for (let i = s + 2; i < p.length; i += 2) c.lineTo(p[i] * k, p[i + 1] * k);
+        c.stroke();
+    }
+    function dRedraw(cv, strokes) {
+        const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height);
+        (strokes || []).forEach(st => dSeg(cv, st, 0));
+    }
+    function dFit(board, cv, maxW, maxH, strokes) {
+        const w = Math.max(160, Math.floor(Math.min(maxW, maxH * D_W / D_H)));
+        const h = Math.round(w * D_H / D_W), dpr = Math.min(2, window.devicePixelRatio || 1);
+        board.style.width = w + 'px'; cv.style.width = w + 'px'; cv.style.height = h + 'px';
+        if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+        dRedraw(cv, strokes);
+    }
+    function dApplyPts(strokes, m) {
+        let st = strokes.find(s => s.id === m.id);
+        if (!st) { st = { id: m.id, c: String(m.c || '#111').slice(0, 9), w: Math.max(2, Math.min(40, Number(m.w) || 8)), p: [] }; strokes.push(st); }
+        const from = st.p.length;
+        (Array.isArray(m.p) ? m.p : []).slice(0, 400).forEach(v => st.p.push(Math.max(0, Math.min(D_W, Math.round(Number(v) || 0)))));
+        return { st, from };
+    }
+    const dHint = w => [...w].map(ch => ch === ' ' ? '\u00a0\u00a0' : '○').join('') + ` (${w.replace(/\s/g, '').length}글자)`;
+
+    // ---------- 진행자(TV) ----------
+    let dh = null, drawThumbs = [];
+    function drawStop() { if (dh) { dh.timers.forEach(clearTimeout); clearInterval(dh.tick); } dh = null; }
+    function dLater(fn, ms) { if (dh) dh.timers.push(setTimeout(fn, ms)); }
+    function dShuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+    function dPickWord() {
+        const pool = drawCfg.words === 'bible' ? DRAW_WORDS.bible : drawCfg.words === 'easy' ? DRAW_WORDS.easy : DRAW_WORDS.bible.concat(DRAW_WORDS.easy);
+        let left = pool.filter(w => !dh.used.has(w));
+        let recent = []; try { recent = JSON.parse(localStorage.getItem('draw-recent') || '[]'); } catch (e) {}
+        const fresh = left.filter(w => !recent.includes(w));
+        if (fresh.length) left = fresh; else if (!left.length) left = pool;
+        const w = left[Math.floor(Math.random() * left.length)];
+        dh.used.add(w);
+        try { localStorage.setItem('draw-recent', JSON.stringify(recent.concat([w]).slice(-60))); } catch (e) {}
+        return w.split('|');
+    }
+    function startDrawGame() {
+        rxStop();
+        activeQuestions = [];
+        const players = latestRoomData.players;
+        Object.values(players).forEach(p => { p.score = 0; p.progress = 0; p.total = drawCfg.rounds; p.finished = false; });
+        Object.assign(latestRoomData, { category: 'draw', difficulty: 'easy', status: 'playing', questions: [], roundWinners: {}, drawLog: [] });
+        const humans = Object.keys(players).filter(id => !players[id].isBot);
+        dh = { round: 0, total: drawCfg.rounds, order: dShuffle(humans.length ? humans : Object.keys(players)), drawerId: null, word: '', aliases: [], phase: 'wait',
+               endsAt: 0, strokes: [], chat: [], winner: null, timers: [], used: new Set(), rerolled: false, log: [] };
+        drawThumbs = [];
+        D$('dh-code').textContent = currentRoomCode || '----';
+        document.getElementById('host-movie-live-panel').classList.add('hidden');
+        switchView('view-host-draw');
+        drawHostFit();
+        broadcastRoomState();
+        drawHostRender(); drawBroadcastState();
+        dLater(drawNextRound, 3500);
+        dh.tick = setInterval(drawHostTick, 250);
+    }
+    function drawNextRound() {
+        if (!dh || !latestRoomData || latestRoomData.status !== 'playing') return;
+        dh.timers.forEach(clearTimeout); dh.timers = [];
+        if (dh.round >= dh.total) { drawHostFinish(); return; }
+        const players = latestRoomData.players;
+        Object.keys(players).forEach(id => { if (!players[id].isBot && !dh.order.includes(id)) dh.order.push(id); });
+        const alive = id => players[id] && players[id].connected !== false;
+        let pick = null;
+        for (let k = 0; k < dh.order.length; k++) { const id = dh.order[(dh.round + k) % dh.order.length]; if (alive(id)) { pick = id; break; } }
+        dh.round++;
+        if (!pick) pick = Object.keys(players)[0];
+        const w = dPickWord();
+        Object.assign(dh, { drawerId: pick, word: w[0], aliases: w, phase: 'drawing', strokes: [], chat: [], winner: null, rerolled: false, endsAt: Date.now() + drawCfg.time * 1000 });
+        Object.values(players).forEach(p => { p.progress = dh.round; });
+        drawHostRender(); dRedraw(D$('dh-canvas'), []);
+        drawBroadcastState(); drawSendWord();
+        // 테스트 참가자(봇)는 가끔 맞힘
+        const bots = Object.keys(players).filter(id => players[id].isBot && id !== pick);
+        if (bots.length) dLater(() => { if (dh && dh.phase === 'drawing') drawHostMsg(bots[Math.floor(Math.random() * bots.length)], { type: 'DRAW_GUESS', r: dh.round, text: Math.random() < 0.6 ? dh.word : '음… 사과?' }); }, 6000 + Math.random() * 9000);
+    }
+    function drawSendWord() {
+        const c = clientConns[dh.drawerId];
+        if (c && c.open) { try { c.send({ type: 'DRAW_WORD', r: dh.round, word: dh.word, rerolled: dh.rerolled }); } catch (e) {} }
+    }
+    function drawScores() { const s = {}; Object.entries(latestRoomData.players || {}).forEach(([id, p]) => { s[id] = p.score || 0; }); return s; }
+    function drawStatePayload() {
+        const dp = (latestRoomData.players || {})[dh.drawerId];
+        return { type: 'DRAW_STATE', r: dh.round, total: dh.total, phase: dh.phase, drawerId: dh.drawerId, drawerName: dp ? dp.name : '',
+                 left: Math.max(0, dh.endsAt - Date.now()), hint: dh.word ? dHint(dh.word) : '', word: dh.phase === 'reveal' ? dh.word : '',
+                 winner: dh.winner, chat: dh.chat.slice(-20), scores: drawScores() };
+    }
+    function drawBroadcastState() { if (dh) broadcastCustomPayload(drawStatePayload()); }
+    function drawOnJoin(conn, pId) {
+        if (!dh) return;
+        if (!dh.order.includes(pId) && !(latestRoomData.players[pId] || {}).isBot) dh.order.push(pId);
+        try { conn.send(drawStatePayload()); conn.send({ type: 'DRAW_SYNC', r: dh.round, strokes: dh.strokes }); } catch (e) {}
+        if (pId === dh.drawerId && dh.phase === 'drawing') drawSendWord();
+        drawHostRender();
+    }
+    function drawHostMsg(pId, msg) {
+        if (!dh || latestRoomData.status !== 'playing' || Number(msg.r) !== dh.round) return;
+        const isDrawer = pId === dh.drawerId && dh.phase === 'drawing';
+        const cv = D$('dh-canvas');
+        if (msg.type === 'DRAW_PTS') {
+            if (!isDrawer) return;
+            const { st, from } = dApplyPts(dh.strokes, msg);
+            dSeg(cv, st, from);
+            broadcastCustomPayload({ type: 'DRAW_PTS', r: dh.round, id: st.id, c: st.c, w: st.w, p: st.p.slice(from), by: pId });
+        } else if (msg.type === 'DRAW_CLEAR') {
+            if (!isDrawer) return;
+            dh.strokes = []; dRedraw(cv, []);
+            broadcastCustomPayload({ type: 'DRAW_SYNC', r: dh.round, strokes: [] });
+        } else if (msg.type === 'DRAW_UNDO') {
+            if (!isDrawer) return;
+            dh.strokes = dh.strokes.filter(s => s.id !== msg.id); dRedraw(cv, dh.strokes);
+            broadcastCustomPayload({ type: 'DRAW_SYNC', r: dh.round, strokes: dh.strokes });
+        } else if (msg.type === 'DRAW_REROLL') {
+            if (!isDrawer || dh.rerolled) return;
+            const w = dPickWord(); dh.word = w[0]; dh.aliases = w; dh.rerolled = true; dh.strokes = []; dRedraw(cv, []);
+            broadcastCustomPayload({ type: 'DRAW_SYNC', r: dh.round, strokes: [] });
+            drawSendWord(); drawHostRender(); drawBroadcastState();
+        } else if (msg.type === 'DRAW_GUESS') {
+            if (pId === dh.drawerId || dh.phase !== 'drawing') return;
+            const text = String(msg.text || '').trim().slice(0, 30); if (!text) return;
+            const name = latestRoomData.players[pId].name;
+            const ok = dh.aliases.some(a => dNorm(a) === dNorm(text));
+            dh.chat.push({ name, text: ok ? '' : text, ok });
+            if (dh.chat.length > 40) dh.chat = dh.chat.slice(-40);
+            if (ok) {
+                latestRoomData.players[pId].score = (latestRoomData.players[pId].score || 0) + 100;
+                const dp = latestRoomData.players[dh.drawerId]; if (dp) dp.score = (dp.score || 0) + 50;
+                dh.winner = { id: pId, name };
+                recordRoundWinner(dh.round - 1, pId, name);
+                drawEndRound();
+            } else { drawHostRender(); drawBroadcastState(); }
+        }
+    }
+    function drawEndRound(skipSoon) {
+        if (!dh || dh.phase !== 'drawing') return;
+        dh.phase = 'reveal';
+        const dp = latestRoomData.players[dh.drawerId];
+        try { const cv = D$('dh-canvas'); const t = document.createElement('canvas'); t.width = 320; t.height = 240; const c = t.getContext('2d'); c.drawImage(cv, 0, 0, 320, 240); drawThumbs[dh.round - 1] = t.toDataURL('image/jpeg', 0.7); } catch (e) {}
+        dh.log.push({ word: dh.word, drawer: dp ? dp.name : '', winner: dh.winner ? dh.winner.name : '' });
+        latestRoomData.drawLog = dh.log.slice();
+        if (dh.winner && typeof fxCelebrate === 'function') fxCelebrate(dh.winner.name, `《${dh.word}》`);
+        drawHostRender(); drawBroadcastState(); broadcastRoomState();
+        dLater(drawNextRound, skipSoon ? 2500 : 5000);
+    }
+    function drawHostReveal() { drawEndRound(false); }
+    function drawHostSkip() { if (!dh) return; if (dh.phase === 'drawing') drawEndRound(true); else drawNextRound(); }
+    function drawHostFinish() {
+        if (!dh) return;
+        if (dh.phase === 'drawing' && dh.strokes.length) drawEndRound(true);
+        Object.values(latestRoomData.players || {}).forEach(p => { p.finished = true; });
+        latestRoomData.drawLog = dh.log.slice();
+        drawStop();
+        forceFinishQuiz();
+    }
+    function drawHostTick() {
+        if (!dh) return;
+        if (dh.phase === 'drawing') {
+            const left = Math.max(0, Math.ceil((dh.endsAt - Date.now()) / 1000));
+            const t = D$('dh-timer'); if (t) { t.textContent = left + '초'; t.classList.toggle('fx-urgent-tv', left <= 10); }
+            if (left <= 0 || !latestRoomData.players[dh.drawerId]) drawEndRound(false);
+        } else { const t = D$('dh-timer'); if (t) { t.textContent = '--'; t.classList.remove('fx-urgent-tv'); } }
+    }
+    function drawHostFit() {
+        const board = D$('dh-board'), cv = D$('dh-canvas'); if (!board || D$('view-host-draw').classList.contains('hidden')) return;
+        const col = board.parentElement, top = board.getBoundingClientRect().top;
+        dFit(board, cv, col.clientWidth, window.innerHeight - top - 80, dh ? dh.strokes : []);
+    }
+    function drawHostRender() {
+        if (!dh || !latestRoomData) return;
+        const players = latestRoomData.players || {}, dp = players[dh.drawerId];
+        const dn = dp ? escapeHtml(dp.name) : '';
+        D$('dh-title').innerHTML = dh.phase === 'wait' ? '🎨 곧 시작해요! 그릴 사람 폰에 단어가 전달돼요'
+            : `그림 ${dh.round} / ${dh.total} · ✏️ <span class="text-amber-300">${dn}</span>님이 그리는 중${dp && dp.connected === false ? ' <span class="text-rose-400 text-xl">(연결 끊김)</span>' : ''}`;
+        D$('dh-hint').textContent = dh.phase === 'drawing' ? `힌트: ${dHint(dh.word)}` : dh.phase === 'reveal' ? `정답: ${dh.word}` : '';
+        const cover = D$('dh-cover');
+        if (dh.phase === 'reveal') {
+            cover.innerHTML = `<div class="big">${escapeHtml(dh.word)}</div><div class="small">${dh.winner ? `🎉 ${escapeHtml(dh.winner.name)}님 정답! (+100) · 그린 ${dn}님 +50` : '😅 아무도 못 맞혔어요'}</div>`;
+            cover.classList.remove('hidden');
+        } else if (dh.phase === 'wait') {
+            cover.innerHTML = `<div class="big">🎨 그림 맞히기</div><div class="small">한 명이 폰에 그리면 여기에 나와요.<br>나머지는 폰에 정답을 입력하세요!</div>`;
+            cover.classList.remove('hidden');
+        } else cover.classList.add('hidden');
+        D$('dh-chat').innerHTML = dh.chat.length ? dh.chat.slice(-30).map(m => m.ok
+            ? `<div class="px-2 py-1 rounded-lg bg-emerald-500/25 border border-emerald-400 font-black text-emerald-200">🎉 ${escapeHtml(m.name)}님 정답!</div>`
+            : `<div class="px-2 py-0.5"><span class="font-black text-amber-400">${escapeHtml(m.name)}:</span> <span class="text-white">${escapeHtml(m.text)}</span></div>`).join('')
+            : '<p class="text-sm text-slate-400 text-center py-3">참가자들이 폰에 입력한 답이 여기에 떠요</p>';
+        const chat = D$('dh-chat'); chat.scrollTop = chat.scrollHeight;
+        const sorted = Object.entries(players).sort((a, b) => (b[1].score || 0) - (a[1].score || 0));
+        D$('dh-scores').innerHTML = sorted.map(([id, p], i) => `<div class="px-2 py-1 rounded-lg ${id === dh.drawerId ? 'bg-amber-500/20 border border-amber-400' : 'bg-slate-800'} flex justify-between gap-2 text-base font-black"><span class="truncate text-white">${i < 3 ? ['🥇', '🥈', '🥉'][i] : (i + 1) + '.'} ${escapeHtml(p.name)}${id === dh.drawerId ? ' ✏️' : ''}</span><span class="text-amber-400 shrink-0">${p.score || 0}</span></div>`).join('');
+    }
+    window.addEventListener('resize', () => { drawHostFit(); drawPlayerFit(); });
+
+    // ---------- 참가자(폰) ----------
+    const DP_COLORS = ['#111111', '#e11d48', '#2563eb', '#16a34a', '#f59e0b', '#92400e', '#ffffff'];
+    const dp = { active: false, r: 0, total: 0, phase: 'wait', drawerId: null, drawerName: '', endLocal: 0, strokes: [], word: '', pendingWord: null, rerolled: false,
+                 color: '#111111', width: 6, cur: null, queue: {}, chat: [], winner: null, word2: '', hint: '', flashed: 0, tick: null, send: null, lastGuess: 0 };
+    const dIsDrawer = () => dp.drawerId === playerId && dp.phase === 'drawing';
+    function drawPlayerEnter() {
+        if (!dp.active) {
+            dp.active = true;
+            switchView('view-player-draw');
+            D$('dp-colors').innerHTML = DP_COLORS.map(c => `<button type="button" class="dp-color ${c === dp.color ? 'on' : ''}" data-c="${c}" style="background:${c}" title="${c === '#ffffff' ? '지우개' : ''}"></button>`).join('');
+            D$('dp-colors').querySelectorAll('.dp-color').forEach(b => b.onclick = () => { dp.color = b.dataset.c; if (dp.color === '#ffffff') dp.width = 30; else if (dp.width === 30) dp.width = 6; dToolsMark(); });
+            document.querySelectorAll('.dp-size').forEach(b => b.onclick = () => { dp.width = Number(b.dataset.w); if (dp.color === '#ffffff') dp.color = '#111111'; dToolsMark(); });
+            dToolsMark();
+            clearInterval(dp.tick); dp.tick = setInterval(dPlayerTick, 250);
+            clearInterval(dp.send); dp.send = setInterval(dFlush, 90);
+        }
+        drawPlayerRender(); drawPlayerFit();
+    }
+    function drawPlayerLeave() {
+        dp.active = false; clearInterval(dp.tick); clearInterval(dp.send);
+        Object.assign(dp, { r: 0, phase: 'wait', strokes: [], word: '', pendingWord: null, chat: [], winner: null, queue: {}, cur: null });
+    }
+    function dToolsMark() {
+        document.querySelectorAll('.dp-color').forEach(b => b.classList.toggle('on', b.dataset.c === dp.color));
+        document.querySelectorAll('.dp-size').forEach(b => b.classList.toggle('on', Number(b.dataset.w) === dp.width && dp.color !== '#ffffff'));
+    }
+    function drawPlayerFit() {
+        if (!dp.active || D$('view-player-draw').classList.contains('hidden')) return;
+        const board = D$('dp-board'), cv = D$('dp-canvas'), top = board.getBoundingClientRect().top;
+        const room = dIsDrawer() ? window.innerHeight - top - 170 : window.innerHeight * 0.42;
+        dFit(board, cv, board.parentElement.clientWidth, Math.max(180, room), dp.strokes);
+    }
+    function dSendHost(m) { try { if (hostConn && hostConn.open) hostConn.send(m); } catch (e) {} }
+    function dFlush() {
+        Object.entries(dp.queue).forEach(([id, q]) => { if (q.p.length) dSendHost({ type: 'DRAW_PTS', r: dp.r, id: Number(id), c: q.c, w: q.w, p: q.p.splice(0) }); });
+        dp.queue = {};
+    }
+    function dPos(e) { const r = D$('dp-canvas').getBoundingClientRect(); return [Math.round((e.clientX - r.left) / r.width * D_W), Math.round((e.clientY - r.top) / r.height * D_H)]; }
+    (function bindCanvas() {
+        const cv = D$('dp-canvas'); if (!cv) return;
+        cv.addEventListener('pointerdown', e => {
+            if (!dIsDrawer()) return;
+            e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+            const [x, y] = dPos(e);
+            const st = { id: (Date.now() % 1e8) * 10 + Math.floor(Math.random() * 10), c: dp.color, w: dp.width, p: [x, y] };
+            dp.cur = st; dp.strokes.push(st); dSeg(cv, st, 0);
+            dp.queue[st.id] = { c: st.c, w: st.w, p: [x, y] };
+        });
+        cv.addEventListener('pointermove', e => {
+            if (!dp.cur || !dIsDrawer()) return;
+            e.preventDefault();
+            const [x, y] = dPos(e), p = dp.cur.p;
+            if (Math.abs(p[p.length - 2] - x) + Math.abs(p[p.length - 1] - y) < 4) return;
+            const from = p.length; p.push(x, y); dSeg(cv, dp.cur, from);
+            (dp.queue[dp.cur.id] = dp.queue[dp.cur.id] || { c: dp.cur.c, w: dp.cur.w, p: [] }).p.push(x, y);
+        });
+        const end = () => { if (dp.cur) { dp.cur = null; dFlush(); } };
+        cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end); cv.addEventListener('pointerleave', end);
+    })();
+    function drawUndo() {
+        if (!dIsDrawer() || !dp.strokes.length) return;
+        const st = dp.strokes.pop(); dRedraw(D$('dp-canvas'), dp.strokes);
+        dSendHost({ type: 'DRAW_UNDO', r: dp.r, id: st.id });
+    }
+    function drawClearMine() { if (!dIsDrawer()) return; dp.strokes = []; dRedraw(D$('dp-canvas'), []); dSendHost({ type: 'DRAW_CLEAR', r: dp.r }); }
+    function drawReroll() { if (!dIsDrawer() || dp.rerolled) return; dp.rerolled = true; dp.strokes = []; dRedraw(D$('dp-canvas'), []); dSendHost({ type: 'DRAW_REROLL', r: dp.r }); drawPlayerRender(); }
+    function drawSendGuess(e) {
+        e.preventDefault();
+        const inp = D$('dp-input'), text = inp.value.trim();
+        if (!text || dp.phase !== 'drawing' || dp.drawerId === playerId) return;
+        if (Date.now() - dp.lastGuess < 300) return; dp.lastGuess = Date.now();
+        dSendHost({ type: 'DRAW_GUESS', r: dp.r, text });
+        inp.value = '';
+    }
+    function dPlayerTick() {
+        const el = D$('dp-timer'); if (!el) return;
+        if (dp.phase === 'drawing') { const left = Math.max(0, Math.ceil((dp.endLocal - Date.now()) / 1000)); el.textContent = `⏱ ${left}초`; el.classList.toggle('fx-urgent-tv', left <= 10); }
+        else { el.textContent = '--'; el.classList.remove('fx-urgent-tv'); }
+    }
+    function drawPlayerMsg(msg) {
+        if (!dp.active) { if (latestRoomData && latestRoomData.category === 'draw' && latestRoomData.status === 'playing') drawPlayerEnter(); else return; }
+        const cv = D$('dp-canvas');
+        if (msg.type === 'DRAW_STATE') {
+            const newRound = msg.r !== dp.r;
+            const wasDrawer = dIsDrawer();
+            if (newRound) { dp.strokes = []; dp.word = ''; dp.rerolled = false; dp.cur = null; dp.queue = {}; dRedraw(cv, []); }
+            Object.assign(dp, { r: msg.r, total: msg.total, phase: msg.phase, drawerId: msg.drawerId, drawerName: msg.drawerName || '', endLocal: Date.now() + (Number(msg.left) || 0),
+                                chat: msg.chat || [], winner: msg.winner, word2: msg.word || '', hint: msg.hint || '' });
+            if (dp.pendingWord && dp.pendingWord.r === dp.r) { dp.word = dp.pendingWord.word; dp.rerolled = dp.pendingWord.rerolled; dp.pendingWord = null; }
+            if (latestRoomData && latestRoomData.players && msg.scores) Object.entries(msg.scores).forEach(([id, s]) => { if (latestRoomData.players[id]) latestRoomData.players[id].score = s; });
+            if (dp.phase === 'reveal' && dp.winner && dp.winner.id === playerId && dp.flashed !== dp.r) { dp.flashed = dp.r; if (typeof fxFlash === 'function') fxFlash(true, '정답! +100'); }
+            drawPlayerRender();
+            if (newRound || wasDrawer !== dIsDrawer()) drawPlayerFit();
+        } else if (msg.type === 'DRAW_WORD') {
+            if (msg.r === dp.r) { dp.word = msg.word; dp.rerolled = !!msg.rerolled; drawPlayerRender(); drawPlayerFit(); }
+            else dp.pendingWord = { r: msg.r, word: msg.word, rerolled: !!msg.rerolled };
+        } else if (msg.type === 'DRAW_PTS') {
+            if (msg.by === playerId || msg.r !== dp.r) return;
+            const { st, from } = dApplyPts(dp.strokes, msg); dSeg(cv, st, from);
+        } else if (msg.type === 'DRAW_SYNC') {
+            if (msg.r !== dp.r && msg.r < dp.r) return;
+            if (dIsDrawer() && dp.cur) return; // 그리는 중에는 내 그림 유지
+            dp.strokes = (msg.strokes || []).map(s => ({ id: s.id, c: s.c, w: s.w, p: (s.p || []).slice() }));
+            dRedraw(cv, dp.strokes);
+        }
+    }
+    function drawPlayerRender() {
+        if (!dp.active) return;
+        const me = latestRoomData && latestRoomData.players ? latestRoomData.players[playerId] : null;
+        D$('dp-round').textContent = dp.r ? `🎨 그림 ${dp.r} / ${dp.total}` : '🎨 그림 맞히기';
+        D$('dp-score').textContent = `내 점수 ${(me && me.score) || 0}점`;
+        const drawer = dIsDrawer();
+        D$('dp-word-box').classList.toggle('hidden', !drawer);
+        D$('dp-word').textContent = dp.word || '단어를 받는 중…';
+        D$('dp-tools').classList.toggle('hidden', !drawer);
+        D$('dp-reroll').disabled = dp.rerolled; D$('dp-reroll').classList.toggle('opacity-40', dp.rerolled);
+        D$('dp-guess').classList.toggle('hidden', drawer || dp.phase === 'wait' || dp.drawerId === playerId);
+        const inp = D$('dp-input'); if (inp) inp.disabled = dp.phase !== 'drawing';
+        const dn = escapeHtml(dp.drawerName);
+        D$('dp-status').innerHTML = dp.phase === 'wait' ? '곧 시작해요! TV를 봐 주세요 📺'
+            : dp.phase === 'reveal' ? ''
+            : drawer ? '' : dp.drawerId === playerId ? '' : `✏️ <span class="text-amber-300">${dn}</span>님이 그리는 중… 맞혀 보세요! <span class="text-slate-300 text-sm">${escapeHtml(dp.hint)}</span>`;
+        const cover = D$('dp-cover');
+        if (dp.phase === 'reveal') {
+            cover.innerHTML = `<div class="big">${escapeHtml(dp.word2)}</div><div class="small">${dp.winner ? (dp.winner.id === playerId ? '🎉 내가 맞혔어요! +100' : `🎉 ${escapeHtml(dp.winner.name)}님 정답!`) : '😅 아무도 못 맞혔어요'}${dp.drawerId === playerId && dp.winner ? '<br>그린 나도 +50점!' : ''}</div>`;
+            cover.classList.remove('hidden');
+        } else if (dp.phase === 'wait') { cover.innerHTML = '<div class="big">🎨</div><div class="small">곧 시작해요!</div>'; cover.classList.remove('hidden'); }
+        else cover.classList.add('hidden');
+        D$('dp-chat').innerHTML = dp.chat.slice(-12).map(m => m.ok ? `<div class="font-black text-emerald-300">🎉 ${escapeHtml(m.name)}님 정답!</div>` : `<div><span class="font-bold text-amber-400">${escapeHtml(m.name)}:</span> ${escapeHtml(m.text)}</div>`).join('') || '<p class="text-xs text-slate-400 text-center">먼저 맞히면 100점!</p>';
+        const ch = D$('dp-chat'); ch.scrollTop = ch.scrollHeight;
+    }
+
+    // ---------- 기존 화면에 연결 ----------
+    (function () {
+        const origMsg = window.handlePlayerIncomingMessage;
+        window.handlePlayerIncomingMessage = function (msg) {
+            if (msg && typeof msg.type === 'string' && msg.type.indexOf('DRAW_') === 0) { if (currentRole === 'player') drawPlayerMsg(msg); return; }
+            return origMsg.apply(this, arguments);
+        };
+        const origScore = window.renderHostScoreboard;
+        window.renderHostScoreboard = function () {
+            if (latestRoomData && latestRoomData.category === 'draw' && latestRoomData.status === 'playing' && dh) { drawHostRender(); return; }
+            return origScore.apply(this, arguments);
+        };
+        const origFinal = window.renderFinalResults;
+        window.renderFinalResults = function (roomData) {
+            origFinal.apply(this, arguments);
+            if (!roomData || roomData.category !== 'draw') return;
+            const log = roomData.drawLog || [];
+            D$('results-title').textContent = '🎨 그림 맞히기 최종 순위! 🎉';
+            D$('results-subtitle').textContent = `🎨 그림 맞히기 · ${log.length}그림 최종 결과입니다.`;
+            D$('results-review').classList.remove('hidden');
+            const h3 = D$('results-review').querySelector('h3'); if (h3) h3.textContent = '🖼 이번 게임 그림들';
+            D$('all-answers-review-list').innerHTML = log.map((g, i) => `
+                <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center gap-3">
+                    ${currentRole === 'host' && drawThumbs[i] ? `<img src="${drawThumbs[i]}" class="w-32 rounded-lg bg-white shrink-0" alt="">` : ''}
+                    <div class="min-w-0">
+                        <div class="text-xs font-black text-slate-400">그림 ${i + 1}</div>
+                        <div class="text-xl font-black text-amber-300">${escapeHtml(g.word)}</div>
+                        <div class="text-sm text-slate-300">✏️ ${escapeHtml(g.drawer)} · ${g.winner ? `🎉 ${escapeHtml(g.winner)} 정답` : '😅 아무도 못 맞힘'}</div>
+                    </div>
+                </div>`).join('') || '<p class="text-sm text-slate-400">그린 그림이 없어요</p>';
+        };
+        const origSwitch = window.switchView;
+        window.switchView = function (v) {
+            origSwitch.apply(this, arguments);
+            document.body.classList.toggle('draw-host', v === 'view-host-draw');
+            if (v === 'view-host-draw') setTimeout(drawHostFit, 30);
+            if (v === 'view-player-draw') setTimeout(drawPlayerFit, 30);
+        };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', drawRenderOpts); else drawRenderOpts();
     })();
     </script>
 </body>
