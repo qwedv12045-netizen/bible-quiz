@@ -2264,7 +2264,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-26-draw';
+        const QUIZ_VER = '2026-12-mqtt-27-draw2';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -5825,8 +5825,10 @@
         e.preventDefault();
         const inp = D$('dp-input'), text = inp.value.trim();
         if (!text || dp.phase !== 'drawing' || dp.drawerId === playerId) return;
-        if (Date.now() - dp.lastGuess < 300) return; dp.lastGuess = Date.now();
-        dSendHost({ type: 'DRAW_GUESS', r: dp.r, text });
+        // 너무 빨리 연달아 보내도 버리지 않고 잠깐 뒤에 보냄
+        const r = dp.r, gap = Date.now() - dp.lastGuess;
+        const go = () => { if (dp.r === r && dp.phase === 'drawing') { dp.lastGuess = Date.now(); dSendHost({ type: 'DRAW_GUESS', r, text }); } };
+        if (gap < 250) { dp.lastGuess = Date.now() + (250 - gap); setTimeout(go, 250 - gap); } else go();
         inp.value = '';
     }
     function dPlayerTick() {
