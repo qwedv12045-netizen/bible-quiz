@@ -185,6 +185,180 @@
         .praise-eq span { width: 9px; height: 12px; border-radius: 4px; background: linear-gradient(#fbbf24, #f59e0b); opacity: .45; }
         .praise-eq.is-playing span { opacity: 1; animation: praiseBar 0.9s ease-in-out infinite alternate; }
         @keyframes praiseBar { from { height: 10px; } to { height: 56px; } }
+
+        /* ===== 디자인 팩 ===== */
+        /* 1. 정답자 축하 (TV) */
+        #fx-celebrate { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+        #fx-celebrate .box { background: rgba(15,23,42,.92); border: 4px solid #fbbf24; border-radius: 2rem; padding: 2.2rem 3.5rem; text-align: center; box-shadow: 0 0 80px rgba(251,191,36,.55); animation: fxPop .45s cubic-bezier(.2,1.6,.4,1) both; }
+        #fx-celebrate .who { font-size: clamp(2.5rem, 6vw, 6rem); font-weight: 900; color: #fde68a; line-height: 1.1; }
+        #fx-celebrate .what { font-size: clamp(1.3rem, 2.6vw, 2.6rem); font-weight: 900; color: #fff; margin-top: .6rem; }
+        #fx-celebrate.out .box { animation: fxOut .35s ease-in both; }
+        @keyframes fxPop { 0% { transform: scale(.3); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+        @keyframes fxOut { to { transform: scale(.85); opacity: 0; } }
+        /* 2. 점수판 순위 */
+        .score-card.rank-1 { border-color: #fbbf24 !important; box-shadow: 0 0 22px rgba(251,191,36,.45); }
+        .score-card.rank-2 { border-color: #cbd5e1 !important; box-shadow: 0 0 14px rgba(203,213,225,.3); }
+        .score-card.rank-3 { border-color: #d97706 !important; box-shadow: 0 0 14px rgba(217,119,6,.3); }
+        .score-card { position: relative; }
+        .fx-plus { position: absolute; right: 1rem; top: -.4rem; font-weight: 900; color: #34d399; font-size: 1.6rem; pointer-events: none; animation: fxPlus 1.3s ease-out forwards; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+        @keyframes fxPlus { 0% { transform: translateY(10px); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-34px); opacity: 0; } }
+        .score-num.fx-bump { display: inline-block; animation: fxBump .6s ease-out; }
+        @keyframes fxBump { 0% { transform: scale(1); } 35% { transform: scale(1.35); } 100% { transform: scale(1); } }
+        /* 3. 문제 전환 */
+        #fx-intro { position: fixed; inset: 0; z-index: 55; display: flex; align-items: center; justify-content: center; background: rgba(2,6,23,.82); pointer-events: none; animation: fxFade 1.25s ease both; }
+        #fx-intro span { font-size: clamp(3rem, 9vw, 9rem); font-weight: 900; color: #fde68a; animation: fxZoom 1.25s ease both; }
+        @keyframes fxFade { 0% { opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+        @keyframes fxZoom { 0% { transform: scale(.6); } 20% { transform: scale(1.05); } 30% { transform: scale(1); } 100% { transform: scale(1.1); } }
+        /* 4. 마지막 5초 */
+        #player-timer-box.fx-urgent { background: #e11d48 !important; color: #fff !important; border-color: #fda4af !important; transform-origin: center; animation: fxBeat .5s ease-in-out infinite alternate; }
+        #player-timer-box.fx-urgent #player-timer-sec { font-size: 1.6em; }
+        @keyframes fxBeat { from { transform: scale(1); } to { transform: scale(1.12); } }
+        /* 5. 시상대 */
+        #fx-podium { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); align-items: end; gap: .75rem; max-width: 40rem; margin: 0 auto 1.25rem; }
+        #fx-podium .col { display: flex; flex-direction: column; align-items: center; animation: fxRise .7s cubic-bezier(.2,1.3,.4,1) both; }
+        #fx-podium .nm { font-weight: 900; color: #fff; font-size: 1.25rem; text-align: center; word-break: keep-all; line-height: 1.2; }
+        #fx-podium .sc { font-weight: 900; color: #fbbf24; font-size: 1.1rem; margin-bottom: .35rem; }
+        #fx-podium .md { font-size: 2.6rem; line-height: 1; }
+        #fx-podium .st { width: 100%; border-radius: 1rem 1rem .4rem .4rem; display: flex; align-items: flex-start; justify-content: center; padding-top: .5rem; font-weight: 900; font-size: 2rem; color: rgba(15,23,42,.75); }
+        #fx-podium .p1 .st { height: 9rem; background: linear-gradient(180deg,#fde68a,#d97706); }
+        #fx-podium .p2 .st { height: 6.5rem; background: linear-gradient(180deg,#f1f5f9,#94a3b8); }
+        #fx-podium .p3 .st { height: 5rem; background: linear-gradient(180deg,#fdba74,#b45309); }
+        #fx-podium .p1 .nm { font-size: 1.6rem; color: #fde68a; }
+        html.tv-host #fx-podium .p1 .st { height: 6rem; } html.tv-host #fx-podium .p2 .st { height: 4.5rem; } html.tv-host #fx-podium .p3 .st { height: 3.5rem; } html.tv-host #fx-podium .md { font-size: 2rem; }
+        @keyframes fxRise { from { transform: translateY(60px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        /* 6. 휴대폰 정답/오답 화면 전체 */
+        #fx-flash { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; animation: fxFlash .9s ease-out both; }
+        #fx-flash.ok { background: rgba(16,185,129,.88); }
+        #fx-flash.no { background: rgba(225,29,72,.85); }
+        #fx-flash b { font-size: 9rem; line-height: 1; color: #fff; }
+        #fx-flash i { font-style: normal; font-size: 2.2rem; font-weight: 900; color: #fff; margin-top: .5rem; }
+        @keyframes fxFlash { 0% { opacity: 0; } 12% { opacity: 1; } 60% { opacity: 1; } 100% { opacity: 0; } }
+        /* 7. 휴대폰 버튼 크게 */
+        @media (max-width: 640px) {
+            #bible-ox-controls { grid-template-columns: 1fr 1fr; gap: .75rem; }
+            #bible-ox-controls button { min-height: 11rem; padding: 1rem .5rem; }
+            #bible-ox-controls button > span:first-child { font-size: 4.5rem; line-height: 1; }
+            #bible-ox-controls .ox-main { font-size: 1.05rem; text-align: center; word-break: keep-all; }
+            #bible-ox-controls .ox-sub { display: none; }
+            .mix-choice, #king-mc-controls button { min-height: 4.75rem; font-size: 1.1rem !important; }
+            #input-movie-chat, #mix-chat-input { font-size: 1.15rem; padding-top: 1rem; padding-bottom: 1rem; }
+        }
+        /* 8. 내 순위 */
+        #player-rank-badge { animation: fxPop .4s ease both; }
+        /* 9. 테마 */
+        .theme-chip { padding: .45rem .8rem; border-radius: .8rem; font-weight: 900; font-size: .85rem; border: 2px solid rgba(255,255,255,.15); background: rgba(255,255,255,.05); color: #e2e8f0; }
+        .theme-chip.on { border-color: #fbbf24; background: rgba(251,191,36,.18); color: #fde68a; }
+        .fx-snow { position: fixed; top: -2rem; z-index: 1; color: #fff; opacity: .7; pointer-events: none; animation: fxSnow linear infinite; }
+        @keyframes fxSnow { to { transform: translateY(110vh) rotate(360deg); } }
+        #lobby-theme-row .theme-chip { padding: .1rem .5rem; font-size: .7rem; border-radius: .6rem; border-width: 1px; }
+        /* 10. 첫 화면 */
+        .home-cat { padding: .7rem .4rem; border-radius: 1rem; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); font-size: .8rem; font-weight: 800; color: #cbd5e1; }
+        .home-cat b { display: block; font-size: 1.7rem; margin-bottom: .15rem; }
+        #home-church { background: transparent; border: 0; border-bottom: 2px dashed rgba(251,191,36,.5); color: #fde68a; text-align: center; font-weight: 900; outline: none; }
+        #home-church::placeholder { color: rgba(253,230,138,.45); }
+        html[data-theme="gold"] .bg-slate-100{background-color:rgb(247 241 233)}
+        html[data-theme="gold"] .bg-slate-500{background-color:rgb(143 122 99)}
+        html[data-theme="gold"] .bg-slate-700{background-color:rgb(84 64 46)}
+        html[data-theme="gold"] .bg-slate-800{background-color:rgb(59 44 32)}
+        html[data-theme="gold"] .bg-slate-800\/50{background-color:rgb(59 44 32 / 0.5)}
+        html[data-theme="gold"] .bg-slate-800\/60{background-color:rgb(59 44 32 / 0.6)}
+        html[data-theme="gold"] .bg-slate-800\/80{background-color:rgb(59 44 32 / 0.8)}
+        html[data-theme="gold"] .bg-slate-800\/90{background-color:rgb(59 44 32 / 0.9)}
+        html[data-theme="gold"] .bg-slate-900{background-color:rgb(42 31 23)}
+        html[data-theme="gold"] .bg-slate-900\/60{background-color:rgb(42 31 23 / 0.6)}
+        html[data-theme="gold"] .bg-slate-900\/70{background-color:rgb(42 31 23 / 0.7)}
+        html[data-theme="gold"] .bg-slate-900\/80{background-color:rgb(42 31 23 / 0.8)}
+        html[data-theme="gold"] .bg-slate-900\/90{background-color:rgb(42 31 23 / 0.9)}
+        html[data-theme="gold"] .bg-slate-950{background-color:rgb(28 20 16)}
+        html[data-theme="gold"] .bg-slate-950\/80{background-color:rgb(28 20 16 / 0.8)}
+        html[data-theme="gold"] .bg-slate-950\/90{background-color:rgb(28 20 16 / 0.9)}
+        html[data-theme="gold"] .border-slate-100{border-color:rgb(247 241 233)}
+        html[data-theme="gold"] .border-slate-300{border-color:rgb(217 203 184)}
+        html[data-theme="gold"] .border-slate-600{border-color:rgb(110 86 64)}
+        html[data-theme="gold"] .border-slate-700{border-color:rgb(84 64 46)}
+        html[data-theme="gold"] .border-slate-800{border-color:rgb(59 44 32)}
+        html[data-theme="gold"] .hover\:bg-slate-600:hover{background-color:rgb(110 86 64)}
+        html[data-theme="gold"] .hover\:bg-slate-700:hover{background-color:rgb(84 64 46)}
+        html[data-theme="gold"] .hover\:bg-slate-800:hover{background-color:rgb(59 44 32)}
+        html[data-theme="gold"] .hover\:border-slate-500:hover{border-color:rgb(143 122 99)}
+        html[data-theme="gold"] .text-slate-200{color:rgb(238 228 214)}
+        html[data-theme="gold"] .text-slate-300{color:rgb(217 203 184)}
+        html[data-theme="gold"] .text-slate-400{color:rgb(184 165 142)}
+        html[data-theme="gold"] .text-slate-500{color:rgb(143 122 99)}
+        html[data-theme="gold"] .text-slate-600{color:rgb(110 86 64)}
+        html[data-theme="gold"] .text-slate-900{color:rgb(42 31 23)}
+        html[data-theme="gold"] .text-slate-950{color:rgb(28 20 16)}
+        html[data-theme="xmas"] .bg-slate-100{background-color:rgb(240 248 243)}
+        html[data-theme="xmas"] .bg-slate-500{background-color:rgb(79 138 103)}
+        html[data-theme="xmas"] .bg-slate-700{background-color:rgb(29 81 52)}
+        html[data-theme="xmas"] .bg-slate-800{background-color:rgb(18 58 36)}
+        html[data-theme="xmas"] .bg-slate-800\/50{background-color:rgb(18 58 36 / 0.5)}
+        html[data-theme="xmas"] .bg-slate-800\/60{background-color:rgb(18 58 36 / 0.6)}
+        html[data-theme="xmas"] .bg-slate-800\/80{background-color:rgb(18 58 36 / 0.8)}
+        html[data-theme="xmas"] .bg-slate-800\/90{background-color:rgb(18 58 36 / 0.9)}
+        html[data-theme="xmas"] .bg-slate-900{background-color:rgb(10 36 22)}
+        html[data-theme="xmas"] .bg-slate-900\/60{background-color:rgb(10 36 22 / 0.6)}
+        html[data-theme="xmas"] .bg-slate-900\/70{background-color:rgb(10 36 22 / 0.7)}
+        html[data-theme="xmas"] .bg-slate-900\/80{background-color:rgb(10 36 22 / 0.8)}
+        html[data-theme="xmas"] .bg-slate-900\/90{background-color:rgb(10 36 22 / 0.9)}
+        html[data-theme="xmas"] .bg-slate-950{background-color:rgb(4 20 12)}
+        html[data-theme="xmas"] .bg-slate-950\/80{background-color:rgb(4 20 12 / 0.8)}
+        html[data-theme="xmas"] .bg-slate-950\/90{background-color:rgb(4 20 12 / 0.9)}
+        html[data-theme="xmas"] .border-slate-100{border-color:rgb(240 248 243)}
+        html[data-theme="xmas"] .border-slate-300{border-color:rgb(188 217 198)}
+        html[data-theme="xmas"] .border-slate-600{border-color:rgb(44 107 71)}
+        html[data-theme="xmas"] .border-slate-700{border-color:rgb(29 81 52)}
+        html[data-theme="xmas"] .border-slate-800{border-color:rgb(18 58 36)}
+        html[data-theme="xmas"] .hover\:bg-slate-600:hover{background-color:rgb(44 107 71)}
+        html[data-theme="xmas"] .hover\:bg-slate-700:hover{background-color:rgb(29 81 52)}
+        html[data-theme="xmas"] .hover\:bg-slate-800:hover{background-color:rgb(18 58 36)}
+        html[data-theme="xmas"] .hover\:border-slate-500:hover{border-color:rgb(79 138 103)}
+        html[data-theme="xmas"] .text-slate-200{color:rgb(224 239 229)}
+        html[data-theme="xmas"] .text-slate-300{color:rgb(188 217 198)}
+        html[data-theme="xmas"] .text-slate-400{color:rgb(134 181 154)}
+        html[data-theme="xmas"] .text-slate-500{color:rgb(79 138 103)}
+        html[data-theme="xmas"] .text-slate-600{color:rgb(44 107 71)}
+        html[data-theme="xmas"] .text-slate-900{color:rgb(10 36 22)}
+        html[data-theme="xmas"] .text-slate-950{color:rgb(4 20 12)}
+        html[data-theme="easter"] .bg-slate-100{background-color:rgb(245 241 251)}
+        html[data-theme="easter"] .bg-slate-500{background-color:rgb(127 106 163)}
+        html[data-theme="easter"] .bg-slate-700{background-color:rgb(68 49 95)}
+        html[data-theme="easter"] .bg-slate-800{background-color:rgb(46 32 72)}
+        html[data-theme="easter"] .bg-slate-800\/50{background-color:rgb(46 32 72 / 0.5)}
+        html[data-theme="easter"] .bg-slate-800\/60{background-color:rgb(46 32 72 / 0.6)}
+        html[data-theme="easter"] .bg-slate-800\/80{background-color:rgb(46 32 72 / 0.8)}
+        html[data-theme="easter"] .bg-slate-800\/90{background-color:rgb(46 32 72 / 0.9)}
+        html[data-theme="easter"] .bg-slate-900{background-color:rgb(31 20 51)}
+        html[data-theme="easter"] .bg-slate-900\/60{background-color:rgb(31 20 51 / 0.6)}
+        html[data-theme="easter"] .bg-slate-900\/70{background-color:rgb(31 20 51 / 0.7)}
+        html[data-theme="easter"] .bg-slate-900\/80{background-color:rgb(31 20 51 / 0.8)}
+        html[data-theme="easter"] .bg-slate-900\/90{background-color:rgb(31 20 51 / 0.9)}
+        html[data-theme="easter"] .bg-slate-950{background-color:rgb(19 11 31)}
+        html[data-theme="easter"] .bg-slate-950\/80{background-color:rgb(19 11 31 / 0.8)}
+        html[data-theme="easter"] .bg-slate-950\/90{background-color:rgb(19 11 31 / 0.9)}
+        html[data-theme="easter"] .border-slate-100{border-color:rgb(245 241 251)}
+        html[data-theme="easter"] .border-slate-300{border-color:rgb(208 196 230)}
+        html[data-theme="easter"] .border-slate-600{border-color:rgb(93 71 128)}
+        html[data-theme="easter"] .border-slate-700{border-color:rgb(68 49 95)}
+        html[data-theme="easter"] .border-slate-800{border-color:rgb(46 32 72)}
+        html[data-theme="easter"] .hover\:bg-slate-600:hover{background-color:rgb(93 71 128)}
+        html[data-theme="easter"] .hover\:bg-slate-700:hover{background-color:rgb(68 49 95)}
+        html[data-theme="easter"] .hover\:bg-slate-800:hover{background-color:rgb(46 32 72)}
+        html[data-theme="easter"] .hover\:border-slate-500:hover{border-color:rgb(127 106 163)}
+        html[data-theme="easter"] .text-slate-200{color:rgb(233 225 245)}
+        html[data-theme="easter"] .text-slate-300{color:rgb(208 196 230)}
+        html[data-theme="easter"] .text-slate-400{color:rgb(169 152 200)}
+        html[data-theme="easter"] .text-slate-500{color:rgb(127 106 163)}
+        html[data-theme="easter"] .text-slate-600{color:rgb(93 71 128)}
+        html[data-theme="easter"] .text-slate-900{color:rgb(31 20 51)}
+        html[data-theme="easter"] .text-slate-950{color:rgb(19 11 31)}
+        html[data-theme="gold"], html[data-theme="gold"] body{background:radial-gradient(circle at top,#3b2c20 0%,#1c1410 100%) fixed;background-color:#1c1410}
+        html[data-theme="gold"] .glass-card{background:rgba(59,44,32,0.78)}
+        html[data-theme="xmas"], html[data-theme="xmas"] body{background:radial-gradient(circle at top,#123a24 0%,#04140c 100%) fixed;background-color:#04140c}
+        html[data-theme="xmas"] .glass-card{background:rgba(18,58,36,0.78)}
+        html[data-theme="easter"], html[data-theme="easter"] body{background:radial-gradient(circle at top,#2e2048 0%,#130b1f 100%) fixed;background-color:#130b1f}
+        html[data-theme="easter"] .glass-card{background:rgba(46,32,72,0.78)}
+        html[data-theme="xmas"] .glass-card{border-color:rgba(248,113,113,.35)}
     </style>
 </head>
 <body class="flex flex-col items-center justify-center p-4 sm:p-6">
@@ -226,16 +400,24 @@
         
         <!-- 1. 초기 선택 화면 (홈) -->
         <section id="view-home" class="glass-card rounded-3xl p-6 sm:p-10 text-center space-y-8">
-            <div class="space-y-3">
-                <span class="inline-block px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-bold tracking-wider">
-                    BIBLE & MOVIE LIVE QUIZ
-                </span>
-                <h2 class="text-3xl sm:text-4xl font-black serif-font leading-tight">
-                    이 말씀, <span class="gold-gradient">진짜(O)</span>일까요<br>아니면 <span class="text-rose-400">지어낸 말(X)</span>일까요?
-                </h2>
-                <p class="text-slate-300 text-sm sm:text-base max-w-lg mx-auto">
-                    QR 코드를 스캔해 여러 명이 함께 즐기는 <strong>개역개정 성경 진위 퀴즈</strong>와 <strong>영화 채팅 선착순 퀴즈</strong>입니다!
-                </p>
+            <div class="space-y-4">
+                <input id="home-church" maxlength="20" placeholder="우리 교회 이름 (눌러서 입력)" oninput="setChurchName(this.value)" class="text-lg sm:text-xl w-full max-w-sm">
+                <h2 class="text-5xl sm:text-7xl font-black serif-font leading-tight"><span class="gold-gradient">진짜를 찾아라!</span></h2>
+                <p class="text-slate-300 text-base sm:text-lg font-bold">TV에 QR을 띄우고, 휴대폰으로 다 함께 푸는 퀴즈 잔치 🎉</p>
+                <div class="grid grid-cols-4 sm:grid-cols-8 gap-2 max-w-3xl mx-auto pt-1">
+                    <div class="home-cat"><b>✝️</b>성경 OX</div>
+                    <div class="home-cat"><b>🎬</b>영화 장면</div>
+                    <div class="home-cat"><b>👤</b>인물</div>
+                    <div class="home-cat"><b>🎵</b>찬양</div>
+                    <div class="home-cat"><b>📖</b>구절 빈칸</div>
+                    <div class="home-cat"><b>🏆</b>바이블킹</div>
+                    <div class="home-cat"><b>⚡</b>반응속도</div>
+                    <div class="home-cat"><b>🧩</b>올인원</div>
+                </div>
+                <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+                    <span class="text-xs font-bold text-slate-400">화면 색</span>
+                    <div class="theme-chips flex flex-wrap gap-2 justify-center"></div>
+                </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl mx-auto">
@@ -267,11 +449,11 @@
             </div>
 
             <!-- 혼자 바로 시험하기 박스 (성경 디자인 통일) -->
-            <div class="max-w-2xl mx-auto p-5 rounded-2xl bg-slate-900/80 border border-amber-500/30 space-y-3">
-                <div class="flex items-center justify-center gap-2">
-                    <span class="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 text-xs font-black">SOLO TEST MODE</span>
-                    <span class="text-sm font-bold text-white">QR 연결 없이 지금 바로 문제 풀어보기</span>
-                </div>
+            <details class="max-w-2xl mx-auto p-5 rounded-2xl bg-slate-900/80 border border-amber-500/30 space-y-3">
+                <summary class="flex items-center justify-center gap-2 cursor-pointer list-none">
+                    <span class="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 text-xs font-black">혼자 연습</span>
+                    <span class="text-sm font-bold text-white">QR 없이 혼자 문제 풀어보기 ▾</span>
+                </summary>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <button onclick="startSoloTest('bible', 'easy')" class="py-3.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-500/50 text-amber-300 font-black text-sm transition-all flex items-center justify-center gap-2">
                         <span class="text-lg">✝️</span>
@@ -298,7 +480,7 @@
                         <span>바이블 킹 퀴즈 (초등부) 시험하기</span>
                     </button>
                 </div>
-            </div>
+            </details>
         </section>
 
         <!-- 2. 참가자 입장 화면 -->
@@ -330,7 +512,11 @@
         </section>
 
         <!-- 3. 호스트 대기실 (QR 코드, 주제 선택, 난이도 선택 및 참가자 목록) -->
-        <section id="view-host-lobby" class="hidden glass-card rounded-3xl p-6 sm:p-8 space-y-6">
+        <section id="view-host-lobby" class="hidden glass-card rounded-3xl p-6 sm:p-8 space-y-6 relative">
+            <div id="lobby-theme-row" class="absolute top-1.5 right-5 flex items-center gap-1.5 z-10" style="margin-top:0">
+                <span class="text-xs font-bold text-slate-400">화면 색</span>
+                <div class="theme-chips flex flex-wrap gap-2"></div>
+            </div>
             <div class="flex flex-col md:flex-row gap-8 items-start">
                 <!-- 왼쪽: QR 코드 카드 -->
                 <div class="w-full md:w-1/3 bg-white rounded-2xl p-6 text-slate-900 flex flex-col items-center text-center shadow-xl">
@@ -579,6 +765,7 @@
                     <span id="player-quiz-diff-badge" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold">
                         🌱 쉬움
                     </span>
+                    <span id="player-rank-badge" class="hidden px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-sm font-black"></span>
                 </div>
                 <div class="flex items-center gap-2">
                     <div id="solo-diff-switcher" class="hidden flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-700">
@@ -1962,7 +2149,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-22-movies';
+        const QUIZ_VER = '2026-12-mqtt-23-design';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -2669,6 +2856,7 @@
             playerAnswers[idx] = result;
             if (result.isCorrect) playerScore += DIFFICULTY_CONFIG.easy.points;
             try { navigator.vibrate && navigator.vibrate(result.isCorrect ? 40 : [30, 60, 30]); } catch (e) {}
+            if (!result.skipped) fxFlash(result.isCorrect, result.timeout ? '시간 초과' : '');
             mixSendProgress(false);
             renderPlayerCurrentQuestion();
         }
@@ -4074,6 +4262,7 @@
                     latestRoomData.players[pId].progress = movieCurrentIndex + 1;
                 }
                 showToast(`🎉 ${pName}님이 《${q.title}》 선착순 정답!`);
+                fxCelebrate(pName, answerLabel(q));
                 renderHostScoreboard();
                 if (selectedCategory === 'mix') setTimeout(() => { if (movieAnswerRevealedIndex !== movieCurrentIndex) revealMovieAnswer(); }, 50);
             }
@@ -4150,7 +4339,7 @@
                 const isFirst = rank === 1 && p.score > 0;
 
                 return `
-                    <div class="score-card p-4 sm:p-5 rounded-2xl border-2 ${isFirst ? 'bg-amber-500/15 border-amber-400 shadow-lg' : 'bg-slate-900/90 border-slate-800'} flex items-center justify-between gap-4 transition-all">
+                    <div data-pid="${pid}" class="score-card rank-${p.score > 0 ? rank : 0} p-4 sm:p-5 rounded-2xl border-2 ${isFirst ? 'bg-amber-500/15 border-amber-400 shadow-lg' : 'bg-slate-900/90 border-slate-800'} flex items-center justify-between gap-4 transition-all">
                         <div class="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
                             <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl ${isFirst ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-200'} font-black text-lg sm:text-xl flex items-center justify-center shrink-0">
                                 ${medal}
@@ -4780,6 +4969,7 @@
             playerAnswers[playerCurrentIndex] = { choice: choice, isCorrect: isCorrect };
             // 바로 맞았는지 알려줌
             const ansMark = isMc ? `${q.answer + 1}번 ${q.choices[q.answer]}` : (q.isBible ? 'O' : 'X');
+            fxFlash(isCorrect, choice === null ? '시간 초과' : '');
             if (choice === null) showToast(`⏰ 시간 초과! 정답은 ${ansMark}`);
             else showToast(isCorrect ? `⭕ 정답! (${ansMark})` : `❌ 오답! 정답은 ${ansMark}`);
             playerCurrentIndex++;
@@ -4984,6 +5174,228 @@
         });
 
         window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+
+    <script>
+    // ===== 디자인 팩: 축하·순위 애니메이션·문제 전환·5초 경고·시상대·정답 화면·내 순위·테마·첫 화면 =====
+    (function () {
+        const $ = id => document.getElementById(id);
+        // --- 소리 (따로 파일 없이 브라우저에서 만듦) ---
+        let ac = null;
+        function beep(freq, dur, vol, type) {
+            try {
+                ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+                if (ac.state === 'suspended') ac.resume();
+                const o = ac.createOscillator(), g = ac.createGain();
+                o.type = type || 'sine'; o.frequency.value = freq;
+                g.gain.setValueAtTime(vol, ac.currentTime);
+                g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+                o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + dur);
+            } catch (e) {}
+        }
+        window.fxSound = function (kind) {
+            if (kind === 'tick') beep(1000, 0.06, 0.15, 'square');
+            else if (kind === 'ok') { beep(880, 0.15, 0.25); setTimeout(() => beep(1320, 0.25, 0.25), 120); }
+            else if (kind === 'no') beep(180, 0.3, 0.2, 'sawtooth');
+            else if (kind === 'win') [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, 0.22, 0.25, 'triangle'), i * 120));
+        };
+        function boom(n) { if (typeof confetti === 'function') { confetti({ particleCount: n, angle: 60, spread: 70, origin: { x: 0, y: 0.7 } }); confetti({ particleCount: n, angle: 120, spread: 70, origin: { x: 1, y: 0.7 } }); } }
+
+        // 1. 정답자 크게 축하 (TV)
+        let celT = null;
+        window.fxCelebrate = function (name, answer) {
+            if (currentRole !== 'host' || (document.body.classList.contains('mix-score-only'))) return;
+            let el = $('fx-celebrate'); if (el) el.remove();
+            el = document.createElement('div'); el.id = 'fx-celebrate';
+            el.innerHTML = `<div class="box"><div class="who">🎉 ${escapeHtml(name)}</div><div class="what">정답! ${escapeHtml(answer || '')}</div></div>`;
+            document.body.appendChild(el);
+            boom(80); fxSound('win');
+            clearTimeout(celT);
+            celT = setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 380); }, 2300);
+        };
+
+        // 2. 점수판: 자리 바뀜 애니메이션 + 점수 오를 때 +점수
+        const prevScore = {};
+        const origScore = window.renderHostScoreboard;
+        window.renderHostScoreboard = function () {
+            const list = $('host-live-scoreboard-list');
+            const before = {};
+            if (list) list.querySelectorAll('[data-pid]').forEach(c => { before[c.dataset.pid] = c.getBoundingClientRect(); });
+            origScore.apply(this, arguments);
+            if (!list || !latestRoomData) return;
+            list.querySelectorAll('[data-pid]').forEach(c => {
+                const pid = c.dataset.pid, p = (latestRoomData.players || {})[pid];
+                const b = before[pid];
+                if (b) {
+                    const a = c.getBoundingClientRect();
+                    const dx = b.left - a.left, dy = b.top - a.top;
+                    if (dx || dy) {
+                        c.style.transition = 'none'; c.style.transform = `translate(${dx}px, ${dy}px)`;
+                        requestAnimationFrame(() => requestAnimationFrame(() => { c.style.transition = 'transform .6s cubic-bezier(.2,.9,.3,1)'; c.style.transform = ''; }));
+                    }
+                }
+                if (p) {
+                    const old = prevScore[pid], now = p.score || 0;
+                    if (old !== undefined && now > old) {
+                        const plus = document.createElement('span'); plus.className = 'fx-plus'; plus.textContent = `+${now - old}`;
+                        c.appendChild(plus);
+                        const num = c.querySelector('.score-num'); if (num) num.classList.add('fx-bump');
+                    }
+                    prevScore[pid] = now;
+                }
+            });
+        };
+
+        // 3. 문제 전환 + 8. 내 순위 + 테마 맞추기 + 휴대폰 채팅 정답 화면: 짧은 주기로 살펴봄
+        let introShown = -1, introKey = '', flashedWin = '', lastScoresSent = '', scoresAt = 0;
+        function showIntro(n, total) {
+            const old = $('fx-intro'); if (old) old.remove();
+            const el = document.createElement('div'); el.id = 'fx-intro';
+            el.innerHTML = `<span>문제 ${n} / ${total}</span>`;
+            document.body.appendChild(el); fxSound('tick');
+            setTimeout(() => el.remove(), 1300);
+        }
+        setInterval(() => {
+            const rd = latestRoomData;
+            const playing = rd && rd.status === 'playing';
+            if (currentRole === 'host' && playing) {
+                const key = (rd.questions || []).length + ':' + selectedCategory;
+                if (key !== introKey) { introKey = key; introShown = -1; }
+                if (isChatCategory(selectedCategory) && selectedCategory !== 'mix' && movieCurrentIndex !== introShown && !$('view-host-scoreboard').classList.contains('hidden')) {
+                    introShown = movieCurrentIndex;
+                    showIntro(movieCurrentIndex + 1, activeQuestions.length);
+                }
+                // 각자 푸는 퀴즈: 참가자들에게 점수만 가볍게 보내기 (내 순위 표시용, 2초에 한 번)
+                if (!isChatCategory(rd.category) && rd.category !== 'reaction' && Date.now() - scoresAt > 2000) {
+                    const sc = {}; Object.entries(rd.players || {}).forEach(([id, p]) => { sc[id] = p.score || 0; });
+                    const js = JSON.stringify(sc);
+                    if (js !== lastScoresSent) { lastScoresSent = js; scoresAt = Date.now(); try { broadcastCustomPayload({ type: 'SCORES', s: sc }); } catch (e) {} }
+                }
+            }
+            if (currentRole === 'host' && rd && (rd.theme !== curTheme || rd.church !== churchName)) { rd.theme = curTheme; rd.church = churchName; }
+            if (currentRole === 'player' && rd) {
+                if (rd.theme && rd.theme !== curTheme) applyTheme(rd.theme, false);
+                if (typeof rd.church === 'string' && rd.church !== shownChurch) showChurch(rd.church);
+            }
+            // 내 순위
+            const badge = $('player-rank-badge');
+            if (badge) {
+                const ps = rd && rd.players ? Object.entries(rd.players) : [];
+                const anyScore = ps.some(([id, p]) => (id === playerId ? (isChatCategory(rd.category) ? (p.score || 0) : playerScore) : (p.score || 0)) > 0);
+                if (currentRole === 'player' && playing && ps.length > 1 && rd.category !== 'reaction' && anyScore) {
+                    const mine = isChatCategory(rd.category) ? ((rd.players[playerId] || {}).score || 0) : playerScore;
+                    const rank = 1 + ps.filter(([id, p]) => id !== playerId && (p.score || 0) > mine).length;
+                    const txt = `${rank === 1 ? '👑 ' : ''}현재 ${rank}등 / ${ps.length}명`;
+                    if (badge.textContent !== txt) badge.textContent = txt;
+                    badge.classList.remove('hidden');
+                } else badge.classList.add('hidden');
+            }
+            // 휴대폰: 채팅 문제에서 내가 선착순 정답이면 화면 전체 초록
+            if ((currentRole === 'player' || currentRole === 'solo') && playing && movieRoundWinner && movieRoundWinner.playerId === playerId) {
+                const k = movieCurrentIndex + ':' + movieRoundWinner.title;
+                if (k !== flashedWin) { flashedWin = k; fxFlash(true, '선착순 정답!'); }
+            }
+            // 4. 마지막 5초
+            const box = $('player-timer-box'), sec = $('player-timer-sec');
+            if (box && sec) {
+                const left = parseInt(sec.textContent, 10);
+                const urgent = !box.classList.contains('hidden') && left > 0 && left <= 5;
+                box.classList.toggle('fx-urgent', urgent);
+                if (urgent && sec.dataset.ticked !== String(left)) {
+                    sec.dataset.ticked = String(left);
+                    const q = activeQuestions && activeQuestions[selectedCategory === 'mix' ? playerCurrentIndex : movieCurrentIndex];
+                    if (!(q && q.yt)) fxSound('tick');
+                }
+            }
+            // 성탄절 눈
+            snow(curTheme === 'xmas' && ['view-home', 'view-host-lobby', 'view-player-lobby', 'view-join'].some(v => $(v) && !$(v).classList.contains('hidden')));
+        }, 200);
+
+        // 참가자: 진행자가 보낸 점수 받기
+        const origPlayerMsg = window.handlePlayerIncomingMessage;
+        window.handlePlayerIncomingMessage = function (msg) {
+            if (msg && msg.type === 'SCORES' && currentRole === 'player') {
+                if (latestRoomData && latestRoomData.players && msg.s) Object.entries(msg.s).forEach(([id, sc]) => { if (latestRoomData.players[id]) latestRoomData.players[id].score = sc; });
+                return;
+            }
+            return origPlayerMsg.apply(this, arguments);
+        };
+
+        // 5. 최종 결과: 시상대
+        const origFinal = window.renderFinalResults;
+        window.renderFinalResults = function (roomData) {
+            origFinal.apply(this, arguments);
+            const board = $('results-board'); if (!board) return;
+            const old = $('fx-podium'); if (old) old.remove();
+            const ps = Object.values((roomData && roomData.players) || {}).sort((a, b) => (b.score || 0) - (a.score || 0));
+            if (!ps.length) return;
+            const col = (p, cls, medal, delay, place) => p ? `<div class="col ${cls}" style="animation-delay:${delay}s"><div class="md">${medal}</div><div class="nm">${escapeHtml(p.name)}</div><div class="sc">${(p.score || 0).toLocaleString()}점</div><div class="st">${place}</div></div>` : '<div></div>';
+            const el = document.createElement('div'); el.id = 'fx-podium';
+            el.innerHTML = col(ps[1], 'p2', '🥈', 0.5, 2) + col(ps[0], 'p1', '🥇', 1.0, 1) + col(ps[2], 'p3', '🥉', 0.1, 3);
+            board.insertBefore(el, board.children[1] || null);
+            setTimeout(() => { boom(120); fxSound('win'); }, 1100);
+        };
+
+        // 6. 휴대폰 화면 전체 정답/오답
+        window.fxFlash = function (ok, label) {
+            if (currentRole === 'host') return;
+            const old = $('fx-flash'); if (old) old.remove();
+            const el = document.createElement('div'); el.id = 'fx-flash'; el.className = ok ? 'ok' : 'no';
+            el.innerHTML = `<b>${ok ? '⭕' : '❌'}</b><i>${label || (ok ? '정답!' : '오답!')}</i>`;
+            document.body.appendChild(el); fxSound(ok ? 'ok' : 'no');
+            setTimeout(() => el.remove(), 950);
+        };
+
+        // 9. 테마
+        const THEMES = [['navy', '🌙 기본'], ['gold', '✨ 따뜻한 금색'], ['xmas', '🎄 성탄절'], ['easter', '🌷 부활절']];
+        let curTheme = 'navy';
+        function applyTheme(t, save) {
+            if (!THEMES.some(x => x[0] === t)) t = 'navy';
+            curTheme = t;
+            if (t === 'navy') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t);
+            if (save) { try { localStorage.setItem('quiz-theme', t); } catch (e) {} }
+            document.querySelectorAll('.theme-chips').forEach(box => {
+                box.innerHTML = THEMES.map(([k, l]) => `<button type="button" class="theme-chip ${k === t ? 'on' : ''}" onclick="setTheme('${k}')">${l}</button>`).join('');
+            });
+        }
+        window.setTheme = function (t) {
+            applyTheme(t, true);
+            if (currentRole === 'host' && latestRoomData) { latestRoomData.theme = t; try { broadcastRoomState(); } catch (e) {} }
+        };
+        let snowing = false;
+        function snow(on) {
+            if (on === snowing) return; snowing = on;
+            document.querySelectorAll('.fx-snow').forEach(e => e.remove());
+            if (!on) return;
+            for (let i = 0; i < 24; i++) {
+                const f = document.createElement('div'); f.className = 'fx-snow'; f.textContent = i % 3 ? '❄' : '•';
+                f.style.left = (Math.random() * 100) + 'vw'; f.style.fontSize = (10 + Math.random() * 16) + 'px';
+                f.style.animationDuration = (8 + Math.random() * 10) + 's'; f.style.animationDelay = (-Math.random() * 15) + 's';
+                document.body.appendChild(f);
+            }
+        }
+
+        // 10. 교회 이름
+        let churchName = '', shownChurch = null;
+        function showChurch(n) {
+            shownChurch = n;
+            const sub = $('header-subtitle'); if (sub) sub.textContent = n ? `${n} 퀴즈 잔치` : '개역개정 성경 진위 & 영화 채팅 퀴즈';
+        }
+        window.setChurchName = function (v) {
+            churchName = String(v || '').trim().slice(0, 20);
+            try { localStorage.setItem('quiz-church', churchName); } catch (e) {}
+            showChurch(churchName);
+            if (currentRole === 'host' && latestRoomData) latestRoomData.church = churchName;
+        };
+        try { churchName = localStorage.getItem('quiz-church') || ''; } catch (e) {}
+        let saved = 'navy'; try { saved = localStorage.getItem('quiz-theme') || 'navy'; } catch (e) {}
+        function init() {
+            applyTheme(saved, false);
+            const inp = $('home-church'); if (inp) inp.value = churchName;
+            showChurch(churchName);
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+    })();
     </script>
 </body>
 </html>
