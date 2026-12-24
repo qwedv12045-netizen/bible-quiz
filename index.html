@@ -202,6 +202,7 @@
         .dp-custom input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
         .dp-color.on, .dp-size.on { outline: 3px solid #fbbf24; outline-offset: 2px; }
         .dopt { padding: .3rem .7rem; border-radius: .6rem; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.15); font-weight: 900; }
+        #draw-mine-text.masked { -webkit-text-security: disc; }
         .dopt.on { background: #f59e0b; color: #0f172a; border-color: #f59e0b; }
         /* ===== 디자인 팩 ===== */
         /* 1. 정답자 축하 (TV) */
@@ -647,8 +648,9 @@
                                 <div class="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-300">
                                     <span>그림 수</span><div id="draw-opt-rounds" class="flex gap-1"></div>
                                     <span class="ml-3">그림마다</span><div id="draw-opt-time" class="flex gap-1"></div>
-                                    <span class="ml-3">단어</span><div id="draw-opt-words" class="flex gap-1"></div>
+                                    <div class="flex items-center gap-2"><span>단어</span><div id="draw-opt-words" class="flex gap-1"></div></div>
                                 </div>
+                                <div id="draw-mine-note" class="hidden text-sm font-bold text-slate-300"></div>
                             </div>
                             <div id="mix-section" class="hidden p-2.5 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-1.5">
                         <div class="flex items-center justify-between gap-2 flex-wrap">
@@ -769,6 +771,25 @@
         </section>
 
         <!-- 4. 참가자 대기실 -->
+        <!-- 그림 맞히기: 진행자가 단어 직접 적기 -->
+        <div id="draw-mine-modal" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+            <div class="w-full max-w-xl rounded-3xl bg-slate-900 border-2 border-amber-500/60 p-6 space-y-3 shadow-2xl">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="text-xl font-black text-white">✏️ 그림 단어 내가 정하기</h3>
+                    <span id="draw-mine-count" class="px-3 py-1 rounded-full bg-amber-500 text-slate-950 text-sm font-black">단어 0개</span>
+                </div>
+                <p class="text-sm text-slate-300">한 줄에 하나씩 적으세요. (최대 100개)<br>다른 답도 정답으로 하려면 <b class="text-amber-300">/</b> 로 나눠 적으세요. 예: <b class="text-amber-300">휴대폰/핸드폰</b></p>
+                <textarea id="draw-mine-text" rows="9" oninput="drawMineCount()" spellcheck="false" placeholder="노아의 방주&#10;휴대폰/핸드폰&#10;우리 목사님" class="w-full p-3 rounded-xl bg-slate-950 border-2 border-slate-600 focus:border-amber-400 outline-none text-lg font-bold text-white placeholder-slate-600"></textarea>
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <span class="text-xs font-bold text-rose-300">⚠️ TV에 이 화면이 보이면 답이 보여요!</span>
+                    <button type="button" id="draw-mine-eye" onclick="drawMineMask(!document.getElementById('draw-mine-text').classList.contains('masked'))" class="dopt text-sm text-slate-200">🙈 글자 가리기</button>
+                </div>
+                <div class="flex gap-2">
+                    <button type="button" onclick="drawMineClose()" class="flex-1 py-3 rounded-xl bg-slate-800 border border-slate-600 text-slate-200 font-black">취소</button>
+                    <button type="button" onclick="drawMineSave()" class="flex-[2] py-3 rounded-xl btn-gold text-slate-950 font-black text-lg">저장</button>
+                </div>
+            </div>
+        </div>
         <section id="view-player-lobby" class="hidden glass-card rounded-3xl p-8 max-w-md mx-auto text-center space-y-6">
             <div class="w-20 h-20 rounded-full bg-emerald-500/20 border-2 border-emerald-500/50 flex items-center justify-center text-4xl mx-auto animate-bounce">
                 🙌
@@ -2267,7 +2288,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-32-ccm280';
+        const QUIZ_VER = '2026-12-mqtt-33-mywords';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -5543,7 +5564,47 @@
     };
     let drawCfg = { rounds: 8, time: 80, words: 'mix' };
     try { Object.assign(drawCfg, JSON.parse(localStorage.getItem('draw-cfg') || '{}')); } catch (e) {}
+    // 진행자가 직접 적은 단어 ("단어" 또는 "단어|다른 정답"). 이 컴퓨터에만 저장되고 참가자 폰으로는 보내지 않음
+    let drawMine = [];
+    try { const v = JSON.parse(localStorage.getItem('draw-mine') || '[]'); if (Array.isArray(v)) drawMine = v.filter(x => typeof x === 'string' && x); } catch (e) {}
+    function drawMineParse(text) {
+        const seen = new Set(), out = [];
+        String(text || '').split(/[\n,，、]+/).forEach(line => {
+            const parts = line.split(/[\/|]/).map(x => x.replace(/\s+/g, ' ').trim().slice(0, 20)).filter(x => dNorm(x));
+            if (!parts.length || seen.has(dNorm(parts[0])) || out.length >= 100) return;
+            seen.add(dNorm(parts[0])); out.push(parts.join('|'));
+        });
+        return out;
+    }
+    function drawMineCount() {
+        const n = drawMineParse(document.getElementById('draw-mine-text').value).length;
+        document.getElementById('draw-mine-count').textContent = `단어 ${n}개`;
+    }
+    function drawMineMask(on) {
+        document.getElementById('draw-mine-text').classList.toggle('masked', on);
+        document.getElementById('draw-mine-eye').textContent = on ? '👁 글자 보이기' : '🙈 글자 가리기';
+    }
+    function drawMineOpen() {
+        document.getElementById('draw-mine-text').value = drawMine.map(w => w.replace(/\|/g, '/')).join('\n');
+        // 참가자가 이미 있으면 TV에서 답이 보이지 않게 가린 채로 엶
+        drawMineMask(!!(latestRoomData && Object.keys(latestRoomData.players || {}).length));
+        drawMineCount();
+        document.getElementById('draw-mine-modal').classList.remove('hidden');
+        document.getElementById('draw-mine-text').focus();
+    }
+    function drawMineClose() { document.getElementById('draw-mine-modal').classList.add('hidden'); }
+    function drawMineSave() {
+        drawMine = drawMineParse(document.getElementById('draw-mine-text').value);
+        try { localStorage.setItem('draw-mine', JSON.stringify(drawMine)); } catch (e) {}
+        drawMineClose();
+        if (drawMine.length) {
+            drawSetCfg('rounds', Math.min(30, drawMine.length)); // 적은 만큼 그림 수를 맞춤 (바꿀 수 있음)
+            drawSetCfg('words', 'mine');
+            showToast(`✏️ 내 단어 ${drawMine.length}개를 저장했어요!`);
+        } else { drawSetCfg('words', 'mix'); showToast('적은 단어가 없어서 자동 단어로 나와요'); }
+    }
     function drawSetCfg(k, v) {
+        if (k === 'words' && v === 'mine' && !drawMine.length) { drawMineOpen(); return; } // 아직 적은 단어가 없으면 바로 적기 창
         drawCfg[k] = v;
         try { localStorage.setItem('draw-cfg', JSON.stringify(drawCfg)); } catch (e) {}
         drawRenderOpts();
@@ -5551,9 +5612,16 @@
     }
     function drawRenderOpts() {
         const box = (id, key, opts) => { const el = document.getElementById(id); if (el) el.innerHTML = opts.map(([v, l]) => `<button type="button" class="dopt ${drawCfg[key] === v ? 'on' : ''}" onclick="drawSetCfg('${key}', ${typeof v === 'number' ? v : `'${v}'`})">${l}</button>`).join(''); };
-        box('draw-opt-rounds', 'rounds', [[5, '5'], [8, '8'], [10, '10'], [15, '15']]);
+        const rs = [5, 8, 10, 15]; if (!rs.includes(drawCfg.rounds)) rs.push(drawCfg.rounds);
+        box('draw-opt-rounds', 'rounds', rs.sort((a, b) => a - b).map(n => [n, String(n)]));
         box('draw-opt-time', 'time', [[60, '60초'], [80, '80초'], [100, '100초'], [120, '120초']]);
-        box('draw-opt-words', 'words', [['bible', '✝️ 성경'], ['easy', '🍎 일반'], ['mix', '🔀 섞어서']]);
+        box('draw-opt-words', 'words', [['bible', '✝️ 성경'], ['easy', '🍎 일반'], ['mix', '🔀 섞어서'], ['mine', `✏️ 내가 정하기${drawMine.length ? ` (${drawMine.length})` : ''}`]]);
+        const note = document.getElementById('draw-mine-note');
+        if (note) {
+            note.classList.toggle('hidden', drawCfg.words !== 'mine');
+            const less = drawCfg.rounds - drawMine.length;
+            note.innerHTML = `<button type="button" class="dopt" onclick="drawMineOpen()">📝 내 단어 고치기</button> <span class="text-xs text-slate-400">${!drawMine.length ? '아직 적은 단어가 없어요' : less > 0 ? `내 단어 ${drawMine.length}개가 먼저 나오고, 모자란 ${less}개는 자동 단어로 채워요` : drawMine.length > drawCfg.rounds ? `내 단어 ${drawMine.length}개 중에 ${drawCfg.rounds}개가 나와요` : `내 단어 ${drawMine.length}개가 모두 나와요 (그리는 사람이 바꾼 단어는 빠져요)`}</span>`;
+        }
     }
     const dNorm = t => String(t || '').toLowerCase().replace(/[\s.,!?~·'"()\-_/]/g, '');
     const D$ = id => document.getElementById(id);
@@ -5598,6 +5666,12 @@
     function dPickWord() {
         const pool = drawCfg.words === 'bible' ? DRAW_WORDS.bible : drawCfg.words === 'easy' ? DRAW_WORDS.easy : DRAW_WORDS.bible.concat(DRAW_WORDS.easy);
         let left = pool.filter(w => !dh.used.has(w));
+        if (drawCfg.words === 'mine') { // 내 단어를 먼저 쓰고, 다 쓰면 자동 단어로
+            const mine = drawMine.filter(w => !dh.used.has(w));
+            if (mine.length) { const m = mine[Math.floor(Math.random() * mine.length)]; dh.used.add(m); return m.split('|'); }
+            const own = new Set(drawMine.map(w => dNorm(w.split('|')[0])));
+            left = left.filter(w => !own.has(dNorm(w.split('|')[0])));
+        }
         let recent = []; try { recent = JSON.parse(localStorage.getItem('draw-recent') || '[]'); } catch (e) {}
         const fresh = left.filter(w => !recent.includes(w));
         if (fresh.length) left = fresh; else if (!left.length) left = pool;
