@@ -571,7 +571,7 @@
                     <!-- 퀴즈 주제(항목) 선택 영역: 성경 / 영화 / 인물 / 찬양 -->
                     <div class="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2.5">
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-black text-amber-400 uppercase tracking-wider">1. 퀴즈 주제(항목) 선택 (총 8종목)</span>
+                            <span class="text-xs font-black text-amber-400 uppercase tracking-wider">1. 퀴즈 주제(항목) 선택 (총 9종목)</span>
                             <span id="category-desc-badge" class="text-xs text-slate-300 font-medium">개역개정 성경 구절 진위 퀴즈</span>
                         </div>
                         <div id="cat-grid" class="grid grid-cols-2 gap-2.5">
@@ -661,7 +661,13 @@
                                     <span class="text-xs text-slate-400">그릴 사람은 돌아가면서 자동으로 정해져요 · 단어는 그리는 사람 폰에만 보여요</span>
                                 </div>
                                 <div class="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-300">
-                                    <span>그림 수</span><div id="draw-opt-rounds" class="flex gap-1"></div>
+                                    <span>그림 수 (1~30)</span>
+                                    <div class="flex items-center gap-1.5">
+                                        <button type="button" onclick="drawSetRounds(drawCfgRounds() - 1)" aria-label="그림 수 줄이기" class="w-9 h-9 rounded-lg bg-slate-700 text-white font-black text-xl">−</button>
+                                        <input id="draw-rounds-input" type="number" inputmode="numeric" min="1" max="30" onchange="drawSetRounds(this.value)" class="w-16 py-1 rounded-lg bg-slate-950 border border-slate-600 text-center text-xl font-black text-white">
+                                        <button type="button" onclick="drawSetRounds(drawCfgRounds() + 1)" aria-label="그림 수 늘리기" class="w-9 h-9 rounded-lg bg-slate-700 text-white font-black text-xl">+</button>
+                                    </div>
+                                    <div id="draw-opt-rounds" class="flex gap-1"></div>
                                     <span class="ml-3">그림마다</span><div id="draw-opt-time" class="flex gap-1"></div>
                                     <div class="flex items-center gap-2"><span>단어</span><div id="draw-opt-words" class="flex gap-1"></div></div>
                                 </div>
@@ -753,6 +759,19 @@
                         </div>
                     </div>
 
+                    <div id="qcount-section" class="p-2.5 rounded-2xl bg-slate-900/80 border border-slate-800 flex flex-wrap items-center justify-between gap-2 text-sm font-bold text-slate-300">
+                        <span class="text-sm font-black text-amber-400">문제 수 <span id="qcount-max" class="text-xs font-medium text-slate-400"></span></span>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="stepQCount(-1)" aria-label="문제 수 줄이기" class="w-9 h-9 rounded-lg bg-slate-700 text-white font-black text-xl">−</button>
+                                <input id="qcount-input" type="number" inputmode="numeric" min="1" max="100" onchange="setQCount(this.value)" class="w-16 py-1 rounded-lg bg-slate-950 border border-slate-600 text-center text-xl font-black text-white">
+                                <button type="button" onclick="stepQCount(1)" aria-label="문제 수 늘리기" class="w-9 h-9 rounded-lg bg-slate-700 text-white font-black text-xl">+</button>
+                                <span>문제</span>
+                            </div>
+                            <div id="qcount-quick" class="flex gap-1"></div>
+                        </div>
+                    </div>
+
                     <!-- 참가자 명단 -->
                     <div>
                         <div class="flex items-center justify-between mb-2.5">
@@ -776,7 +795,8 @@
                         </div>
                     </div>
 
-                    <div class="flex flex-col sm:flex-row gap-3">
+                    <!-- 화면이 작아도 시작 버튼은 늘 화면 아래에 보임 -->
+                    <div class="md:sticky md:bottom-2 z-20 flex flex-col sm:flex-row gap-3">
                         <button id="btn-start-game" onclick="startGame()" class="flex-1 py-4 rounded-xl btn-gold text-slate-950 font-black text-lg shadow-lg">
                             퀴즈 시작하기 (✝️ 성경 · 🌱 쉬움 · 25문제)
                         </button>
@@ -2303,7 +2323,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-37-net';
+        const QUIZ_VER = '2026-12-mqtt-38-rounds';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -2843,7 +2863,37 @@
         }
 
         // 영화 장면 퀴즈는 난이도 없이 전체 문제에서 한 번에 출제
-        const MOVIE_GAME_COUNT = 25;
+        // 문제 수 정하기: 성경·영화·인물·찬양·구절 빈칸 (종류마다 따로 기억, 기본 25문제)
+        const QCOUNT_CATS = ['bible', 'movie', 'person', 'praise', 'verse'];
+        const QCOUNT_DEFAULT = 25, QCOUNT_MAX = 100;
+        let qCounts = (() => { try { return Object.assign({}, JSON.parse(localStorage.getItem('q-counts') || '{}')); } catch (e) { return {}; } })();
+        function qCountMax(catKey, diffKey) {
+            const pool = catKey === 'movie' ? allMovieQuestions() : ((QUESTION_BANK[catKey] || {})[diffKey] || []);
+            return Math.min(QCOUNT_MAX, pool.length);
+        }
+        function qCountFor(catKey, diffKey) {
+            const n = Math.floor(Number(qCounts[catKey])) || QCOUNT_DEFAULT;
+            return Math.min(Math.max(1, n), qCountMax(catKey, diffKey));
+        }
+        function setQCount(n) {
+            if (!QCOUNT_CATS.includes(selectedCategory)) return;
+            qCounts[selectedCategory] = Math.min(Math.max(1, Math.floor(Number(n)) || 1), qCountMax(selectedCategory, selectedDifficulty));
+            try { localStorage.setItem('q-counts', JSON.stringify(qCounts)); } catch (e) {}
+            updateStartButtonText();
+        }
+        function stepQCount(d) { setQCount(qCountFor(selectedCategory, selectedDifficulty) + d); }
+        function renderQCount() {
+            const sec = document.getElementById('qcount-section');
+            if (!sec) return;
+            const on = QCOUNT_CATS.includes(selectedCategory);
+            sec.classList.toggle('hidden', !on);
+            if (!on) return;
+            const n = qCountFor(selectedCategory, selectedDifficulty), max = qCountMax(selectedCategory, selectedDifficulty);
+            const inp = document.getElementById('qcount-input'); inp.value = n; inp.max = max;
+            document.getElementById('qcount-max').textContent = `(1~${max}문제)`;
+            document.getElementById('qcount-quick').innerHTML = [5, 10, 15, 20, 25, 30, 50, 100].filter(v => v <= max)
+                .map(v => `<button type="button" class="dopt ${v === n ? 'on' : ''}" onclick="setQCount(${v})">${v}</button>`).join('');
+        }
         function isNoDifficultyCategory(catKey) {
             return catKey === 'movie' || catKey === 'king' || catKey === 'mix';
         }
@@ -3348,9 +3398,7 @@
             if (catKey === 'draw') return drawCfg.rounds;
             if (catKey === 'king') { const c = clampKingCounts(kingCounts.ox, kingCounts.mc); return c.ox + c.mc; }
             if (catKey === 'mix') return mixTotal();
-            if (isNoDifficultyCategory(catKey)) return Math.min(MOVIE_GAME_COUNT, allMovieQuestions().length);
-            const pool = ((QUESTION_BANK[catKey] || {})[diffKey] || []).length;
-            return Math.min(DIFFICULTY_CONFIG[diffKey].count, pool);
+            return qCountFor(catKey, diffKey);
         }
         function diffLabelFor(catKey, diffKey) {
             if (catKey === 'reaction') return `${rxRounds()}라운드`;
@@ -3420,7 +3468,7 @@
             // CCM은 신나는 곡이 한 게임에 절반쯤 나오게 따로 뽑아서 섞음
             if (catKey === 'praise' && diffKey === 'ccm') {
                 const up = pool.filter(q => q.upbeat), calm = pool.filter(q => !q.upbeat);
-                const nUp = Math.min(up.length, Math.ceil(count / 2), count);
+                const nUp = Math.min(up.length, Math.max(Math.ceil(count / 2), count - calm.length));
                 const a = pickFreshQuestions(up, nUp, 'praise:ccm:up');
                 const b = pickFreshQuestions(calm, Math.min(calm.length, count - a.length), 'praise:ccm:calm');
                 return shuffleArray(a.concat(b));
@@ -3631,6 +3679,9 @@
                     ? `게임 시작하기 (🎨 그림 맞히기 · ${drawCfg.rounds}그림)`
                     : `퀴즈 시작하기 (${cat.shortLabel} · ${diffLabelFor(selectedCategory, selectedDifficulty)} · ${actualCount}문제)`;
             }
+            renderQCount();
+            const praiseDesc = document.getElementById('praise-type-desc');
+            if (praiseDesc && selectedCategory === 'praise') praiseDesc.textContent = buildDiffDesc('praise', selectedDifficulty);
             const badge = document.getElementById('difficulty-desc-badge');
             if (badge) badge.textContent = buildDiffDesc(selectedCategory, selectedDifficulty);
         }
@@ -5778,10 +5829,12 @@
         drawRenderOpts();
         if (typeof updateStartButtonText === 'function') updateStartButtonText();
     }
+    function drawCfgRounds() { return drawCfg.rounds; }
+    function drawSetRounds(n) { drawSetCfg('rounds', Math.min(30, Math.max(1, Math.floor(Number(n)) || 1))); }
     function drawRenderOpts() {
         const box = (id, key, opts) => { const el = document.getElementById(id); if (el) el.innerHTML = opts.map(([v, l]) => `<button type="button" class="dopt ${drawCfg[key] === v ? 'on' : ''}" onclick="drawSetCfg('${key}', ${typeof v === 'number' ? v : `'${v}'`})">${l}</button>`).join(''); };
-        const rs = [5, 8, 10, 15]; if (!rs.includes(drawCfg.rounds)) rs.push(drawCfg.rounds);
-        box('draw-opt-rounds', 'rounds', rs.sort((a, b) => a - b).map(n => [n, String(n)]));
+        const ri = document.getElementById('draw-rounds-input'); if (ri) ri.value = drawCfg.rounds;
+        box('draw-opt-rounds', 'rounds', [5, 8, 10, 15, 20].map(n => [n, String(n)]));
         box('draw-opt-time', 'time', [[60, '60초'], [80, '80초'], [100, '100초'], [120, '120초']]);
         box('draw-opt-words', 'words', [['bible', '✝️ 성경'], ['easy', '🍎 일반'], ['mix', '🔀 섞어서'], ['mine', `✏️ 내가 정하기${drawMine.length ? ` (${drawMine.length})` : ''}`]]);
         const note = document.getElementById('draw-mine-note');
