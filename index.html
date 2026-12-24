@@ -2267,7 +2267,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-29-team';
+        const QUIZ_VER = '2026-12-mqtt-30-teamcols';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -3225,8 +3225,6 @@
             return picked;
         }
 
-        // 영화 퀴즈 마지막 문제로 항상 나오는 영화 (제목 그대로)
-        const MOVIE_FINAL_TITLE = '에브리씽에브리웨어올앳원스';
         function pickQuestionsForGame(catKey, diffKey) {
             if (catKey === 'mix') return pickMixQuestions();
             if (catKey === 'king') {
@@ -3247,12 +3245,8 @@
                 return out;
             }
             if (isNoDifficultyCategory(catKey)) {
-                const all = allMovieQuestions();
-                const finalQ = all.find(q => q.title === MOVIE_FINAL_TITLE);
-                const count = gameQuestionCount(catKey, diffKey);
-                if (!finalQ) return pickFreshQuestions(all, count, 'movie');
-                const rest = pickFreshQuestions(all.filter(q => q !== finalQ), count - 1, 'movie');
-                return rest.concat(finalQ);
+                // 모든 영화가 아무 순서에나 섞여 나옴 (예전엔 에브리씽 에브리웨어 올 앳 원스가 항상 마지막)
+                return pickFreshQuestions(allMovieQuestions(), gameQuestionCount(catKey, diffKey), 'movie');
             }
             const catBank = QUESTION_BANK[catKey] || QUESTION_BANK.bible;
             const pool = catBank[diffKey] || catBank.easy;
@@ -6005,29 +5999,64 @@
             const ok = catOk(selectedCategory);
             const b = (n, l) => `<button type="button" onclick="setTeamCount(${n})" class="px-2 py-0.5 rounded-lg border ${tcfg.n === n ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-800 border-slate-600 text-slate-300'}">${l}</button>`;
             row.innerHTML = `<span class="text-amber-400 font-black">👥 팀 대항전</span>${b(0, '개인전')}${b(2, '2팀')}${b(3, '3팀')}${b(4, '4팀')}`
-                + (tcfg.n ? `<button type="button" onclick="teamShuffle()" class="px-2 py-0.5 rounded-lg bg-violet-600 text-white border border-violet-400">🎲 랜덤으로 나누기</button><span class="text-slate-400 font-medium">이름을 누르면 팀이 바뀌어요</span>` : '<span class="text-slate-500 font-medium">✕ 누르면 추방</span>')
+                + (tcfg.n ? `<button type="button" onclick="teamShuffle()" class="px-2 py-0.5 rounded-lg bg-violet-600 text-white border border-violet-400">🎲 랜덤으로 나누기</button><span class="text-slate-400 font-medium">이름을 끌어서 다른 팀 칸에 놓으세요</span>` : '<span class="text-slate-500 font-medium">✕ 누르면 추방</span>')
                 + (tcfg.n && !ok ? '<span class="text-rose-300">· 팀 대항전은 성경·바이블 킹·올인원에서만 돼요</span>' : '');
         }
         const origLobby = window.renderHostLobbyPlayers;
         window.renderHostLobbyPlayers = function (playersObj) {
             origLobby.apply(this, arguments);
             renderTeamRow();
+            { const g = T$('lobby-players-grid'); if (g && !tcfg.n) { g.classList.remove('team-cols'); g.style.gridTemplateColumns = ''; } }
             if (!tcfg.n || !latestRoomData) return;
             if (fillTeams()) { syncRoom(); try { broadcastRoomState(); } catch (e) {} }
             syncRoom();
             const grid = T$('lobby-players-grid');
             const entries = Object.entries(playersObj || {});
-            if (!entries.length) return;
-            grid.innerHTML = entries.sort((a, b) => (tcfg.map[a[0]] - tcfg.map[b[0]])).map(([id, p]) => {
-                const t = TEAMS[tcfg.map[id]] || TEAMS[0];
-                return `<div class="px-2.5 py-2 rounded-xl bg-slate-800 border-2 flex items-center justify-between gap-1.5 shadow" style="border-color:${t.c}">
-                    <button type="button" onclick="teamCycle('${id}')" class="flex items-center gap-1.5 min-w-0 flex-1 text-left" title="눌러서 팀 바꾸기">
-                        <span class="shrink-0">${t.e}</span><span class="font-bold text-white text-sm truncate">${escapeHtml(p.name)}</span>
-                    </button>
-                    <button onclick="kickPlayer('${id}')" title="방에서 추방" class="w-6 h-6 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-400 hover:text-white text-xs font-black shrink-0">✕</button>
+            grid.classList.add('team-cols');
+            grid.style.gridTemplateColumns = `repeat(${tcfg.n}, minmax(0, 1fr))`;
+            grid.innerHTML = TEAMS.slice(0, tcfg.n).map((t, ti) => {
+                const ms = entries.filter(([id]) => tcfg.map[id] === ti);
+                return `<div class="team-col" data-team="${ti}" style="--tc:${t.c}">
+                    <div class="team-col-head" style="background:${t.c}">${t.e} ${t.n} <span>${ms.length}명</span></div>
+                    <div class="team-col-body">${ms.map(([id, p]) => `
+                        <div class="team-chip" data-pid="${id}" title="끌어서 다른 팀으로 옮기기">
+                            <span class="font-bold text-white text-sm truncate flex-1">${p.connected === false ? '⚪' : ''}${escapeHtml(p.name)}</span>
+                            <button type="button" data-kick="${id}" title="방에서 추방" class="w-6 h-6 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-400 hover:text-white text-xs font-black shrink-0">✕</button>
+                        </div>`).join('') || '<div class="team-col-empty">여기로 끌어 오세요</div>'}</div>
                 </div>`;
             }).join('');
+            grid.querySelectorAll('[data-kick]').forEach(b => { b.onpointerdown = e => e.stopPropagation(); b.onclick = () => kickPlayer(b.dataset.kick); });
+            grid.querySelectorAll('.team-chip').forEach(chip => chip.onpointerdown = e => teamDragStart(e, chip));
         };
+        // 이름 칸을 끌어서 다른 팀 칸에 놓기 (마우스·터치 모두). 끌지 않고 누르기만 하면 다음 팀으로
+        function teamDragStart(e, chip) {
+            if (e.button > 0) return;
+            e.preventDefault();
+            const id = chip.dataset.pid, x0 = e.clientX, y0 = e.clientY;
+            let ghost = null, over = null;
+            const colAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest ? el.closest('.team-col') : null; };
+            const move = ev => {
+                if (!ghost && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
+                if (!ghost) {
+                    const r = chip.getBoundingClientRect();
+                    ghost = chip.cloneNode(true); ghost.classList.add('team-ghost');
+                    ghost.style.width = r.width + 'px'; ghost.dx = x0 - r.left; ghost.dy = y0 - r.top;
+                    document.body.appendChild(ghost); chip.classList.add('team-dragging');
+                }
+                ghost.style.left = (ev.clientX - ghost.dx) + 'px'; ghost.style.top = (ev.clientY - ghost.dy) + 'px';
+                ghost.style.display = 'none'; const c = colAt(ev.clientX, ev.clientY); ghost.style.display = '';
+                if (over !== c) { if (over) over.classList.remove('team-over'); over = c; if (over) over.classList.add('team-over'); }
+            };
+            const up = ev => {
+                window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+                if (over) over.classList.remove('team-over');
+                if (!ghost) { teamCycle(id); return; }
+                ghost.remove(); chip.classList.remove('team-dragging');
+                if (over) { const t = Number(over.dataset.team); if (tcfg.map[id] !== t) { tcfg.map[id] = t; afterChange(); } }
+            };
+            window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+        }
+        window.teamDragStart = teamDragStart;
         const origSel = window.selectCategory;
         window.selectCategory = function () { const r = origSel.apply(this, arguments); renderTeamRow(); return r; };
 
@@ -6184,6 +6213,17 @@
             body.team-mode #view-player-quiz { margin-bottom: 3.2rem; }
             #player-team-tag { display: inline-block; margin-top: .5rem; padding: .35rem 1rem; border-radius: 9999px; color: #fff; font-weight: 900; font-size: 1.15rem; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
             #player-team-tag.hidden { display: none; }
+            #lobby-players-grid.team-cols { align-items: stretch; gap: .6rem; padding: .5rem; }
+            .team-col { display: flex; flex-direction: column; min-height: 0; border: 2px solid var(--tc); border-radius: .9rem; background: rgba(15,23,42,.6); overflow: hidden; transition: box-shadow .15s, transform .15s; }
+            .team-col.team-over { box-shadow: 0 0 0 4px var(--tc), 0 0 24px var(--tc); transform: scale(1.02); }
+            .team-col-head { color: #fff; font-weight: 900; font-size: .95rem; padding: .3rem .6rem; text-shadow: 0 1px 2px rgba(0,0,0,.5); display: flex; justify-content: space-between; align-items: center; }
+            .team-col-head span { font-size: .75rem; opacity: .9; }
+            .team-col-body { display: flex; flex-direction: column; gap: .35rem; padding: .4rem; overflow-y: auto; min-height: 3rem; flex: 1; }
+            .team-chip { display: flex; align-items: center; gap: .4rem; padding: .35rem .5rem; border-radius: .6rem; background: #1e293b; border: 1px solid rgba(255,255,255,.12); cursor: grab; user-select: none; touch-action: none; }
+            .team-chip:hover { background: #334155; }
+            .team-chip.team-dragging { opacity: .3; }
+            .team-ghost { position: fixed; z-index: 9999; pointer-events: none; cursor: grabbing; box-shadow: 0 10px 30px rgba(0,0,0,.6); transform: rotate(-3deg); background: #334155; }
+            .team-col-empty { color: #64748b; font-size: .8rem; text-align: center; padding: .6rem 0; }
             html.tv-host #results-board.team-res #final-leaderboard-list > * { display: block !important; }
         `;
         document.head.appendChild(st);
