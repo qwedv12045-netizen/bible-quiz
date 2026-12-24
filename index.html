@@ -744,7 +744,7 @@
                                     등록된 참가자
                                     <span id="player-count-badge" class="px-2.5 py-0.5 rounded-full bg-amber-500 text-slate-950 text-xs font-black">0명</span>
                                 </h3>
-                                <p class="text-xs text-slate-400 mt-0.5">✕ 버튼을 누르면 해당 참가자를 방에서 추방할 수 있습니다.</p>
+                                <div id="team-row" class="flex items-center gap-1.5 mt-1 flex-wrap text-xs font-bold text-slate-300"></div>
                             </div>
                             <button onclick="addDemoBot()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-medium text-slate-300">
                                 + 테스트 참가자 추가
@@ -2267,7 +2267,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-28-colors';
+        const QUIZ_VER = '2026-12-mqtt-29-team';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -2965,8 +2965,14 @@
                 return;
             }
             if (hostConn && hostConn.open) {
-                try { hostConn.send({ type: 'PROGRESS', playerId: playerId, score: playerScore, progress: answered, finished: finished }); } catch (e) {}
+                try { hostConn.send({ type: 'PROGRESS', playerId: playerId, score: playerScore, progress: answered, finished: finished, marks: playerMarks() }); } catch (e) {}
             }
+        }
+        // 문제마다 맞음(1)/틀림(0)/모름(?) — 팀 대항전에서 '다 같이 맞힌 문제'를 세는 데 씀
+        function playerMarks() {
+            let m = '';
+            for (let i = 0; i < activeQuestions.length; i++) { const a = playerAnswers[i]; m += a ? (a.isCorrect ? '1' : '0') : '?'; }
+            return m.replace(/\?+$/, '');
         }
         function mixRecord(result) {
             const idx = playerCurrentIndex, q = activeQuestions[idx];
@@ -3809,6 +3815,7 @@
                 p.score = Math.max(0, Number(msg.score) || 0);
                 p.progress = Math.max(0, Math.min(p.total || 999, Number(msg.progress) || 0));
                 p.finished = !!msg.finished;
+                if (typeof msg.marks === 'string' && typeof teamMergeMarks === 'function') teamMergeMarks(p, msg.marks);
                 renderHostScoreboard();
                 checkAllPlayersFinished();
             } else if (msg.type === 'MOVIE_CHAT') {
@@ -4316,6 +4323,7 @@
 
                 latestRoomData.players[botId].score = curScore;
                 latestRoomData.players[botId].progress = idx;
+                latestRoomData.players[botId].marks = (latestRoomData.players[botId].marks || '') + (isCorrect ? '1' : '0');
                 if (idx >= questions.length) {
                     latestRoomData.players[botId].finished = true;
                     clearInterval(interval);
@@ -5129,7 +5137,8 @@
                     playerId: playerId,
                     score: playerScore,
                     progress: playerCurrentIndex,
-                    finished: isFinished
+                    finished: isFinished,
+                    marks: playerMarks()
                 });
             }
 
@@ -5937,6 +5946,247 @@
             if (v === 'view-player-draw') setTimeout(drawPlayerFit, 30);
         };
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', drawRenderOpts); else drawRenderOpts();
+    })();
+    </script>
+    <script>
+    /* ===== 👥 팀 대항전: 팀원 모두가 맞힌 문제만 팀 점수 (성경·바이블킹·올인원) ===== */
+    (function () {
+        const T$ = id => document.getElementById(id);
+        const TEAMS = [
+            { n: '빨강팀', e: '🔴', c: '#ef4444' }, { n: '파랑팀', e: '🔵', c: '#3b82f6' },
+            { n: '초록팀', e: '🟢', c: '#22c55e' }, { n: '노랑팀', e: '🟡', c: '#eab308' }];
+        const TEAM_CATS = ['bible', 'king', 'mix'];
+        const TEAM_PTS = 100;
+        let tcfg = { n: 0, map: {} };
+        try { const v = JSON.parse(localStorage.getItem('team-cfg') || '{}'); if (v.n >= 2 && v.n <= 4) tcfg.n = v.n; } catch (e) {}
+        const save = () => { try { localStorage.setItem('team-cfg', JSON.stringify({ n: tcfg.n })); } catch (e) {} };
+        const catOk = c => TEAM_CATS.includes(c);
+        const teamOn = rd => !!(rd && rd.teams && rd.teams.on && catOk(rd.category));
+        const tName = i => TEAMS[i] ? `${TEAMS[i].e} ${TEAMS[i].n}` : '';
+
+        // ---------- 진행자: 팀 정하기 ----------
+        function members(rd, t) { return Object.keys(rd.players || {}).filter(id => rd.teams.map[id] === t); }
+        function smallest() {
+            const cnt = Array(tcfg.n).fill(0);
+            Object.keys(latestRoomData.players || {}).forEach(id => { const t = tcfg.map[id]; if (t >= 0 && t < tcfg.n) cnt[t]++; });
+            return cnt.indexOf(Math.min(...cnt));
+        }
+        function fillTeams() {
+            if (!latestRoomData || !tcfg.n) return false;
+            let ch = false;
+            Object.keys(latestRoomData.players || {}).forEach(id => {
+                if (!(tcfg.map[id] >= 0 && tcfg.map[id] < tcfg.n)) { tcfg.map[id] = smallest(); ch = true; }
+            });
+            return ch;
+        }
+        function syncRoom() {
+            if (!latestRoomData) return;
+            latestRoomData.teams = { on: tcfg.n >= 2, n: tcfg.n, map: Object.assign({}, tcfg.map) };
+        }
+        function afterChange() {
+            fillTeams(); syncRoom(); renderTeamRow();
+            if (latestRoomData && latestRoomData.status === 'lobby') { renderHostLobbyPlayers(latestRoomData.players); try { broadcastRoomState(); } catch (e) {} }
+        }
+        window.setTeamCount = function (n) { tcfg.n = n; if (n) { tcfg.map = {}; } save(); afterChange(); };
+        window.teamShuffle = function () {
+            if (!tcfg.n || !latestRoomData) return;
+            const ids = Object.keys(latestRoomData.players || {});
+            for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+            tcfg.map = {}; ids.forEach((id, i) => { tcfg.map[id] = i % tcfg.n; });
+            afterChange(); showToast('🎲 팀을 랜덤으로 나눴어요!');
+        };
+        window.teamCycle = function (id) {
+            if (!tcfg.n) return;
+            tcfg.map[id] = ((tcfg.map[id] >= 0 ? tcfg.map[id] : -1) + 1) % tcfg.n;
+            afterChange();
+        };
+        function renderTeamRow() {
+            const row = T$('team-row'); if (!row) return;
+            const ok = catOk(selectedCategory);
+            const b = (n, l) => `<button type="button" onclick="setTeamCount(${n})" class="px-2 py-0.5 rounded-lg border ${tcfg.n === n ? 'bg-amber-500 text-slate-950 border-amber-400' : 'bg-slate-800 border-slate-600 text-slate-300'}">${l}</button>`;
+            row.innerHTML = `<span class="text-amber-400 font-black">👥 팀 대항전</span>${b(0, '개인전')}${b(2, '2팀')}${b(3, '3팀')}${b(4, '4팀')}`
+                + (tcfg.n ? `<button type="button" onclick="teamShuffle()" class="px-2 py-0.5 rounded-lg bg-violet-600 text-white border border-violet-400">🎲 랜덤으로 나누기</button><span class="text-slate-400 font-medium">이름을 누르면 팀이 바뀌어요</span>` : '<span class="text-slate-500 font-medium">✕ 누르면 추방</span>')
+                + (tcfg.n && !ok ? '<span class="text-rose-300">· 팀 대항전은 성경·바이블 킹·올인원에서만 돼요</span>' : '');
+        }
+        const origLobby = window.renderHostLobbyPlayers;
+        window.renderHostLobbyPlayers = function (playersObj) {
+            origLobby.apply(this, arguments);
+            renderTeamRow();
+            if (!tcfg.n || !latestRoomData) return;
+            if (fillTeams()) { syncRoom(); try { broadcastRoomState(); } catch (e) {} }
+            syncRoom();
+            const grid = T$('lobby-players-grid');
+            const entries = Object.entries(playersObj || {});
+            if (!entries.length) return;
+            grid.innerHTML = entries.sort((a, b) => (tcfg.map[a[0]] - tcfg.map[b[0]])).map(([id, p]) => {
+                const t = TEAMS[tcfg.map[id]] || TEAMS[0];
+                return `<div class="px-2.5 py-2 rounded-xl bg-slate-800 border-2 flex items-center justify-between gap-1.5 shadow" style="border-color:${t.c}">
+                    <button type="button" onclick="teamCycle('${id}')" class="flex items-center gap-1.5 min-w-0 flex-1 text-left" title="눌러서 팀 바꾸기">
+                        <span class="shrink-0">${t.e}</span><span class="font-bold text-white text-sm truncate">${escapeHtml(p.name)}</span>
+                    </button>
+                    <button onclick="kickPlayer('${id}')" title="방에서 추방" class="w-6 h-6 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-400 hover:text-white text-xs font-black shrink-0">✕</button>
+                </div>`;
+            }).join('');
+        };
+        const origSel = window.selectCategory;
+        window.selectCategory = function () { const r = origSel.apply(this, arguments); renderTeamRow(); return r; };
+
+        // ---------- 진행자: 게임 시작 / 점수 ----------
+        const origStart = window.startGame;
+        window.startGame = function () {
+            if (currentRole === 'host' && latestRoomData) {
+                fillTeams(); syncRoom();
+                if (!catOk(selectedCategory)) latestRoomData.teams.on = false;
+                Object.values(latestRoomData.players || {}).forEach(p => { p.marks = ''; });
+                latestRoomData.teamScores = Array(tcfg.n).fill(0);
+                if (latestRoomData.teams.on) {
+                    const empty = TEAMS.slice(0, tcfg.n).map((t, i) => members(latestRoomData, i).length ? null : tName(i)).filter(Boolean);
+                    if (empty.length) showToast(`⚠️ ${empty.join(', ')}에 사람이 없어요`);
+                }
+            }
+            return origStart.apply(this, arguments);
+        };
+        window.teamMergeMarks = function (p, m) {
+            let cur = p.marks || '';
+            let out = '';
+            const len = Math.max(cur.length, Math.min(m.length, 200));
+            for (let i = 0; i < len; i++) {
+                const a = cur[i], b = m[i];
+                out += (a === '1' || a === '0') ? a : ((b === '1' || b === '0') ? b : '?');
+            }
+            p.marks = out.replace(/\?+$/, '');
+        };
+        // 팀원 모두가 맞힌 문제 수 × 100점 (연결이 끊긴 채 아직 안 푼 사람은 기다리지 않음)
+        function teamCalc(rd) {
+            const total = (rd.questions || activeQuestions || []).length || Math.max(0, ...Object.values(rd.players || {}).map(p => p.total || 0));
+            return TEAMS.slice(0, rd.teams.n).map((t, ti) => {
+                const ms = members(rd, ti).map(id => rd.players[id]);
+                let all = 0, done = 0;
+                for (let i = 0; i < total; i++) {
+                    const need = ms.filter(p => !(p.connected === false && !p.isBot && !(p.marks || '')[i]));
+                    if (!need.length) continue;
+                    if (need.every(p => (p.marks || '')[i] === '0' || (p.marks || '')[i] === '1')) {
+                        done++;
+                        if (need.every(p => (p.marks || '')[i] === '1')) all++;
+                    }
+                }
+                return { ti, score: all * TEAM_PTS, all, done, total, members: ms.length };
+            });
+        }
+        function teamPush() {
+            if (currentRole !== 'host' || !teamOn(latestRoomData) || latestRoomData.status !== 'playing') return;
+            const res = teamCalc(latestRoomData);
+            const s = res.map(r => r.score), d = res.map(r => r.done);
+            const key = s.join() + '|' + d.join();
+            latestRoomData.teamScores = s; latestRoomData.teamDone = d;
+            if (key !== teamPush.last) { teamPush.last = key; try { broadcastCustomPayload({ type: 'TEAMS', s, d }); } catch (e) {} }
+        }
+        const prevSB = {};
+        const origSB = window.renderHostScoreboard;
+        window.renderHostScoreboard = function () {
+            const rd = latestRoomData;
+            if (!(currentRole === 'host' && teamOn(rd) && rd.status === 'playing')) return origSB.apply(this, arguments);
+            teamPush();
+            const res = teamCalc(rd).filter(r => r.members > 0).sort((a, b) => b.score - a.score || b.done - a.done);
+            const players = Object.values(rd.players || {});
+            T$('host-finished-summary').innerHTML = `👥 팀 대항전 · 완료 <span class="text-emerald-400 font-black">${players.filter(p => p.finished).length}</span> / ${players.length}명`;
+            T$('host-live-scoreboard-list').innerHTML = `<p class="col-span-full text-center text-sm font-bold text-slate-300">팀원 <b class="text-amber-300">모두가</b> 맞힌 문제만 팀 점수 (+${TEAM_PTS}점)</p>` + res.map((r, k) => {
+                const t = TEAMS[r.ti];
+                const up = prevSB[r.ti] !== undefined && r.score > prevSB[r.ti];
+                prevSB[r.ti] = r.score;
+                const ms = members(rd, r.ti).map(id => rd.players[id]).sort((a, b) => (b.progress || 0) - (a.progress || 0));
+                return `<div class="team-card p-4 rounded-2xl border-4 bg-slate-900/90" style="border-color:${t.c}">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3"><span class="text-3xl font-black">${k === 0 && r.score > 0 ? '👑' : (k + 1) + '위'}</span>
+                            <span class="text-2xl sm:text-3xl font-black" style="color:${t.c}">${t.e} ${t.n}</span>
+                            <span class="text-sm font-bold text-slate-400">모두 맞힘 ${r.all} / 채점 ${r.done}</span></div>
+                        <span class="text-4xl font-black text-amber-400 ${up ? 'fx-bump' : ''}">${r.score.toLocaleString()}<span class="text-base text-slate-400">점</span></span>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5 mt-2">${ms.map(p => `<span class="px-2 py-1 rounded-lg text-sm font-bold ${p.finished ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-200'}">${escapeHtml(p.name)} <span class="text-xs text-slate-400">${p.finished ? '✔ 끝' : `${p.progress || 0}/${p.total || 0}`}</span>${p.connected === false && !p.isBot ? ' <span class="text-xs text-slate-500">끊김</span>' : ''}</span>`).join('')}</div>
+                </div>`;
+            }).join('');
+        };
+        const origFinish = window.forceFinishQuiz;
+        if (origFinish) window.forceFinishQuiz = function () { teamPush(); return origFinish.apply(this, arguments); };
+
+        // ---------- 결과 화면 ----------
+        const origFinal = window.renderFinalResults;
+        window.renderFinalResults = function (rd) {
+            origFinal.apply(this, arguments);
+            const board = T$('results-board'); if (board) board.classList.toggle('team-res', teamOn(rd));
+            if (!teamOn(rd)) return;
+            const res = teamCalc(rd).filter(r => r.members > 0).sort((a, b) => b.score - a.score || b.done - a.done);
+            const myT = rd.teams.map[playerId];
+            T$('results-title').textContent = '👥 팀 대항전 최종 결과! 🎉';
+            T$('results-subtitle').textContent = `팀원 모두가 맞힌 문제 1개당 ${TEAM_PTS}점 · ${(CATEGORY_CONFIG[rd.category] || {}).label || ''}`;
+            const pod = T$('fx-podium');
+            if (pod) {
+                const col = (r, cls, medal, delay, place) => r ? `<div class="col ${cls}" style="animation-delay:${delay}s"><div class="md">${medal}</div><div class="nm" style="color:${TEAMS[r.ti].c}">${TEAMS[r.ti].e} ${TEAMS[r.ti].n}</div><div class="sc">${r.score.toLocaleString()}점</div><div class="st">${place}</div></div>` : '<div></div>';
+                pod.innerHTML = col(res[1], 'p2', '🥈', 0.5, 2) + col(res[0], 'p1', '🥇', 1.0, 1) + col(res[2], 'p3', '🥉', 0.1, 3);
+            }
+            T$('final-leaderboard-list').innerHTML = res.map((r, k) => {
+                const t = TEAMS[r.ti];
+                const ms = members(rd, r.ti).map(id => [id, rd.players[id]]).sort((a, b) => (b[1].score || 0) - (a[1].score || 0));
+                return `<div class="team-final p-4 rounded-2xl border-4 ${r.ti === myT ? 'bg-amber-500/15' : 'bg-slate-900/90'}" style="border-color:${t.c}">
+                    <div class="flex items-center justify-between"><span class="text-xl font-black" style="color:${t.c}">${k + 1}위 · ${t.e} ${t.n}${r.ti === myT ? ' <span class="text-amber-300 text-sm">(우리 팀)</span>' : ''}</span>
+                    <span class="text-2xl font-black text-amber-400">${r.score.toLocaleString()}점</span></div>
+                    <div class="text-sm text-slate-300 mt-1">모두 맞힌 문제 <b class="text-white">${r.all}</b>개 / ${r.total}문제</div>
+                    <div class="flex flex-wrap gap-1.5 mt-2">${ms.map(([id, p]) => `<span class="px-2 py-1 rounded-lg bg-slate-800 text-sm font-bold ${id === playerId ? 'text-amber-300' : 'text-slate-200'}">${escapeHtml(p.name)} <span class="text-xs text-slate-400">${((p.marks || '').match(/1/g) || []).length}개 맞힘</span></span>`).join('')}</div>
+                </div>`;
+            }).join('');
+        };
+
+        // ---------- 휴대폰 ----------
+        const origPMsg = window.handlePlayerIncomingMessage;
+        window.handlePlayerIncomingMessage = function (msg) {
+            const m = msg && msg.type ? msg : (arguments[1] && arguments[1].type ? arguments[1] : msg);
+            if (m && m.type === 'TEAMS') { if (latestRoomData) { latestRoomData.teamScores = m.s; latestRoomData.teamDone = m.d; } return; }
+            return origPMsg.apply(this, arguments);
+        };
+        function pill() {
+            let el = T$('team-pill');
+            if (!el) { el = document.createElement('div'); el.id = 'team-pill'; el.className = 'hidden'; document.body.appendChild(el); }
+            return el;
+        }
+        function lobbyTag() {
+            let el = T$('player-team-tag');
+            const nm = T$('player-welcome-name');
+            if (!el && nm) { el = document.createElement('div'); el.id = 'player-team-tag'; el.className = 'hidden'; nm.insertAdjacentElement('afterend', el); }
+            return el;
+        }
+        setInterval(() => {
+            if (currentRole !== 'player' || !latestRoomData) { const p = T$('team-pill'); if (p) p.classList.add('hidden'); return; }
+            const rd = latestRoomData, t = rd.teams && rd.teams.on && rd.teams.map ? rd.teams.map[playerId] : undefined;
+            const tag = lobbyTag();
+            if (tag) {
+                const show = t !== undefined && TEAMS[t] && catOk(rd.category);
+                tag.classList.toggle('hidden', !show);
+                if (show) { tag.innerHTML = `나는 <b>${tName(t)}</b>`; tag.style.background = TEAMS[t].c; }
+            }
+            const el = pill();
+            const playing = teamOn(rd) && rd.status === 'playing' && t !== undefined && TEAMS[t];
+            document.body.classList.toggle('team-mode', !!playing);
+            el.classList.toggle('hidden', !playing);
+            if (playing) {
+                const s = rd.teamScores || [];
+                const rank = 1 + s.filter((v, i) => i !== t && v > (s[t] || 0) && Object.values(rd.teams.map).includes(i)).length;
+                const html = `${TEAMS[t].e} ${TEAMS[t].n} <b>${(s[t] || 0).toLocaleString()}점</b> · ${rank}등`;
+                if (el.innerHTML !== html) el.innerHTML = html;
+                el.style.background = TEAMS[t].c;
+            }
+        }, 300);
+
+        setTimeout(renderTeamRow, 0);
+        const st = document.createElement('style');
+        st.textContent = `
+            #team-pill { position: fixed; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60; color: #fff; font-weight: 900; font-size: 1rem; padding: .45rem 1rem; border-radius: 9999px; box-shadow: 0 6px 20px rgba(0,0,0,.45); text-shadow: 0 1px 2px rgba(0,0,0,.5); white-space: nowrap; pointer-events: none; }
+            body.team-mode #player-rank-badge { display: none !important; }
+            body.team-mode #view-player-quiz { margin-bottom: 3.2rem; }
+            #player-team-tag { display: inline-block; margin-top: .5rem; padding: .35rem 1rem; border-radius: 9999px; color: #fff; font-weight: 900; font-size: 1.15rem; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+            #player-team-tag.hidden { display: none; }
+            html.tv-host #results-board.team-res #final-leaderboard-list > * { display: block !important; }
+        `;
+        document.head.appendChild(st);
     })();
     </script>
 </body>
