@@ -179,7 +179,7 @@
             body.rx-host #rx-stage { height: calc(100dvh - 12rem); }
             body.rx-host #rx-light, body.rx-host #rx-side { height: 100%; min-height: 0; }
         }
-        #rx-pad { touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+        #rx-pad, #mix-rx-pad { touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
         /* 찬양 퀴즈 이퀄라이저 */
         .praise-eq { display: flex; justify-content: center; align-items: flex-end; gap: 6px; height: 56px; }
         .praise-eq span { width: 9px; height: 12px; border-radius: 4px; background: linear-gradient(#fbbf24, #f59e0b); opacity: .45; }
@@ -640,6 +640,21 @@
                         <input type="checkbox" class="phone-audio-check w-4 h-4" onchange="setPhoneAudio(this.checked)"> 📱 찬양 문제를 참가자 휴대폰에서도 들을 수 있게 하기 <span class="text-xs text-slate-400 font-medium">(폰에서 '내 폰으로 듣기'를 누른 사람만)</span>
                     </label>
 
+                    <div id="rx-section" class="hidden p-3 rounded-2xl bg-slate-900/80 border border-slate-700 space-y-2">
+                        <div class="flex items-center justify-between flex-wrap gap-2">
+                            <span class="text-sm font-black text-amber-400">2. 반응속도 몇 번 할까요? (1~30번)</span>
+                            <span class="text-xs text-slate-400">누른 순서대로 1등 100점 · 2등 80점 · 3등 60점</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-3 text-sm font-bold text-slate-300">
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="setRxRounds(rxRoundsCfg - 1)" class="w-9 h-9 rounded-lg bg-slate-700 text-white font-black text-xl">−</button>
+                                <input id="rx-rounds-input" type="number" inputmode="numeric" min="1" max="30" onchange="setRxRounds(this.value)" class="w-16 py-1 rounded-lg bg-slate-950 border border-slate-600 text-center text-xl font-black text-white">
+                                <button type="button" onclick="setRxRounds(rxRoundsCfg + 1)" class="w-9 h-9 rounded-lg bg-slate-700 text-white font-black text-xl">+</button>
+                                <span>번</span>
+                            </div>
+                            <div id="rx-rounds-quick" class="flex gap-1"></div>
+                        </div>
+                    </div>
                     <div id="draw-section" class="hidden p-3 rounded-2xl bg-slate-900/80 border border-slate-700 space-y-2">
                                 <div class="flex items-center justify-between flex-wrap gap-2">
                                     <span class="text-sm font-black text-amber-400">2. 그림 맞히기 설정</span>
@@ -658,7 +673,7 @@
                             <span class="text-xs font-bold text-slate-400">각자 폰에서 풀어요</span></span>
                             <span id="mix-desc" class="text-xs text-slate-300 font-medium">총 0문제</span>
                         </div>
-                        <div id="mix-rows" class="grid grid-cols-2 lg:grid-cols-3 gap-1.5"></div>
+                        <div id="mix-rows" class="grid grid-cols-2 lg:grid-cols-4 gap-1.5"></div>
                         <div class="flex flex-wrap items-center justify-center gap-1.5 text-sm">
                             <span class="font-black text-sky-300">⏱ OX·객관식</span>
                             <button type="button" onclick="setMixTime((mixCfg.time || 0) - 5)" class="w-7 h-7 rounded-lg bg-slate-700 text-white font-black">−</button>
@@ -2288,7 +2303,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-33-mywords';
+        const QUIZ_VER = '2026-12-mqtt-34-rx2';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -2835,8 +2850,25 @@
             { key: 'person', label: '👤 인물 퀴즈', pool: () => ['easy', 'medium', 'hard'].flatMap(d => (QUESTION_BANK.person || {})[d] || []) },
             { key: 'verse', label: '📝 구절 빈칸', pool: () => ['easy', 'medium', 'hard'].flatMap(d => (QUESTION_BANK.verse || {})[d] || []) },
             { key: 'kingox', label: '🏆 바이블킹 OX', pool: () => ((QUESTION_BANK.king || {}).easy || []).filter(q => q.kind !== 'mc') },
-            { key: 'kingmc', label: '🏆 바이블킹 객관식', pool: () => ((QUESTION_BANK.king || {}).easy || []).filter(q => q.kind === 'mc') }
+            { key: 'kingmc', label: '🏆 바이블킹 객관식', pool: () => ((QUESTION_BANK.king || {}).easy || []).filter(q => q.kind === 'mc') },
+            // ⚡ 반응속도: 문제 사이사이에 끼워 넣음 (목록 끝에 둬야 다른 문제 번호가 안 바뀜)
+            { key: 'rx', label: '⚡ 반응속도', pool: () => MIX_RX }
         ];
+        const MIX_RX = Array.from({ length: 20 }, (_, i) => ({ kind: 'rx', n: i + 1, text: '⚡ 반응속도! 초록불이 켜지면 바로 누르기', reference: '⚡ 반응속도',
+            explanation: '0.35초 안 100점 · 0.5초 안 80점 · 0.7초 안 60점 · 1초 안 40점 · 그 뒤 20점 · 먼저 누르면 0점' }));
+        function mixRxPoints(ms) { return ms <= 350 ? 100 : ms <= 500 ? 80 : ms <= 700 ? 60 : ms <= 1000 ? 40 : 20; }
+        // 반응속도를 처음이나 연달아가 아니라 다른 문제들 사이에 넣음
+        function mixWeaveRx(list, rxs) {
+            if (!list.length || !rxs.length) return list.concat(rxs);
+            const L = list.length, gaps = [];
+            const inner = shuffleArray(Array.from({ length: Math.max(1, L - 1) }, (_, i) => i + 1)); // k번째 문제 뒤
+            rxs.forEach((_, i) => gaps.push(mixCfg.ordered || rxs.length > inner.length
+                ? Math.max(1, Math.min(Math.max(1, L - 1), Math.round((i + 1) * L / (rxs.length + 1)))) : inner[i]));
+            gaps.sort((a, b) => a - b);
+            const out = []; let r = 0;
+            list.forEach((q, i) => { out.push(q); while (r < gaps.length && gaps[r] === i + 1) out.push(rxs[r++]); });
+            return out;
+        }
         let mixPoolCache = null;
         function mixSourcePool(key) {
             const src = MIX_SOURCES.find(x => x.key === key);
@@ -2854,6 +2886,7 @@
         function mixMode(q) {
             if (!q) return 'chat';
             if (q.kind === 'mc') return 'mc';
+            if (q.kind === 'rx') return 'rx';
             if (q.title) return 'chat';
             return 'ox';
         }
@@ -2917,10 +2950,10 @@
             const c = mixCounts();
             let list = [];
             MIX_SOURCES.forEach(src => {
-                if (!c[src.key]) return;
+                if (!c[src.key] || src.key === 'rx') return;
                 list = list.concat(pickFreshQuestions(mixSourcePool(src.key), c[src.key], 'mix:' + src.key));
             });
-            return mixCfg.ordered ? list : shuffleArray(list);
+            return mixWeaveRx(mixCfg.ordered ? list : shuffleArray(list), shuffleArray(MIX_RX).slice(0, c.rx || 0));
         }
 
         // ----- 올인원: 각자 자기 폰에서, 자기 속도로 풀기 -----
@@ -2928,6 +2961,7 @@
         // 답한 뒤 '다음 문제'를 눌러 넘어가고, 모르면 '넘기기'. TV(진행자)에는 점수만 나옴.
         function mixAnswerText(q) {
             const m = mixMode(q);
+            if (m === 'rx') return '초록불에 누르기';
             if (m === 'mc') return `${q.answer + 1}번 ${q.choices[q.answer]}`;
             if (m === 'ox') return q.kind === 'ox' ? (q.isBible ? 'O' : 'X') : (q.isBible ? 'O (진짜 성경)' : 'X (지어낸 말)');
             return answerLabel(q);
@@ -2965,6 +2999,8 @@
         function mixChoiceText(q, a) {
             if (!a) return '안 냄';
             if (a.skipped) return '넘김';
+            if (a.early) return '부정출발';
+            if (a.ms) return `${(a.ms / 1000).toFixed(2)}초 · +${a.pts}점`;
             if (a.timeout) return '시간 초과';
             if (mixMode(q) === 'chat') return `"${a.text || ''}"`;
             return mixMode(q) === 'mc' ? `${a.choice + 1}번` : (a.choice ? 'O' : 'X');
@@ -3001,15 +3037,15 @@
             clearInterval(questionTimerInterval);
             result.isCorrect = !!result.isCorrect;
             playerAnswers[idx] = result;
-            if (result.isCorrect) playerScore += DIFFICULTY_CONFIG.easy.points;
+            if (result.isCorrect) playerScore += result.pts || DIFFICULTY_CONFIG.easy.points;
             try { navigator.vibrate && navigator.vibrate(result.isCorrect ? 40 : [30, 60, 30]); } catch (e) {}
-            if (!result.skipped) fxFlash(result.isCorrect, result.timeout ? '시간 초과' : '');
+            if (!result.skipped) fxFlash(result.isCorrect, result.early ? '부정출발!' : result.ms ? `+${result.pts}점` : result.timeout ? '시간 초과' : '');
             mixSendProgress(false);
             renderPlayerCurrentQuestion();
         }
         function mixTap(choice) {
             const q = activeQuestions[playerCurrentIndex];
-            if (!isMixTap(q) || playerAnswers[playerCurrentIndex] || choice === null || choice === undefined) return;
+            if (!isMixTap(q) || mixMode(q) === 'rx' || playerAnswers[playerCurrentIndex] || choice === null || choice === undefined) return;
             if (Date.now() < answerLockUntil || Date.now() < mixNextLock) { showToast('너무 빨리 눌렀어요. 한 번 더 눌러 주세요!'); return; } // '다음' 두 번 누름이 다음 문제 답으로 들어가지 않게
             answerLockUntil = Date.now() + 300;
             mixRecord({ choice: choice, isCorrect: mixIsCorrect(q, choice) });
@@ -3043,9 +3079,101 @@
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             }
         }
+        // ----- 올인원 속 반응속도: 각자 폰에서 시작 → 빨간불 → 초록불에 누르기 (시간은 그 폰 안에서만 재서 인터넷 속도와 상관없음) -----
+        let mixRx = null; // { idx, phase: 'armed' | 'go', goAt, startedAt, timer }
+        function mixRxLive(me) { return mixRx === me && playerCurrentIndex === me.idx && !playerAnswers[me.idx] && latestRoomData && latestRoomData.status === 'playing'; }
+        function mixRxReset() { if (mixRx) clearTimeout(mixRx.timer); mixRx = null; }
+        function mixRxStart() {
+            const idx = playerCurrentIndex, q = activeQuestions[idx];
+            if (mixMode(q) !== 'rx' || playerAnswers[idx] || mixRx || Date.now() < mixNextLock) return;
+            clearInterval(questionTimerInterval);
+            document.getElementById('player-timer-box').classList.add('hidden');
+            const me = mixRx = { idx, phase: 'armed', goAt: 0, startedAt: performance.now(), timer: null };
+            renderMixRxPad();
+            me.timer = setTimeout(() => {
+                if (!mixRxLive(me)) return;
+                requestAnimationFrame(() => { // 초록불이 화면에 그려지는 순간부터 시간을 잼
+                    if (!mixRxLive(me)) return;
+                    me.phase = 'go'; me.goAt = performance.now();
+                    renderMixRxPad();
+                    me.timer = setTimeout(() => { if (mixRxLive(me)) mixRxEnd({ timeout: true, isCorrect: false }); }, RX_WINDOW);
+                });
+            }, 1500 + Math.random() * 3000);
+        }
+        function mixRxDown(e) {
+            if (e && e.cancelable) e.preventDefault();
+            const me = mixRx, now = performance.now();
+            if (!me || !mixRxLive(me)) return;
+            if (me.phase === 'armed') {
+                if (now - me.startedAt < 400) return; // '시작하기'를 두 번 누른 것은 봐줌
+                mixRxEnd({ early: true, isCorrect: false }); return;
+            }
+            const ms = Math.max(1, Math.round(now - me.goAt));
+            if (ms > RX_WINDOW) { mixRxEnd({ timeout: true, isCorrect: false }); return; }
+            mixRxEnd({ ms, pts: mixRxPoints(ms), isCorrect: true });
+        }
+        function mixRxEnd(result) {
+            mixRxReset();
+            mixRecord(result);
+            mixNextLock = Date.now() + 700; // 연달아 누르다가 '다음 문제'까지 눌리지 않게
+        }
+        function renderMixRxPad() {
+            const st = document.getElementById('mix-status'), go = mixRx && mixRx.phase === 'go';
+            let pad = document.getElementById('mix-rx-pad');
+            if (!pad) {
+                st.className = '';
+                st.innerHTML = `<div id="mix-rx-pad" class="rx-light w-full rounded-3xl flex flex-col items-center justify-center text-center p-4 cursor-pointer" style="height:min(56vh,440px)"><div class="big text-5xl sm:text-7xl font-black"></div><div class="sub mt-3 text-base sm:text-xl font-bold"></div></div>`;
+                pad = document.getElementById('mix-rx-pad');
+                pad.addEventListener(window.PointerEvent ? 'pointerdown' : 'touchstart', mixRxDown, { passive: false });
+                pad.addEventListener('contextmenu', e => e.preventDefault());
+                pad.scrollIntoView({ block: 'center' });
+            }
+            rxSetLight(pad, pad.querySelector('.big'), pad.querySelector('.sub'), go ? 'go' : 'armed', go ? '지금!' : '🔴 준비…', go ? '누르세요!' : '초록불이 켜지면 누르세요!<br>먼저 누르면 부정출발!');
+        }
+        function renderPlayerMixRx(q, idx) {
+            const done = playerAnswers[idx], st = document.getElementById('mix-status');
+            syncPraiseForQuestion(q);
+            ['player-movie-visual', 'bible-ox-controls', 'king-mc-controls', 'movie-chat-controls'].forEach(id => document.getElementById(id).classList.add('hidden'));
+            const txt = document.getElementById('player-verse-text');
+            txt.textContent = '⚡ 반응속도!'; txt.className = 'text-3xl sm:text-4xl font-black text-amber-300 text-center';
+            document.getElementById('player-question-prompt').textContent = '초록불이 켜지면 화면을 바로 누르세요';
+            st.classList.remove('hidden');
+            if (mixRx && mixRx.idx === idx && !done) { renderMixRxPad(); return; } // 이미 진행 중이면 그대로
+            mixRxReset();
+            const box = document.getElementById('player-timer-box');
+            clearInterval(questionTimerInterval);
+            box.classList.add('hidden');
+            st.className = 'space-y-3';
+            if (done) {
+                const ok = done.isCorrect, last = idx + 1 >= activeQuestions.length;
+                const head = ok ? `⚡ ${(done.ms / 1000).toFixed(2)}초! +${done.pts}점` : done.early ? '부정출발! 😅' : done.skipped ? '⏭ 넘겼어요' : '⏰ 못 눌렀어요';
+                const sub = ok ? (done.pts === 100 ? '번개처럼 빨라요!' : done.pts >= 60 ? '잘했어요!' : '다음엔 더 빨리!') : done.early ? '초록불이 켜진 다음에 눌러야 해요 · 0점' : '0점';
+                st.innerHTML = `<div class="p-6 rounded-2xl text-center border-2 ${ok ? 'bg-emerald-500/20 border-emerald-400' : 'bg-rose-500/20 border-rose-400'}">
+                        <p class="text-3xl font-black ${ok ? 'text-emerald-300' : 'text-rose-300'}">${head}</p><p class="text-base font-bold text-slate-200 mt-2">${sub}</p></div>
+                    <button type="button" id="mix-next-btn" onclick="mixNext()" class="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 text-xl font-black shadow-lg">${last ? '🏁 다 풀었어요! 제출하기' : '다음 문제 →'}</button>`;
+                return;
+            }
+            st.innerHTML = `<button type="button" id="mix-rx-start" onclick="mixRxStart()" class="w-full py-5 rounded-2xl btn-gold text-slate-950 text-2xl font-black shadow-lg active:scale-95">⚡ 시작하기</button>
+                <p class="text-center text-sm font-bold text-slate-300 break-keep">빨간불일 때는 기다리고, 🟢 초록불에 바로!<br>빠를수록 점수가 높아요 (20~100점) · 먼저 누르면 0점</p>
+                <button type="button" onclick="mixNext()" class="w-full py-3 rounded-xl bg-slate-800 border border-slate-600 text-slate-300 text-sm font-bold active:scale-95">안 할래요 · 넘기기 ⏭</button>`;
+            // 제한시간이 있으면 '시작하기'를 누를 때까지만 잼
+            const t = mixTimeFor(q);
+            if (t > 0) {
+                if (!mixDeadlines[idx]) mixDeadlines[idx] = Date.now() + t * 1000;
+                const tick = () => {
+                    document.getElementById('player-timer-sec').textContent = Math.max(0, Math.ceil((mixDeadlines[idx] - Date.now()) / 1000));
+                    if (Date.now() >= mixDeadlines[idx] && playerCurrentIndex === idx && !playerAnswers[idx] && !mixRx) mixRecord({ timeout: true, isCorrect: false });
+                };
+                box.classList.remove('hidden');
+                questionTimerInterval = setInterval(tick, 300);
+                tick();
+            }
+        }
         function renderPlayerMix(q, idx) {
             const done = playerAnswers[idx];
             const tap = isMixTap(q), mode = mixMode(q);
+            if (mode === 'rx') { renderPlayerMixRx(q, idx); return; }
+            mixRxReset();
             const movieVis = document.getElementById('player-movie-visual');
             movieVis.innerHTML = tap ? mixQuestionCard(q, !!done, done ? done.choice : undefined, !done) : renderMovieVisual(q);
             movieVis.classList.toggle('max-w-2xl', !q.img);
@@ -3199,7 +3327,7 @@
             return Object.values(bank).flat();
         }
         function gameQuestionCount(catKey, diffKey) {
-            if (catKey === 'reaction') return RX_ROUNDS;
+            if (catKey === 'reaction') return rxRounds();
             if (catKey === 'draw') return drawCfg.rounds;
             if (catKey === 'king') { const c = clampKingCounts(kingCounts.ox, kingCounts.mc); return c.ox + c.mc; }
             if (catKey === 'mix') return mixTotal();
@@ -3208,7 +3336,7 @@
             return Math.min(DIFFICULTY_CONFIG[diffKey].count, pool);
         }
         function diffLabelFor(catKey, diffKey) {
-            if (catKey === 'reaction') return `${RX_ROUNDS}라운드`;
+            if (catKey === 'reaction') return `${rxRounds()}라운드`;
             if (catKey === 'draw') return `${drawCfg.rounds}그림 · ${drawCfg.time}초`;
             if (catKey === 'king') return `OX + 객관식 · ${kingTimeText(kingTimeLimit())}`;
             if (catKey === 'mix') return '내가 고른 문제';
@@ -3411,6 +3539,8 @@
             if (praiseSection) praiseSection.classList.toggle('hidden', !isPraise);
             const paRow = document.getElementById('phone-audio-row');
             if (paRow) { paRow.classList.toggle('hidden', catKey !== 'praise'); }
+            document.getElementById('rx-section').classList.toggle('hidden', catKey !== 'reaction');
+            if (catKey === 'reaction') renderRxRounds();
             const drawSec = document.getElementById('draw-section');
             if (drawSec) drawSec.classList.toggle('hidden', catKey !== 'draw');
             document.querySelectorAll('.phone-audio-check').forEach(el => { el.checked = phoneAudioOn; });
@@ -3462,7 +3592,7 @@
         function buildDiffDesc(catKey, diffKey) {
             const cfg = DIFFICULTY_CONFIG[diffKey];
             const count = gameQuestionCount(catKey, diffKey);
-            if (catKey === 'reaction') return `${RX_ROUNDS}라운드 · 빨리 누른 순서대로 점수`;
+            if (catKey === 'reaction') return `${rxRounds()}라운드 · 빨리 누른 순서대로 점수`;
             if (catKey === 'draw') return `${drawCfg.rounds}그림 · 그림마다 ${drawCfg.time}초 · 맞힌 사람 100점 · 그린 사람 50점`;
             if (catKey === 'mix') return count ? `${count}문제 · 각자 폰에서 자기 속도로 · 맞히면 ${cfg.points}점 (답은 한 번만)` : '아래에서 문제를 담아 주세요';
             if (catKey === 'king') return `${count}문제 (OX ${kingCounts.ox} · 객관식 ${kingCounts.mc}) · ${kingTimeLimit() ? `문제당 ${kingTimeLimit()}초` : '시간 제한 없음'} · 문제당 ${cfg.points}점`;
@@ -3479,7 +3609,7 @@
             const btn = document.getElementById('btn-start-game');
             if (btn) {
                 btn.textContent = selectedCategory === 'reaction'
-                    ? `게임 시작하기 (${cat.shortLabel} · ${RX_ROUNDS}라운드)`
+                    ? `게임 시작하기 (${cat.shortLabel} · ${rxRounds()}라운드)`
                     : selectedCategory === 'draw'
                     ? `게임 시작하기 (🎨 그림 맞히기 · ${drawCfg.rounds}그림)`
                     : `퀴즈 시작하기 (${cat.shortLabel} · ${diffLabelFor(selectedCategory, selectedDifficulty)} · ${actualCount}문제)`;
@@ -3937,7 +4067,23 @@
         // 폰과 진행자 컴퓨터의 시계를 맞춘 뒤(RX_PING/PONG), 불 켜지는 시각을 미리 알려줘서
         // 인터넷이 느린 사람도 손해 보지 않게 폰에서 직접 반응 시간을 잽니다.
         // ==========================================
-        const RX_ROUNDS = 5;
+        // 몇 번 할지는 진행자가 정함 (1~30, 이 컴퓨터에 기억)
+        const RX_MAX_ROUNDS = 30;
+        const clampRxRounds = n => Math.max(1, Math.min(RX_MAX_ROUNDS, Math.floor(Number(n) || 0) || 1));
+        let rxRoundsCfg = (() => { try { return clampRxRounds(localStorage.getItem('rx-rounds') || 5); } catch (e) { return 5; } })();
+        function rxRounds() { // 참가자 폰은 진행자가 보낸 횟수를 씀
+            return currentRole === 'player' && latestRoomData && latestRoomData.rxRounds ? clampRxRounds(latestRoomData.rxRounds) : rxRoundsCfg;
+        }
+        function setRxRounds(n) {
+            rxRoundsCfg = clampRxRounds(n);
+            try { localStorage.setItem('rx-rounds', String(rxRoundsCfg)); } catch (e) {}
+            renderRxRounds(); updateStartButtonText();
+        }
+        function renderRxRounds() {
+            const inp = document.getElementById('rx-rounds-input'); if (inp) inp.value = rxRoundsCfg;
+            const box = document.getElementById('rx-rounds-quick');
+            if (box) box.innerHTML = [3, 5, 10, 15, 20].map(n => `<button type="button" class="dopt ${rxRoundsCfg === n ? 'on' : ''}" onclick="setRxRounds(${n})">${n}번</button>`).join('');
+        }
         const RX_POINTS = [100, 80, 60, 40];   // 1~4등, 그 뒤로는 RX_POINT_REST
         const RX_POINT_REST = 20;
         const RX_WINDOW = 3000;                // 불 켜진 뒤 누를 수 있는 시간
@@ -3952,13 +4098,14 @@
         function startReactionGame() {
             rxStop();
             activeQuestions = [];
-            Object.values(latestRoomData.players).forEach(p => { p.score = 0; p.progress = 0; p.total = RX_ROUNDS; p.finished = false; });
+            Object.values(latestRoomData.players).forEach(p => { p.score = 0; p.progress = 0; p.total = rxRounds(); p.finished = false; });
             latestRoomData.category = 'reaction';
+            latestRoomData.rxRounds = rxRoundsCfg;
             latestRoomData.difficulty = 'easy';
             latestRoomData.status = 'playing';
             latestRoomData.questions = [];
             latestRoomData.roundWinners = {};
-            rx = { round: 0, total: RX_ROUNDS, phase: 'wait', goAt: 0, taps: {}, last: null, timers: [] };
+            rx = { round: 0, total: rxRounds(), phase: 'wait', goAt: 0, taps: {}, last: null, timers: [] };
             document.getElementById('host-movie-live-panel').classList.add('hidden');
             document.getElementById('rx-host-code').textContent = currentRoomCode || '----';
             switchView('view-host-reaction');
@@ -3986,7 +4133,7 @@
         }
 
         function rxStatePayload() {
-            if (!rx) return { type: 'RX', phase: 'wait', round: 0, total: RX_ROUNDS };
+            if (!rx) return { type: 'RX', phase: 'wait', round: 0, total: rxRounds() };
             if (rx.phase === 'armed' || rx.phase === 'go') return { type: 'RX', phase: 'armed', round: rx.round, total: rx.total, goAt: rx.goAt };
             if (rx.phase === 'result' && rx.last) return { type: 'RX', phase: 'result', round: rx.round, total: rx.total, results: rx.last, scores: rxScores() };
             return { type: 'RX', phase: 'wait', round: rx.round, total: rx.total };
@@ -4129,11 +4276,11 @@
         }
 
         // ---------- 참가자(폰) 쪽 ----------
-        const rxP = { active: false, offset: 0, bestRtt: Infinity, phase: 'wait', round: 0, total: RX_ROUNDS, goLocal: 0, tapped: false, timer: null };
+        const rxP = { active: false, offset: 0, bestRtt: Infinity, phase: 'wait', round: 0, total: 5, goLocal: 0, tapped: false, timer: null };
 
         function rxPlayerEnter() {
             clearTimeout(rxP.timer);
-            Object.assign(rxP, { active: true, phase: 'wait', round: 0, total: RX_ROUNDS, goLocal: 0, tapped: false, bestRtt: Infinity });
+            Object.assign(rxP, { active: true, phase: 'wait', round: 0, total: rxRounds(), goLocal: 0, tapped: false, bestRtt: Infinity });
             switchView('view-player-reaction');
             rxRenderPad('wait', '곧 시작해요!', 'TV 화면에 초록불이 켜지면<br>이 화면을 최대한 빨리 누르세요!');
             rxUpdatePadScore();
@@ -4183,7 +4330,7 @@
             }
             clearTimeout(rxP.timer);
             rxP.round = Number(msg.round) || 0;
-            rxP.total = Number(msg.total) || RX_ROUNDS;
+            rxP.total = Number(msg.total) || rxRounds();
             if (msg.phase === 'armed') {
                 rxP.phase = 'armed';
                 rxP.tapped = false;
@@ -4861,7 +5008,7 @@
                     playerCurrentIndex = (!chat && me) ? (me.progress || 0) : 0;
                     playerScore = (!chat && me) ? (me.score || 0) : 0;
                     playerAnswers = [];
-                    mixDeadlines = {};
+                    mixDeadlines = {}; mixRxReset();
                     movieCurrentIndex = 0;
                     movieAnswerRevealedIndex = -1;
                     movieRoundWinner = null;
@@ -5177,7 +5324,7 @@
 
             const isRx = catKey === 'reaction';
             document.getElementById('results-subtitle').textContent = isRx
-                ? `${catConfig.label} · ${RX_ROUNDS}라운드 최종 결과입니다.`
+                ? `${catConfig.label} · ${rxRounds()}라운드 최종 결과입니다.`
                 : `${catConfig.label} · ${diffConfig.label} 난이도 최종 결과입니다.`;
             // 반응속도 게임은 문제·정답 목록이 없음
             document.getElementById('results-review').classList.toggle('hidden', isRx);
@@ -5233,6 +5380,7 @@
                     const mine = playerAnswers[idx];
                     const state = isPlayerView ? (mine && mine.isCorrect ? 'right' : 'wrong') : '';
                     const mark = !isPlayerView ? ''
+                        : mixMode(q) === 'rx' ? badgeHtml(state, `내 기록: ${mixChoiceText(q, mine)}`)
                         : badgeHtml(state, `내 답: ${mixChoiceText(q, mine)} → ${state === 'right' ? '정답 ⭕' : '오답 ❌'}`);
                     const choiceList = mixMode(q) === 'mc' ? `<p class="text-xs text-slate-300">${q.choices.map((c, i) => `${i + 1}) ${escapeHtml(c)}`).join(' · ')}</p>` : '';
                     return `
