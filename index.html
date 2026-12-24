@@ -196,7 +196,10 @@
         body.draw-host #app-container { padding-top: 8px; }
         .draw-cover .big { font-size: clamp(2rem, 6vw, 5rem); color: #fde68a; line-height: 1.15; word-break: keep-all; }
         .draw-cover .small { font-size: clamp(1rem, 2.2vw, 2rem); margin-top: .5rem; word-break: keep-all; }
-        .dp-color { width: 2.6rem; height: 2.6rem; border-radius: 9999px; border: 3px solid rgba(255,255,255,.25); }
+        .dp-colors { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; max-width: 30rem; margin: 0 auto 4px; }
+        .dp-color { width: 100%; aspect-ratio: 1; border-radius: 9999px; border: 3px solid rgba(255,255,255,.25); display: flex; align-items: center; justify-content: center; font-size: 1rem; line-height: 1; padding: 0; position: relative; overflow: hidden; cursor: pointer; }
+        .dp-custom { background: conic-gradient(#e11d48, #f97316, #facc15, #16a34a, #2563eb, #8b5cf6, #e11d48); }
+        .dp-custom input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
         .dp-color.on, .dp-size.on { outline: 3px solid #fbbf24; outline-offset: 2px; }
         .dopt { padding: .3rem .7rem; border-radius: .6rem; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.15); font-weight: 900; }
         .dopt.on { background: #f59e0b; color: #0f172a; border-color: #f59e0b; }
@@ -1057,7 +1060,7 @@
                 <div id="dp-cover" class="draw-cover hidden"></div>
             </div>
             <div id="dp-tools" class="hidden space-y-2">
-                <div id="dp-colors" class="flex justify-center gap-2"></div>
+                <div id="dp-colors" class="dp-colors"></div>
                 <div class="grid grid-cols-4 gap-2">
                     <button type="button" data-w="6" class="dp-size py-2.5 rounded-xl bg-slate-800 border border-slate-700 font-black text-sm">가늘게</button>
                     <button type="button" data-w="14" class="dp-size py-2.5 rounded-xl bg-slate-800 border border-slate-700 font-black text-sm">굵게</button>
@@ -2264,7 +2267,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-27-draw2';
+        const QUIZ_VER = '2026-12-mqtt-28-colors';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -5756,7 +5759,8 @@
     window.addEventListener('resize', () => { drawHostFit(); drawPlayerFit(); });
 
     // ---------- 참가자(폰) ----------
-    const DP_COLORS = ['#111111', '#e11d48', '#2563eb', '#16a34a', '#f59e0b', '#92400e', '#ffffff'];
+    const DP_COLORS = ['#111111', '#6b7280', '#e11d48', '#f97316', '#facc15', '#84cc16', '#16a34a', '#14532d', '#7dd3fc',
+                       '#2563eb', '#1e3a8a', '#8b5cf6', '#ec4899', '#fbcfe8', '#f5c9a0', '#92400e', '#4a2c0a'];
     const dp = { active: false, r: 0, total: 0, phase: 'wait', drawerId: null, drawerName: '', endLocal: 0, strokes: [], word: '', pendingWord: null, rerolled: false,
                  color: '#111111', width: 6, cur: null, queue: {}, chat: [], winner: null, word2: '', hint: '', flashed: 0, tick: null, send: null, lastGuess: 0 };
     const dIsDrawer = () => dp.drawerId === playerId && dp.phase === 'drawing';
@@ -5764,8 +5768,12 @@
         if (!dp.active) {
             dp.active = true;
             switchView('view-player-draw');
-            D$('dp-colors').innerHTML = DP_COLORS.map(c => `<button type="button" class="dp-color ${c === dp.color ? 'on' : ''}" data-c="${c}" style="background:${c}" title="${c === '#ffffff' ? '지우개' : ''}"></button>`).join('');
-            D$('dp-colors').querySelectorAll('.dp-color').forEach(b => b.onclick = () => { dp.color = b.dataset.c; if (dp.color === '#ffffff') dp.width = 30; else if (dp.width === 30) dp.width = 6; dToolsMark(); });
+            D$('dp-colors').innerHTML = DP_COLORS.concat(['#ffffff']).map(c => `<button type="button" class="dp-color ${c === dp.color ? 'on' : ''}" data-c="${c}" style="background:${c}" title="${c === '#ffffff' ? '지우개' : ''}">${c === '#ffffff' ? '🧽' : ''}</button>`).join('')
+                .replace(/(<button[^>]*data-c="#ffffff")/, '<label class="dp-color dp-custom" title="다른 색 고르기">🌈<input type="color" id="dp-custom-color" value="#ff6600"></label>$1');
+            const pick = c => { dp.color = c; if (dp.color === '#ffffff') dp.width = 30; else if (dp.width === 30) dp.width = 6; dToolsMark(); };
+            D$('dp-colors').querySelectorAll('button.dp-color').forEach(b => b.onclick = () => pick(b.dataset.c));
+            const cc = D$('dp-custom-color');
+            cc.oninput = cc.onchange = () => { if (/^#[0-9a-f]{6}$/i.test(cc.value)) { const c = cc.value.toLowerCase(); pick(c === '#ffffff' ? '#fefefe' : c); } };
             document.querySelectorAll('.dp-size').forEach(b => b.onclick = () => { dp.width = Number(b.dataset.w); if (dp.color === '#ffffff') dp.color = '#111111'; dToolsMark(); });
             dToolsMark();
             clearInterval(dp.tick); dp.tick = setInterval(dPlayerTick, 250);
@@ -5778,7 +5786,8 @@
         Object.assign(dp, { r: 0, phase: 'wait', strokes: [], word: '', pendingWord: null, chat: [], winner: null, queue: {}, cur: null });
     }
     function dToolsMark() {
-        document.querySelectorAll('.dp-color').forEach(b => b.classList.toggle('on', b.dataset.c === dp.color));
+        document.querySelectorAll('button.dp-color').forEach(b => b.classList.toggle('on', b.dataset.c === dp.color));
+        const cu = document.querySelector('.dp-custom'); if (cu) { const own = !DP_COLORS.includes(dp.color) && dp.color !== '#ffffff'; cu.classList.toggle('on', own); cu.style.background = own ? dp.color : ''; }
         document.querySelectorAll('.dp-size').forEach(b => b.classList.toggle('on', Number(b.dataset.w) === dp.width && dp.color !== '#ffffff'));
     }
     function drawPlayerFit() {
