@@ -89,7 +89,7 @@ window.PRAISE_SONGS = {
         ["거룩하신 전능의 주", ["youareholy"], "CCM", "UNgOcTX2Bl4", "아이자야씩스티원", "신남"],
         ["내가 소망하는 아버지 나라", ["maranatha", "마라나타"], "CCM", "IwXxu4i-Q1o", "아이자야씩스티원"],
         ["찬양의 제사 드리며", ["webringthesacrificeofpraise"], "CCM", "UgZ5sqhQ0kQ", "마커스워십", "신남"],
-        ["주님 다시 오실 때까지", [], "CCM", "NtWG05adY2Q", "마커스워십", "신남"],
+        ["주님 다시 오실 때까지", [], "CCM", "0aqGHpBNJjE", "마커스워십", "신남"],
         ["하늘 위에 주님 밖에", [], "CCM", "b-W5xz4wRtU", "마커스워십", "신남"],
         ["예수 이름 높이세", ["liftupjesusname"], "CCM", "DpDBFUdxxtQ", "마커스워십", "신남"],
         ["주의 이름 높이며", ["lordiliftyournameonhigh"], "CCM", "Nw1oieJzy-I", "제이어스(J-US)", "신남"],

@@ -32,7 +32,7 @@
     <!-- Canvas Confetti -->
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
     <script src="questions-extra.js?v=praise1"></script>
-    <script src="praise-songs.js?v=praise10"></script>
+    <script src="praise-songs.js?v=praise11"></script>
     <script src="verse-questions.js?v=verse1"></script>
     <script src="bible-king-questions.js?v=king1"></script>
     
@@ -2303,7 +2303,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-35-gifted';
+        const QUIZ_VER = '2026-12-mqtt-37-net';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -2620,8 +2620,16 @@
         }
 
         // 문제(SVG 포함)는 용량이 커서 번호만 보내고, 참가자 쪽에서 같은 문제 은행으로 복원합니다.
+        // 게임마다 번호를 붙임: 연결이 끊긴 사이 다음 게임이 시작돼도 폰이 새 게임으로 들어오게
+        let gameIdSeq = '', gameIdStatus = '';
+        function currentGameId() {
+            const st = latestRoomData ? latestRoomData.status : '';
+            if (st === 'playing' && gameIdStatus !== 'playing') gameIdSeq = mqId();
+            gameIdStatus = st;
+            return gameIdSeq;
+        }
         function wireRoomData() {
-            const d = Object.assign({}, latestRoomData);
+            const d = Object.assign({}, latestRoomData, { gid: currentGameId() });
             if (d.questions && d.questions.length) {
                 const pool = wireQuestionPool(d.category, d.difficulty);
                 const idxs = d.questions.map(q => pool.indexOf(q));
@@ -3012,6 +3020,15 @@
         function renderMixHostBar() {
             const on = selectedCategory === 'mix' && currentRole === 'host' && latestRoomData && latestRoomData.status === 'playing';
             document.body.classList.toggle('mix-score-only', !!on);
+        }
+        // 연결이 끊긴 동안 낸 답이 진행자에게 안 갔으면 다시 보냄 (마지막 답이면 게임이 안 끝나는 문제 방지)
+        function resendProgressIfAhead() {
+            const me = latestRoomData && (latestRoomData.players || {})[playerId];
+            if (!me || isChatCategory(selectedCategory) || !activeQuestions.length) return;
+            const done = Math.min(activeQuestions.length, playerCurrentIndex + (playerAnswers[playerCurrentIndex] ? 1 : 0));
+            const fin = playerCurrentIndex >= activeQuestions.length;
+            if (done <= (me.progress || 0) && !(fin && !me.finished)) return;
+            if (hostConn && hostConn.open) { try { hostConn.send({ type: 'PROGRESS', playerId: playerId, score: playerScore, progress: done, finished: fin, marks: playerMarks() }); } catch (e) {} }
         }
         function mixSendProgress(finished) {
             // 지금까지 끝낸 문제 수 (새로고침 후 이어 풀기 위치로도 쓰임)
@@ -4985,7 +5002,8 @@
             if (msg.type === 'RX_PONG') { rxOnPong(msg); return; }
 
             if (msg.type === 'STATE_UPDATE' && msg.roomData) {
-                const prevStatus = latestRoomData ? latestRoomData.status : null;
+                let prevStatus = latestRoomData ? latestRoomData.status : null;
+                if (prevStatus === 'playing' && latestRoomData.gid && msg.roomData.gid && latestRoomData.gid !== msg.roomData.gid) { prevStatus = 'lobby'; hideAnswerOverlay(); if (msg.roomData.status === 'playing') rxPlayerLeave(); } // 그사이 새 게임이 시작됨
                 latestRoomData = resolveWireRoom(msg.roomData);
                 selectedCategory = latestRoomData.category || 'bible';
                 selectedDifficulty = latestRoomData.difficulty || 'easy';
@@ -5020,6 +5038,8 @@
                         renderPlayerCurrentQuestion();
                         switchView('view-player-quiz');
                     }
+                } else if (latestRoomData.status === 'playing') {
+                    resendProgressIfAhead();
                 } else if (latestRoomData.status === 'results') {
                     clearInterval(questionTimerInterval);
                     rxPlayerLeave();
@@ -5895,6 +5915,12 @@
             const { st, from } = dApplyPts(dh.strokes, msg);
             dSeg(cv, st, from);
             broadcastCustomPayload({ type: 'DRAW_PTS', r: dh.round, id: st.id, c: st.c, w: st.w, p: st.p.slice(from), by: pId });
+        } else if (msg.type === 'DRAW_FULL') {
+            if (!isDrawer) return;
+            const list = [];
+            (Array.isArray(msg.strokes) ? msg.strokes : []).slice(0, 600).forEach(s => { const p = Array.isArray(s && s.p) ? s.p : []; for (let i = 0; i < p.length; i += 400) dApplyPts(list, { id: s.id, c: s.c, w: s.w, p: p.slice(i, i + 400) }); });
+            dh.strokes = list; dRedraw(cv, list);
+            broadcastCustomPayload({ type: 'DRAW_SYNC', r: dh.round, strokes: list });
         } else if (msg.type === 'DRAW_CLEAR') {
             if (!isDrawer) return;
             dh.strokes = []; dRedraw(cv, []);
@@ -6022,6 +6048,10 @@
         dFit(board, cv, board.parentElement.clientWidth, Math.max(180, room), dp.strokes);
     }
     function dSendHost(m) { try { if (hostConn && hostConn.open) hostConn.send(m); } catch (e) {} }
+    function dSendFull() { // 아직 안 보낸 점까지 모두 포함하므로 대기 목록은 비움
+        dp.queue = {};
+        dSendHost({ type: 'DRAW_FULL', r: dp.r, strokes: dp.strokes.map(s => ({ id: s.id, c: s.c, w: s.w, p: s.p })) });
+    }
     function dFlush() {
         Object.entries(dp.queue).forEach(([id, q]) => { if (q.p.length) dSendHost({ type: 'DRAW_PTS', r: dp.r, id: Number(id), c: q.c, w: q.w, p: q.p.splice(0) }); });
         dp.queue = {};
@@ -6032,6 +6062,7 @@
         cv.addEventListener('pointerdown', e => {
             if (!dIsDrawer()) return;
             e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+            dp.mineR = dp.r;
             const [x, y] = dPos(e);
             const st = { id: (Date.now() % 1e8) * 10 + Math.floor(Math.random() * 10), c: dp.color, w: dp.width, p: [x, y] };
             dp.cur = st; dp.strokes.push(st); dSeg(cv, st, 0);
@@ -6050,15 +6081,16 @@
     })();
     function drawUndo() {
         if (!dIsDrawer() || !dp.strokes.length) return;
-        const st = dp.strokes.pop(); dRedraw(D$('dp-canvas'), dp.strokes);
+        const st = dp.strokes.pop(); dp.mineR = dp.r; delete dp.queue[st.id]; dRedraw(D$('dp-canvas'), dp.strokes);
         dSendHost({ type: 'DRAW_UNDO', r: dp.r, id: st.id });
     }
-    function drawClearMine() { if (!dIsDrawer()) return; dp.strokes = []; dRedraw(D$('dp-canvas'), []); dSendHost({ type: 'DRAW_CLEAR', r: dp.r }); }
-    function drawReroll() { if (!dIsDrawer() || dp.rerolled) return; dp.rerolled = true; dp.strokes = []; dRedraw(D$('dp-canvas'), []); dSendHost({ type: 'DRAW_REROLL', r: dp.r }); drawPlayerRender(); }
+    function drawClearMine() { if (!dIsDrawer()) return; dp.mineR = dp.r; dp.queue = {}; dp.cur = null; dp.strokes = []; dRedraw(D$('dp-canvas'), []); dSendHost({ type: 'DRAW_CLEAR', r: dp.r }); }
+    function drawReroll() { if (!dIsDrawer() || dp.rerolled) return; dp.rerolled = true; dp.strokes = []; dp.cur = null; dp.queue = {}; dRedraw(D$('dp-canvas'), []); dSendHost({ type: 'DRAW_REROLL', r: dp.r }); drawPlayerRender(); }
     function drawSendGuess(e) {
         e.preventDefault();
         const inp = D$('dp-input'), text = inp.value.trim();
         if (!text || dp.phase !== 'drawing' || dp.drawerId === playerId) return;
+        if (!hostConn || !hostConn.open) { showToast('연결이 끊겼어요. 다시 연결 중이니 잠시만요!'); return; } // 답은 입력칸에 그대로 둠
         // 너무 빨리 연달아 보내도 버리지 않고 잠깐 뒤에 보냄
         const r = dp.r, gap = Date.now() - dp.lastGuess;
         const go = () => { if (dp.r === r && dp.phase === 'drawing') { dp.lastGuess = Date.now(); dSendHost({ type: 'DRAW_GUESS', r, text }); } };
@@ -6076,7 +6108,7 @@
         if (msg.type === 'DRAW_STATE') {
             const newRound = msg.r !== dp.r;
             const wasDrawer = dIsDrawer();
-            if (newRound) { dp.strokes = []; dp.word = ''; dp.rerolled = false; dp.cur = null; dp.queue = {}; dRedraw(cv, []); }
+            if (newRound) { dp.strokes = []; dp.word = ''; dp.rerolled = false; dp.cur = null; dp.queue = {}; dp.mineR = 0; dRedraw(cv, []); }
             Object.assign(dp, { r: msg.r, total: msg.total, phase: msg.phase, drawerId: msg.drawerId, drawerName: msg.drawerName || '', endLocal: Date.now() + (Number(msg.left) || 0),
                                 chat: msg.chat || [], winner: msg.winner, word2: msg.word || '', hint: msg.hint || '' });
             if (dp.pendingWord && dp.pendingWord.r === dp.r) { dp.word = dp.pendingWord.word; dp.rerolled = dp.pendingWord.rerolled; dp.pendingWord = null; }
@@ -6092,7 +6124,11 @@
             const { st, from } = dApplyPts(dp.strokes, msg); dSeg(cv, st, from);
         } else if (msg.type === 'DRAW_SYNC') {
             if (msg.r !== dp.r && msg.r < dp.r) return;
-            if (dIsDrawer() && dp.cur) return; // 그리는 중에는 내 그림 유지
+            if (dIsDrawer() && dp.mineR === dp.r) { // 내가 그리는 그림이 기준: 끊긴 동안 그린 선이 빠졌으면 전체를 다시 보냄
+                const sum = l => l.map(s => s.id + ':' + (s.p || []).length).join();
+                if (sum(msg.strokes || []) !== sum(dp.strokes)) dSendFull();
+                return;
+            }
             dp.strokes = (msg.strokes || []).map(s => ({ id: s.id, c: s.c, w: s.w, p: (s.p || []).slice() }));
             dRedraw(cv, dp.strokes);
         }
