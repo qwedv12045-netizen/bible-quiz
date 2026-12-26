@@ -222,7 +222,7 @@
         .mg-count { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 34cqmin; color: #fde68a; z-index: 2; pointer-events: none; text-shadow: 0 0 30px #000; }
         .mg-balloons { position: absolute; inset: 1cqmin; display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); grid-auto-rows: 1fr; }
         .mg-balloons > div { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-height: 0; min-width: 0; }
-        .mg-balloons span { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; font-size: calc(62cqmin / var(--n, 4)); line-height: 1; transition: transform .8s linear; transform: scale(.3); }
+        .mg-balloons span { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; font-size: min(80cqw / var(--n, 4), 62cqh / var(--r, 2)); line-height: 1; transition: transform .8s linear; transform: scale(.35); }
         .mg-balloons b { font-size: max(.8rem, calc(16cqmin / var(--n, 4))); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .mg-balloons .hot b { color: #f87171; }
         .mg-field { position: absolute; inset: 0; background: linear-gradient(#7dd3fc 0 18%, #4ade80 18%, #16a34a); } .mg-field .mg-t, .mg-field .mg-s { color: #fff; text-shadow: 0 2px 10px #000, 0 0 4px #000; }
@@ -239,7 +239,7 @@
         .mg-color { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3cqmin; } .mg-color b, .mg-color span { background: rgba(15,23,42,.8); border-radius: 3cqmin; padding: 1cqmin 5cqmin; } .mg-color b { font-size: 16cqmin; } .mg-color span { font-size: 6cqmin; }
         .mg-sw { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.6cqmin; width: 88%; } .mg-sw > div { height: 19cqmin; border-radius: 2cqmin; display: flex; align-items: flex-end; justify-content: center; border: 2px solid rgba(255,255,255,.4); font-size: 4cqmin; text-shadow: 0 0 6px #000, 0 0 3px #000; } .mg-sw .big { border: 1cqmin solid #fbbf24; align-items: center; } .mg-sw em { font-style: normal; line-height: 1.2; }
         .mg-li { display: flex; align-items: center; gap: .5rem; padding: .3rem .6rem; border-radius: .6rem; background: #1e293b; color: #fff; font-weight: 900; font-size: 1rem; } .mg-li.top { background: rgba(245,158,11,.25); border: 1px solid #fbbf24; }
-        .mg-li i { font-style: normal; min-width: 1.8rem; text-align: center; } .mg-li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mg-li em { font-style: normal; font-size: .85rem; color: #cbd5e1; } .mg-li b { color: #fbbf24; white-space: nowrap; }
+        .mg-li i { font-style: normal; min-width: 1.8rem; text-align: center; } .mg-li span { flex: 1 1 0; min-width: 5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mg-li em { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; font-size: .85rem; color: #cbd5e1; } .mg-li b { color: #fbbf24; white-space: nowrap; }
         .mp-stage { position: relative; height: calc(100dvh - 5.2rem); min-height: 380px; border-radius: 1.5rem; background: #0f172a; border: 3px solid #334155; overflow: hidden; color: #fff; font-weight: 900; text-align: center; word-break: keep-all; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         .mp-c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .8rem; padding: 1.2rem; } .mp-e { font-size: 6rem; line-height: 1.1; } .mp-t { font-size: 2.1rem; line-height: 1.2; color: #fde68a; } .mp-s { font-size: 1.25rem; line-height: 1.5; } .mp-s b { color: #fbbf24; } .mp-s small { font-size: .95rem; color: #cbd5e1; }
         .mp-pad { position: absolute; inset: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2rem; font-weight: 900; background: #1e293b; touch-action: none; } .mp-pad.go { background: #15803d; } .mp-pad.danger { background: #7f1d1d; } .mp-pad > * { pointer-events: none; }
@@ -2433,7 +2433,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-39-mini';
+        const QUIZ_VER = '2026-12-mqtt-40-mini';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -5540,7 +5540,7 @@
             const sortedPlayers = Object.values(roomData.players || {}).sort((a, b) => b.score - a.score);
 
             leaderboardEl.innerHTML = sortedPlayers.map((p, idx) => {
-                const rank = idx + 1;
+                const rank = 1 + sortedPlayers.filter(x => (x.score || 0) > (p.score || 0)).length; // 점수가 같으면 같은 등수
                 const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `${rank}위`;
                 const isFirst = rank === 1 && p.score > 0;
                 return `
@@ -5833,7 +5833,8 @@
             if (!ps.length) return;
             const col = (p, cls, medal, delay, place) => p ? `<div class="col ${cls}" style="animation-delay:${delay}s"><div class="md">${medal}</div><div class="nm">${escapeHtml(p.name)}</div><div class="sc">${(p.score || 0).toLocaleString()}점</div><div class="st">${place}</div></div>` : '<div></div>';
             const el = document.createElement('div'); el.id = 'fx-podium';
-            el.innerHTML = col(ps[1], 'p2', '🥈', 0.5, 2) + col(ps[0], 'p1', '🥇', 1.0, 1) + col(ps[2], 'p3', '🥉', 0.1, 3);
+            const at = (i, delay) => { const p = ps[i]; if (!p) return '<div></div>'; const k = ps.filter(x => (x.score || 0) > (p.score || 0)).length; return col(p, 'p' + (k + 1), ['🥇', '🥈', '🥉'][k], delay, k + 1); }; // 동점은 같은 등수
+            el.innerHTML = at(1, 0.5) + at(0, 1.0) + at(2, 0.1);
             board.insertBefore(el, board.children[1] || null);
             board.classList.add('has-podium'); $('view-results').classList.add('has-podium-view');
             setTimeout(() => { boom(120); fxSound('win'); }, 1100);
@@ -6665,6 +6666,6 @@
         document.head.appendChild(st);
     })();
     </script>
-    <script src="mini-games.js?v=mini1"></script>
+    <script src="mini-games.js?v=mini2"></script>
 </body>
 </html>

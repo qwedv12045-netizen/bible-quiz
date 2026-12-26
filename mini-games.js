@@ -215,7 +215,7 @@
             const last = Object.keys(mh.alive).filter(id => P()[id] && mh.wins[id]);
             mh.data = { last };
             rows = rankPts(ids.filter(id => mh.wins[id]).map(id => ({ id, k: -(mh.wins[id] + (last.includes(id) ? 100 : 0)), v: `${mh.wins[id]}번 이김` })));
-            rows.forEach(x => { const l = last.includes(x.id); x.pts = mh.wins[x.id] * 20 + (l ? 100 : 0); if (l) x.v = `👑 끝까지 생존 · ${x.v}`; });
+            rows.forEach(x => { const l = last.includes(x.id); x.pts = mh.wins[x.id] * 20 + (l ? 100 : 0); if (l) x.v = `👑 ${x.v}`; });
         }
         if (g === 'color') {
             const all = ids.filter(id => A[id]).map(id => ({ id, k: -A[id].pct, v: A[id].pct + '%', rgb: A[id].v }));
@@ -335,7 +335,7 @@
         if (mh.g === 'sheep') return bigText('🐑', `정답은 ${d.answer}마리!`, `다른 동물 ${d.others}마리는 빼기<br>${mh.res.some(x => x.pts === 100) ? `딱 맞힌 사람: <b>${who}</b>` : '딱 맞힌 사람이 없어요'}`);
         if (mh.g === 'color') return `<div class="mg-c"><div class="mg-t">🎨 ${esc(d.name)}</div><div class="mg-sw"><div class="big" style="background:${css(d.rgb)}">정답 색</div>${mh.res.filter(x => x.rgb).slice(0, 11).map(x => `<div style="background:${css(x.rgb)}"><em>${nm(x.id)}<br>${x.v}</em></div>`).join('')}</div></div>`;
         if (!w.length) return bigText('😅', '이번엔 점수가 없어요', mh.g === 'balloon' ? '모두 터졌거나 안 불었어요!' : '다음 게임에서 만나요');
-        return bigText('🏆', who, mh.g === 'ten' ? `${w[0].v} · 10초와 ${(w[0].k / 1000).toFixed(2)}초 차이!` : mh.g === 'balloon' ? `${w[0].v} 불었어요! (이번 풍선은 ${d.limit}번에 터져요)` : w[0].v.replace('👑 ', ''));
+        return bigText('🏆', who, mh.g === 'ten' ? `${w[0].v} · 10초와 ${(w[0].k / 1000).toFixed(2)}초 차이!` : mh.g === 'balloon' ? `${w[0].v} 불었어요! (이번 풍선은 ${d.limit}번에 터져요)` : w[0].v.replace('👑 ', '끝까지 생존 · '));
     }
     function startHerd() {
         const box = $('mh-herd'), shift = Math.max(0, mh.at - Date.now());
@@ -357,8 +357,8 @@
         } else if (mh.g === 'balloon') {
             $('mh-count').textContent = cd > 0 ? cd : now < mh.at + 1200 ? '시작!' : '';
             const ids = Object.keys(P()), box = $('mh-balloons'), k = ids.join() + '|' + ids.map(id => P()[id].name).join();
-            if (box.dataset.k !== k) { box.dataset.k = k; box.style.setProperty('--n', Math.ceil(Math.sqrt(Math.max(1, ids.length) * 1.9))); box.innerHTML = ids.map(id => `<div data-id="${esc(id)}"><span>🎈</span><b>${nm(id)}</b></div>`).join(''); }
-            [...box.children].forEach(el => { const a = mh.ans[el.dataset.id] || { v: 0 }, s = el.firstChild; s.textContent = a.pop ? '💥' : '🎈'; s.style.transform = `scale(${a.pop ? 1 : 0.3 + 0.8 * Math.min(1, a.v / mh.data.limit)})`; el.classList.toggle('hot', !a.pop && a.v > mh.data.limit * 0.8); });
+            if (box.dataset.k !== k) { box.dataset.k = k; const n = Math.ceil(Math.sqrt(Math.max(1, ids.length) * 1.9)); box.style.setProperty('--n', n); box.style.setProperty('--r', Math.max(1, Math.ceil(ids.length / n))); box.innerHTML = ids.map(id => `<div data-id="${esc(id)}"><span>🎈</span><b>${nm(id)}</b></div>`).join(''); }
+            [...box.children].forEach(el => { const a = mh.ans[el.dataset.id] || { v: 0 }, s = el.firstChild; s.textContent = a.pop ? '💥' : '🎈'; s.style.transform = `scale(${a.pop ? 1 : 0.35 + 0.75 * Math.min(1, a.v / mh.data.limit)})`; el.classList.toggle('hot', !a.pop && a.v > mh.data.limit * 0.8); });
         } else if (mh.g === 'sheep') {
             const m = $('mh-field-msg'), t = now - mh.at, html = t < 0 ? '<div class="mg-t">양이 몇 마리일까요?</div>' : t < mh.data.run ? '' : `<div class="mg-t">양은 몇 마리였나요?</div><div class="mg-s">폰에 숫자를 적어 보내세요<br>${done} / ${total}명 보냈어요</div>`;
             if (m.innerHTML !== html) m.innerHTML = html;
@@ -368,9 +368,10 @@
     }
     function renderSide() {
         const medal = r => r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : r ? r + '위' : '·';
-        $('mh-list').innerHTML = mh.phase === 'result' ? mh.res.map(x => `<div class="mg-li ${x.rank === 1 && x.pts ? 'top' : ''}"><i>${medal(x.pts ? x.rank : 0)}</i><span>${nm(x.id)}</span><em>${esc(x.v)}</em><b>+${x.pts}</b></div>`).join('')
+        const top = mh.res.length > 10 ? 6 : mh.res.length, rest = mh.res.length - top; // 사람이 많으면 전체 점수도 보이게 위쪽만
+        $('mh-list').innerHTML = mh.phase === 'result' ? mh.res.slice(0, top).map(x => `<div class="mg-li ${x.rank === 1 && x.pts ? 'top' : ''}"><i>${medal(x.pts ? x.rank : 0)}</i><span>${nm(x.id)}</span><em>${esc(x.v)}</em><b>+${x.pts}</b></div>`).join('') + (rest ? `<p class="text-sm text-slate-400 text-center font-bold">그 외 ${rest}명은 폰에서 확인하세요</p>` : '')
             : `<p class="text-sm text-slate-400 text-center py-3">한 게임이 끝나면 결과가 여기에 나와요</p>`;
-        $('mh-total').innerHTML = Object.entries(P()).sort((a, b) => (b[1].score || 0) - (a[1].score || 0)).map(([id, p], i) => `<div class="mg-li"><i>${i + 1}</i><span>${esc(p.name)}${p.connected === false ? ' <small>(끊김)</small>' : ''}</span><b>${p.score || 0}점</b></div>`).join('');
+        $('mh-total').innerHTML = Object.entries(P()).sort((a, b) => (b[1].score || 0) - (a[1].score || 0)).map(([id, p], i, all) => `<div class="mg-li"><i>${1 + all.filter(x => (x[1].score || 0) > (p.score || 0)).length}</i><span>${esc(p.name)}${p.connected === false ? ' <small>(끊김)</small>' : ''}</span><b>${p.score || 0}점</b></div>`).join('');
     }
 
     // ==================== 참가자(폰) ====================
@@ -415,7 +416,7 @@
         if (!mp.active) return;
         const ps = (latestRoomData && latestRoomData.players) || {}, me = ps[playerId] || {}, sc = me.score || 0;
         $('mp-round').textContent = mp.r ? `🎮 ${mp.r} / ${mp.total}` : '🎮 미니게임';
-        $('mp-score').textContent = mp.r > 1 || mp.phase === 'result' ? `${1 + Object.values(ps).filter(p => (p.score || 0) > sc).length}등 · ${sc}점` : `${sc}점`;
+        $('mp-score').textContent = sc > 0 ? `${1 + Object.values(ps).filter(p => (p.score || 0) > sc).length}등 · ${sc}점` : `${sc}점`;
         const key = [mp.r, mp.s, mp.phase, mp.mine ? 1 : 0].join();
         // 색깔·풍선은 하는 도중에 화면을 새로 그리지 않음 (카메라·두드리기가 끊기지 않게)
         if ((mp.g === 'color' || mp.g === 'balloon') && mp.phase === 'play' ? mp.key.indexOf([mp.r, mp.s, 'play'].join()) === 0 : key === mp.key) return;
