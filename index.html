@@ -51,7 +51,6 @@
         }
         .glass-card {
             background: rgba(30, 41, 59, 0.75);
-            backdrop-filter: blur(12px);
             border: 1px solid rgba(255, 255, 255, 0.1);
             box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.2);
         }
@@ -772,6 +771,11 @@
                             <span class="text-xs font-bold text-slate-400">각자 폰에서 풀어요</span></span>
                             <span id="mix-desc" class="text-xs text-slate-300 font-medium">총 0문제</span>
                         </div>
+                        <div class="flex flex-wrap items-center gap-1.5 text-sm">
+                            <span class="font-black text-emerald-300">난이도</span>
+                            <div id="mix-diff" class="flex flex-wrap gap-1.5"></div>
+                            <span class="text-xs text-slate-400">성경 OX · 인물 · 구절 빈칸에 적용</span>
+                        </div>
                         <div id="mix-rows" class="grid gap-1.5"></div>
                         <div class="flex flex-wrap items-center justify-center gap-1.5 text-sm">
                             <span class="font-black text-sky-300">⏱ OX·객관식</span>
@@ -1048,7 +1052,7 @@
             <div id="host-score-head" class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-800">
                 <div>
                     <div class="flex items-center gap-2 mb-1 flex-wrap">
-                        <span class="px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-400 text-xs font-black animate-pulse whitespace-nowrap">● LIVE SCOREBOARD</span>
+                        <span class="px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-400 text-xs font-black whitespace-nowrap">● LIVE SCOREBOARD</span>
                         <span id="host-live-cat-badge" class="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold whitespace-nowrap">✝️ 성경</span>
                         <span id="host-live-diff-badge" class="px-2.5 py-0.5 rounded-full bg-slate-800 text-amber-400 text-xs font-bold whitespace-nowrap">🌱 쉬움</span>
                     </div>
@@ -2457,7 +2461,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-41-ipad';
+        const QUIZ_VER = '2026-12-mqtt-42-level';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -3063,6 +3067,16 @@
             list.forEach((q, i) => { out.push(q); while (r < gaps.length && gaps[r] === i + 1) out.push(rxs[r++]); });
             return out;
         }
+        // 난이도: 쉬움·중간·어려움이 나뉘어 있는 문제에만 적용 (영화·바이블킹은 난이도 구분이 없음)
+        const MIX_DIFF_BANK = { bibleox: 'bible', person: 'person', verse: 'verse' };
+        const MIX_DIFFS = [['all', '🔀 섞어서'], ['easy', '🌱 쉬움'], ['medium', '🔥 중간'], ['hard', '💀 어려움']];
+        function mixDiff() { return MIX_DIFFS.some(d => d[0] === mixCfg.diff) ? mixCfg.diff : 'all'; }
+        function setMixDiff(d) { mixCfg.diff = d; saveMixCfg(); renderMixRows(); updateStartButtonText(); }
+        // 진행자가 고른 난이도에 맞는 문제만 (번호를 주고받는 전체 목록 mixPool은 난이도와 상관없이 그대로)
+        function mixPickPool(key) {
+            const bank = MIX_DIFF_BANK[key], d = mixDiff();
+            return bank && d !== 'all' ? [...new Set((QUESTION_BANK[bank] || {})[d] || [])] : mixSourcePool(key);
+        }
         let mixPoolCache = null;
         function mixSourcePool(key) {
             const src = MIX_SOURCES.find(x => x.key === key);
@@ -3094,7 +3108,7 @@
             const out = {}; let total = 0;
             MIX_SOURCES.forEach(src => {
                 let n = Math.max(0, Math.floor(Number((mixCfg.counts || {})[src.key]) || 0));
-                n = Math.min(n, mixSourcePool(src.key).length, MIX_MAX_TOTAL - total);
+                n = Math.min(n, mixPickPool(src.key).length, MIX_MAX_TOTAL - total);
                 out[src.key] = n; total += n;
             });
             return out;
@@ -3122,8 +3136,9 @@
             const box = document.getElementById('mix-rows');
             if (!box) return;
             const c = mixCounts();
+            document.getElementById('mix-diff').innerHTML = MIX_DIFFS.map(d => `<button type="button" class="dopt ${mixDiff() === d[0] ? 'on' : ''}" onclick="setMixDiff('${d[0]}')">${d[1]}</button>`).join('');
             box.innerHTML = MIX_SOURCES.map(src => {
-                const n = c[src.key], max = mixSourcePool(src.key).length;
+                const n = c[src.key], max = mixPickPool(src.key).length;
                 return `<div class="px-2 py-1 rounded-xl border-2 ${n ? 'border-amber-500/70 bg-amber-500/10' : 'border-slate-700 bg-slate-800/50'} flex items-center justify-between gap-1">
                     <span class="text-xs font-black whitespace-nowrap ${n ? 'text-white' : 'text-slate-300'}" title="최대 ${max}문제">${src.label.replace('성경 진위 OX', '성경 OX').replace('바이블킹 객관식', '킹 객관식').replace('바이블킹 OX', '킹 OX')}</span>
                     <div class="flex items-center gap-1">
@@ -3145,7 +3160,7 @@
             let list = [];
             MIX_SOURCES.forEach(src => {
                 if (!c[src.key] || src.key === 'rx') return;
-                list = list.concat(pickFreshQuestions(mixSourcePool(src.key), c[src.key], 'mix:' + src.key));
+                list = list.concat(pickFreshQuestions(mixPickPool(src.key), c[src.key], 'mix:' + src.key + (MIX_DIFF_BANK[src.key] && mixDiff() !== 'all' ? ':' + mixDiff() : '')));
             });
             return mixWeaveRx(mixCfg.ordered ? list : shuffleArray(list), shuffleArray(MIX_RX).slice(0, c.rx || 0));
         }
@@ -3542,7 +3557,7 @@
             if (catKey === 'draw') return `${drawCfg.rounds}그림 · ${drawCfg.time}초`;
             if (catKey === 'mini') return `${miniTotal()}번`;
             if (catKey === 'king') return `OX + 객관식 · ${kingTimeText(kingTimeLimit())}`;
-            if (catKey === 'mix') return '내가 고른 문제';
+            if (catKey === 'mix') return currentRole === 'host' && mixDiff() !== 'all' ? MIX_DIFFS.find(d => d[0] === mixDiff())[1] : '내가 고른 문제';
             if (isNoDifficultyCategory(catKey)) return '📸 전체';
             return (DIFFICULTY_CONFIG[diffKey] || DIFFICULTY_CONFIG.easy).label;
         }
@@ -5739,26 +5754,15 @@
             celT = setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 380); }, 2300);
         };
 
-        // 2. 점수판: 자리 바뀜 애니메이션 + 점수 오를 때 +점수
+        // 2. 점수판: 점수 오를 때 +점수 (칸이 미끄러지는 효과는 여러 명이 연달아 답하면 겹친 채 굳어서 뺌)
         const prevScore = {};
         const origScore = window.renderHostScoreboard;
         window.renderHostScoreboard = function () {
             const list = $('host-live-scoreboard-list');
-            const before = {};
-            if (list) list.querySelectorAll('[data-pid]').forEach(c => { before[c.dataset.pid] = c.getBoundingClientRect(); });
             origScore.apply(this, arguments);
             if (!list || !latestRoomData) return;
             list.querySelectorAll('[data-pid]').forEach(c => {
                 const pid = c.dataset.pid, p = (latestRoomData.players || {})[pid];
-                const b = before[pid];
-                if (b) {
-                    const a = c.getBoundingClientRect();
-                    const dx = b.left - a.left, dy = b.top - a.top;
-                    if (dx || dy) {
-                        c.style.transition = 'none'; c.style.transform = `translate(${dx}px, ${dy}px)`;
-                        requestAnimationFrame(() => requestAnimationFrame(() => { c.style.transition = 'transform .6s cubic-bezier(.2,.9,.3,1)'; c.style.transform = ''; }));
-                    }
-                }
                 if (p) {
                     const old = prevScore[pid], now = p.score || 0;
                     if (old !== undefined && now > old) {
@@ -6717,5 +6721,27 @@
     })();
     </script>
     <script src="mini-games.js?v=mini3"></script>
+    <script>
+    /* 점수판은 모아서 그리기: 여러 명이 동시에 답해도 0.9초에 한 번만, 보이는 내용이 그대로면 안 그림 */
+    (function () {
+        const GAP = 900, orig = window.renderHostScoreboard;
+        let last = 0, timer = null, sig = '', game = '';
+        function look() {
+            const rd = latestRoomData, team = !!(rd.teams && rd.teams.on), prog = team || !document.body.classList.contains('mix-score-only');
+            return JSON.stringify([team && rd.teams, Object.entries(rd.players || {}).map(([id, p]) => [id, p.name, p.score, !!p.finished, p.connected !== false, prog ? p.progress : 0, team ? p.marks : 0])]);
+        }
+        window.renderHostScoreboard = function () {
+            const rd = latestRoomData;
+            if (!rd || rd.status !== 'playing' || rd.category === 'mini' || rd.category === 'draw' || rd.category === 'reaction') { clearTimeout(timer); timer = null; sig = ''; return orig.apply(this, arguments); }
+            const g = currentGameId() + rd.category, wait = g === game ? GAP - (Date.now() - last) : 0;
+            if (wait > 0) { if (!timer) timer = setTimeout(() => { timer = null; if (latestRoomData && latestRoomData.status === 'playing') window.renderHostScoreboard(); }, wait); return; }
+            clearTimeout(timer); timer = null;
+            const now = look(), list = document.getElementById('host-live-scoreboard-list');
+            if (g === game && now === sig && list && list.children.length) return;
+            game = g; sig = now; last = Date.now();
+            orig.apply(this, arguments);
+        };
+    })();
+    </script>
 </body>
 </html>
