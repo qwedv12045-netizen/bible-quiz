@@ -225,6 +225,9 @@
         .dp-color.on, .dp-size.on { outline: 3px solid #fbbf24; outline-offset: 2px; }
         .dopt { padding: .3rem .7rem; border-radius: .6rem; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.15); font-weight: 900; }
         #draw-mine-text.masked { -webkit-text-security: disc; }
+        .mix-lv { display: grid; grid-template-columns: repeat(4, 1fr); gap: .2rem; }
+        .mix-lv button { padding: .3rem 0; border-radius: .45rem; background: rgba(255,255,255,.06); color: #94a3b8; font-size: .75rem; line-height: 1rem; font-weight: 900; white-space: nowrap; }
+        .mix-lv .on { background: #64748b; color: #fff; } .mix-lv .on.easy { background: #059669; } .mix-lv .on.medium { background: #d97706; } .mix-lv .on.hard { background: #e11d48; }
         .dopt.on { background: #f59e0b; color: #0f172a; border-color: #f59e0b; }
         /* ===== 🎮 미니게임 ===== */
         .mini-row { display: flex; align-items: center; justify-content: space-between; gap: .25rem; padding: .25rem .5rem; border-radius: .75rem; border: 2px solid #334155; background: rgba(30,41,59,.5); }
@@ -772,9 +775,9 @@
                             <span id="mix-desc" class="text-xs text-slate-300 font-medium">총 0문제</span>
                         </div>
                         <div class="flex flex-wrap items-center gap-1.5 text-sm">
-                            <span class="font-black text-emerald-300">난이도</span>
+                            <span class="font-black text-emerald-300">전체 난이도</span>
                             <div id="mix-diff" class="flex flex-wrap gap-1.5"></div>
-                            <span class="text-xs text-slate-400">성경 OX · 인물 · 구절 빈칸에 적용</span>
+                            <span class="text-xs text-slate-400">한 번에 바꾸기 · 아래에서 퀴즈마다 따로 정할 수 있어요</span>
                         </div>
                         <div id="mix-rows" class="grid gap-1.5"></div>
                         <div class="flex flex-wrap items-center justify-center gap-1.5 text-sm">
@@ -2461,7 +2464,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-42-level';
+        const QUIZ_VER = '2026-12-mqtt-43-level';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -3067,15 +3070,35 @@
             list.forEach((q, i) => { out.push(q); while (r < gaps.length && gaps[r] === i + 1) out.push(rxs[r++]); });
             return out;
         }
-        // 난이도: 쉬움·중간·어려움이 나뉘어 있는 문제에만 적용 (영화·바이블킹은 난이도 구분이 없음)
+        // 난이도: 퀴즈 종류마다 따로 (반응속도만 없음)
         const MIX_DIFF_BANK = { bibleox: 'bible', person: 'person', verse: 'verse' };
         const MIX_DIFFS = [['all', '🔀 섞어서'], ['easy', '🌱 쉬움'], ['medium', '🔥 중간'], ['hard', '💀 어려움']];
-        function mixDiff() { return MIX_DIFFS.some(d => d[0] === mixCfg.diff) ? mixCfg.diff : 'all'; }
-        function setMixDiff(d) { mixCfg.diff = d; saveMixCfg(); renderMixRows(); updateStartButtonText(); }
+        // 영화: 여기 없는 제목은 '중간'
+        const MOVIE_LEVEL = {
+            easy: '타이타닉,겨울왕국,어벤져스,알라딘,라이온킹,토이스토리,니모를찾아서,주토피아,엘리멘탈,쿵푸팬더,백설공주,피노키오,나홀로집에,슈렉,코코,기생충,인사이드아웃2,슈퍼배드'.split(','),
+            hard: '트루먼쇼,1917,듄,마션,말아톤,에브리씽에브리웨어올앳원스,오디세이,존윅,아저씨,나니아연대기,벤허,터미네이터2'.split(',')
+        };
+        // 바이블킹: 문제 순서대로 e쉬움 m중간 h어려움 (새 문제는 목록 끝에 추가할 것, 표시가 없으면 '중간')
+        const KING_LEVEL = 'mmhmmmehmmmhhhhheeemheheeeeeeememeeeemeehmmehmmhmheeheemeeeeeeemmeeehhhmemhhemhhehemememmhhmhhmmhmmhhmmmmeeemhemhhmmheehmeememmemheehemeeemeheemememmmmeeeehmmhhmmemheemhmemmmhehhhmmmeemmeemmemhmehemmmeheeeememe';
+        function mixLevelPool(key, d) {
+            if (MIX_DIFF_BANK[key]) return (QUESTION_BANK[MIX_DIFF_BANK[key]] || {})[d] || [];
+            if (key === 'movie') return mixSourcePool(key).filter(q => (MOVIE_LEVEL.easy.includes(q.title) ? 'easy' : MOVIE_LEVEL.hard.includes(q.title) ? 'hard' : 'medium') === d);
+            const all = (QUESTION_BANK.king || {}).easy || [], want = d[0];
+            const ok = new Set(all.filter((q, i) => (KING_LEVEL[i] || 'm') === want));
+            return mixSourcePool(key).filter(q => ok.has(q));
+        }
+        function mixDiff(key) {
+            const d = (mixCfg.diffs || {})[key] || mixCfg.diff;
+            return key !== 'rx' && MIX_DIFFS.some(x => x[0] === d) ? d : 'all';
+        }
+        // 종류들의 난이도가 모두 같으면 그 난이도, 다르면 ''
+        function mixSameDiff(keys) { const set = new Set(keys.filter(k => k !== 'rx').map(mixDiff)); return set.size === 1 ? [...set][0] : ''; }
+        function setMixDiff(key, d) { mixCfg.diffs = Object.assign({}, mixCfg.diffs, { [key]: d }); saveMixCfg(); renderMixRows(); updateStartButtonText(); }
+        function setMixDiffAll(d) { mixCfg.diff = d; mixCfg.diffs = {}; saveMixCfg(); renderMixRows(); updateStartButtonText(); }
         // 진행자가 고른 난이도에 맞는 문제만 (번호를 주고받는 전체 목록 mixPool은 난이도와 상관없이 그대로)
         function mixPickPool(key) {
-            const bank = MIX_DIFF_BANK[key], d = mixDiff();
-            return bank && d !== 'all' ? [...new Set((QUESTION_BANK[bank] || {})[d] || [])] : mixSourcePool(key);
+            const d = mixDiff(key);
+            return d === 'all' ? mixSourcePool(key) : [...new Set(mixLevelPool(key, d))];
         }
         let mixPoolCache = null;
         function mixSourcePool(key) {
@@ -3136,16 +3159,19 @@
             const box = document.getElementById('mix-rows');
             if (!box) return;
             const c = mixCounts();
-            document.getElementById('mix-diff').innerHTML = MIX_DIFFS.map(d => `<button type="button" class="dopt ${mixDiff() === d[0] ? 'on' : ''}" onclick="setMixDiff('${d[0]}')">${d[1]}</button>`).join('');
+            document.getElementById('mix-diff').innerHTML = MIX_DIFFS.map(d => `<button type="button" class="dopt ${mixSameDiff(MIX_SOURCES.map(x => x.key)) === d[0] ? 'on' : ''}" onclick="setMixDiffAll('${d[0]}')">${d[1]}</button>`).join('');
             box.innerHTML = MIX_SOURCES.map(src => {
                 const n = c[src.key], max = mixPickPool(src.key).length;
-                return `<div class="px-2 py-1 rounded-xl border-2 ${n ? 'border-amber-500/70 bg-amber-500/10' : 'border-slate-700 bg-slate-800/50'} flex items-center justify-between gap-1">
+                return `<div class="px-2 py-1 rounded-xl border-2 ${n ? 'border-amber-500/70 bg-amber-500/10' : 'border-slate-700 bg-slate-800/50'} space-y-1">
+                    <div class="flex items-center justify-between gap-1">
                     <span class="text-xs font-black whitespace-nowrap ${n ? 'text-white' : 'text-slate-300'}" title="최대 ${max}문제">${src.label.replace('성경 진위 OX', '성경 OX').replace('바이블킹 객관식', '킹 객관식').replace('바이블킹 OX', '킹 OX')}</span>
                     <div class="flex items-center gap-1">
                         <button type="button" onclick="setMixCount('${src.key}', ${n - 1})" class="w-7 h-7 rounded-lg bg-slate-700 text-white font-black">−</button>
                         <input type="number" inputmode="numeric" min="0" value="${n}" onchange="setMixCount('${src.key}', this.value)" class="w-12 py-0.5 rounded-lg bg-slate-950 border border-slate-600 text-center text-base font-black text-white">
                         <button type="button" onclick="setMixCount('${src.key}', ${n + 1})" class="w-7 h-7 rounded-lg bg-slate-700 text-white font-black">+</button>
                     </div>
+                    </div>
+                    ${src.key === 'rx' ? '' : `<div class="mix-lv">${MIX_DIFFS.map(d => `<button type="button" class="${mixDiff(src.key) === d[0] ? 'on ' + d[0] : ''}" onclick="setMixDiff('${src.key}', '${d[0]}')">${d[0] === 'all' ? '섞기' : d[1].split(' ')[1]}</button>`).join('')}</div>`}
                 </div>`;
             }).join('');
             const ti = document.getElementById('mix-time-input'); if (ti) ti.value = clampKingTime(mixCfg.time);
@@ -3160,7 +3186,7 @@
             let list = [];
             MIX_SOURCES.forEach(src => {
                 if (!c[src.key] || src.key === 'rx') return;
-                list = list.concat(pickFreshQuestions(mixPickPool(src.key), c[src.key], 'mix:' + src.key + (MIX_DIFF_BANK[src.key] && mixDiff() !== 'all' ? ':' + mixDiff() : '')));
+                list = list.concat(pickFreshQuestions(mixPickPool(src.key), c[src.key], 'mix:' + src.key + (mixDiff(src.key) !== 'all' ? ':' + mixDiff(src.key) : '')));
             });
             return mixWeaveRx(mixCfg.ordered ? list : shuffleArray(list), shuffleArray(MIX_RX).slice(0, c.rx || 0));
         }
@@ -3557,7 +3583,10 @@
             if (catKey === 'draw') return `${drawCfg.rounds}그림 · ${drawCfg.time}초`;
             if (catKey === 'mini') return `${miniTotal()}번`;
             if (catKey === 'king') return `OX + 객관식 · ${kingTimeText(kingTimeLimit())}`;
-            if (catKey === 'mix') return currentRole === 'host' && mixDiff() !== 'all' ? MIX_DIFFS.find(d => d[0] === mixDiff())[1] : '내가 고른 문제';
+            if (catKey === 'mix') {
+                const c = currentRole === 'host' ? mixCounts() : {}, same = mixSameDiff(Object.keys(c).filter(k => c[k]));
+                return same && same !== 'all' ? MIX_DIFFS.find(d => d[0] === same)[1] : '내가 고른 문제';
+            }
             if (isNoDifficultyCategory(catKey)) return '📸 전체';
             return (DIFFICULTY_CONFIG[diffKey] || DIFFICULTY_CONFIG.easy).label;
         }
