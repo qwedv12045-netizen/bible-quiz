@@ -69,7 +69,7 @@
                 <button type="button" class="mini-name" title="누르면 이 게임만" onclick="setMiniOnly('${k}')">${g.e} ${g.n}</button>
                 <div class="flex items-center gap-1">
                     <button type="button" aria-label="${g.n} 줄이기" onclick="setMiniCount('${k}', ${n - 1})" class="w-7 h-7 rounded-lg bg-slate-700 text-white font-black">−</button>
-                    <input id="mini-n-${k}" type="number" inputmode="numeric" min="0" max="${MAX_EACH}" value="${n}" onchange="setMiniCount('${k}', this.value)" class="w-12 py-0.5 rounded-lg bg-slate-950 border border-slate-600 text-center text-base font-black text-white">
+                    <input id="mini-n-${k}" type="number" inputmode="numeric" min="0" max="${MAX_EACH}" value="${n}" onchange="setMiniCount('${k}', this.value)" class="w-11 py-0.5 rounded-lg bg-slate-950 border border-slate-600 text-center text-base font-black text-white">
                     <button type="button" aria-label="${g.n} 늘리기" onclick="setMiniCount('${k}', ${n + 1})" class="w-7 h-7 rounded-lg bg-slate-700 text-white font-black">+</button>
                 </div></div>`;
         }).join('');
