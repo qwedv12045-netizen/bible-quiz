@@ -34,6 +34,8 @@
     <script src="questions-extra.js?v=praise1"></script>
     <script src="praise-songs.js?v=praise11"></script>
     <script src="verse-questions.js?v=verse1"></script>
+    <script src="people-questions.js?v=people1"></script>
+    <script src="people-photos.js?v=people1"></script>
     <script src="bible-king-questions.js?v=king1"></script>
     
     <style>
@@ -87,6 +89,14 @@
         }
         /* 진행자가 영화·찬양·인물 퀴즈를 진행할 때: 스크롤 없이 한 화면에 다 보이게 위쪽을 줄임 */
         body.host-live > header { display: none; }
+        /* 인물 사진: 폰에서는 설명까지 한 화면에 보이게 조금 작게 */
+        .person-shot { max-height: 38vh; }
+        @media (max-width: 640px) {
+            .person-shot { max-height: 28vh; }
+            body.person-q #player-question-card { padding: .6rem .75rem; }
+            body.person-q #player-question-card > * + * { margin-top: .5rem; }
+            body.person-q #player-verse-text { font-size: 1.05rem; line-height: 1.5; }
+        }
         /* 올인원: TV(진행자) 화면에는 문제 없이 점수만 (찬양 소리는 계속 나옴) */
         body.mix-score-only #host-movie-live-panel { display: none !important; }
         body.mix-score-only #host-finished-summary { display: none !important; }
@@ -158,6 +168,7 @@
             /* 채팅 퀴즈(영화·인물·찬양·빈칸) 진행 중: 문제·힌트를 크게, 점수 카드는 한 줄에 5명씩 작게 */
             html.tv-host #host-movie-hint { font-size: 2rem; line-height: 1.35; font-weight: 900; color: #fff; }
             html.tv-host #host-movie-revealed { font-size: 2.2rem; }
+            html.tv-host #host-movie-revealed .host-why { font-size: 1.5rem; line-height: 1.4; }
             html.tv-host #host-movie-visual .verse-card p { font-size: 2.6rem; line-height: 1.5; }
             /* 인물 퀴즈 그림 카드: TV에서 크게 (남는 세로 공간을 채움) */
             html.tv-host #host-movie-visual svg.h-48 { height: max(7rem, calc(100dvh - 32rem)); }
@@ -1309,6 +1320,7 @@
             <p class="text-sm font-bold text-slate-400">정답</p>
             <p id="answer-overlay-title" class="text-4xl sm:text-5xl font-black text-white leading-tight break-keep"></p>
             <p id="answer-overlay-team" class="hidden text-xl font-black text-emerald-300 break-keep"></p>
+            <p id="answer-overlay-why" class="hidden text-base font-bold text-slate-200 leading-relaxed break-keep"></p>
             <p class="pt-2 text-xs text-slate-500">화면을 누르면 닫혀요</p>
         </div>
     </div>
@@ -1673,6 +1685,9 @@
             if (q && q.verseParts) return renderVerseCard(q);
             if (q && q.img) {
                 return `<img src="${q.img}" alt="영화 장면" class="movie-shot w-full max-h-[60vh] object-contain bg-black" loading="eager">`;
+            }
+            if (q && q.photo) { // 사진을 못 불러오면 원래 그림 카드로
+                return `<img src="${q.photo}" alt="인물 사진" class="movie-shot person-shot w-full object-contain bg-black" loading="eager" onerror="this.nextElementSibling.classList.remove('hidden');this.remove()"><div class="hidden">${q.svg || ''}</div>`;
             }
             return (q && q.svg) || '';
         }
@@ -2368,6 +2383,10 @@
 
         (function mergeExtraQuestions() {
             const extra = Object.assign({}, window.EXTRA_QUESTIONS || {});
+            // 현대·옛날 인물 추가 (people-questions.js)
+            const morePeople = window.PEOPLE_QUESTIONS || {}, basePeople = extra.person || {};
+            extra.person = {};
+            ['easy', 'medium', 'hard'].forEach(d => { extra.person[d] = (basePeople[d] || []).concat(morePeople[d] || []); });
             const build = {
                 bible: (x) => ({ text: x[0], isBible: !!x[1], reference: x[2], explanation: x[3] }),
                 person: (x, d) => ({ title: x[0], aliases: x[1], text: x[2], reference: x[3], explanation: x[4], svg: personSvg(d, x[3]) }),
@@ -2416,6 +2435,12 @@
                     });
                 });
             });
+            // 유명한 인물은 사진도 같이 (people-photos.js: 정답 → [사진 파일, 사진 출처])
+            ['easy', 'medium', 'hard'].forEach(d => (QUESTION_BANK.person[d] || []).forEach(q => {
+                const ph = (window.PEOPLE_PHOTOS || {})[q.title];
+                if (ph) { q.photo = 'people-images/' + ph[0]; q.photoCredit = ph[1]; }
+                q.isPerson = true;
+            }));
             // 찬양은 난이도 대신 종류로 나눔: CCM(어린이 찬양 포함) / 찬송가
             const allPraise = ['easy', 'medium', 'hard'].flatMap(d => QUESTION_BANK.praise[d] || []);
             QUESTION_BANK.praise = {
@@ -2464,7 +2489,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-44-auto';
+        const QUIZ_VER = '2026-12-mqtt-45-people';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -3450,6 +3475,7 @@
             movieVis.classList.toggle('max-w-2xl', !q.img);
             movieVis.classList.remove('hidden');
             syncPraiseForQuestion(q); // 찬양이면 내 폰에서 바로 재생, 아니면 멈춤
+            const nextQ = activeQuestions[idx + 1]; if (nextQ && nextQ.photo) new Image().src = nextQ.photo; // 다음 사진 미리 받기
             const hintEl = document.getElementById('player-verse-text');
             hintEl.textContent = tap ? '' : q.text;
             hintEl.className = 'text-sm sm:text-base font-medium text-slate-300 leading-relaxed break-keep';
@@ -3491,7 +3517,7 @@
                 const ok = done.isCorrect;
                 const head = ok ? '⭕ 정답! +100점' : done.timeout ? '⏰ 시간 초과' : done.skipped ? '⏭ 넘겼어요' : '❌ 틀렸어요';
                 const mine = mode === 'chat' && done.text ? `<p class="text-sm text-slate-300 mt-1">내 답: "${escapeHtml(done.text)}"</p>` : '';
-                const why = tap ? `<p class="text-xs text-slate-300 mt-2">${escapeHtml(q.reference || '')}${q.explanation ? ' · ' + escapeHtml(q.explanation) : ''}</p>` : '';
+                const why = tap ? `<p class="text-xs text-slate-300 mt-2">${escapeHtml(q.reference || '')}${q.explanation ? ' · ' + escapeHtml(q.explanation) : ''}</p>` : q.isPerson ? `<p class="text-sm font-bold text-slate-200 mt-2 break-keep">${personWhyHtml(q)}</p>` : '';
                 st.className = 'space-y-3';
                 st.innerHTML = `<div class="p-4 rounded-2xl text-center border-2 ${ok ? 'bg-emerald-500/20 border-emerald-400' : 'bg-rose-500/20 border-rose-400'}">
                         <p class="text-2xl font-black ${ok ? 'text-emerald-300' : 'text-rose-300'}">${head}</p>
@@ -3688,6 +3714,11 @@
 
         // 참가자 휴대폰: 정답이 나오면 화면 가득 크게 한 번 띄움 (누르면 닫힘, 다음 문제로 가면 자동으로 닫힘)
         let answerOverlayShownIdx = -1;
+        // 인물 퀴즈: 정답이 나온 뒤에 보여 주는 설명과 사진 출처
+        function personWhyHtml(q) {
+            if (!q || !q.isPerson) return '';
+            return escapeHtml(q.explanation || '') + (q.photoCredit ? `<span class="block mt-1 text-[11px] font-medium text-slate-500">사진: ${escapeHtml(q.photoCredit)}</span>` : '');
+        }
         function showAnswerOverlay(q, idx, head) {
             if (!q || answerOverlayShownIdx === idx) return;
             answerOverlayShownIdx = idx;
@@ -3696,6 +3727,9 @@
             const teamEl = document.getElementById('answer-overlay-team');
             teamEl.textContent = q.team ? `🎤 ${q.team}` : '';
             teamEl.classList.toggle('hidden', !q.team);
+            const whyEl = document.getElementById('answer-overlay-why');
+            whyEl.innerHTML = personWhyHtml(q);
+            whyEl.classList.toggle('hidden', !q.isPerson);
             document.getElementById('answer-overlay').classList.remove('hidden');
         }
         function hideAnswerOverlay() {
@@ -4069,7 +4103,7 @@
                 add('#' + cat);
                 Object.keys(QUESTION_BANK[cat] || {}).sort().forEach(d => {
                     add('@' + d);
-                    (QUESTION_BANK[cat][d] || []).forEach(q => add((q.text || '') + '|' + (q.title || '') + '|' + (q.yt || '') + '|' + (q.img || '')));
+                    (QUESTION_BANK[cat][d] || []).forEach(q => add((q.text || '') + '|' + (q.title || '') + '|' + (q.yt || '') + '|' + (q.img || q.photo || '')));
                 });
             });
             mixPool().forEach(q => add('m' + (q.text || '') + (q.title || '')));
@@ -4800,8 +4834,8 @@
             }
             const revealBox = document.getElementById('host-movie-revealed');
             if (revealBox) {
-                revealBox.classList.toggle('hidden', !revealed);
-                revealBox.textContent = `📢 정답: ${answerLabel(q)}`;
+                revealBox.classList.toggle('hidden', !(revealed || (q.isPerson && movieRoundWinner))); // 인물은 누가 맞혔을 때도 설명을 보여 줌
+                revealBox.innerHTML = `📢 정답: ${escapeHtml(answerLabel(q))}` + (q.isPerson ? `<span class="host-why block px-3 text-base font-bold text-slate-100 break-keep">${personWhyHtml(q)}</span>` : '');
             }
             const revealBtn = document.getElementById('btn-host-reveal');
             if (revealBtn) {
@@ -5351,6 +5385,7 @@
             const movieControls = document.getElementById('movie-chat-controls');
 
             document.body.classList.toggle('wide-mode', !!(q && q.img));
+            document.body.classList.toggle('person-q', !!(q && q.photo));
             const mixSt = document.getElementById('mix-status');
             if (mixSt) mixSt.classList.add('hidden');
             if (selectedCategory === 'mix') { renderPlayerMix(q, idx); return; }
