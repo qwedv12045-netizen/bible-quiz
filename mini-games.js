@@ -387,11 +387,18 @@
         const c = Math.max(1, Math.min(n <= 6 ? 1 : n <= 14 ? 2 : n <= 30 ? 3 : 4, Math.floor(W / 230))), r = Math.ceil(n / c);
         return `<div class="mg-rank" style="--c:${c};--r:${Math.max(r, 5)};grid-template-rows:repeat(${Math.max(r, 5)},minmax(0,1fr))">${mh.res.map((x, i) => `<div class="${x.pts && x.rank === 1 ? 'top' : x.pts ? '' : 'zero'}" style="animation-delay:${Math.min(i * 50, 1200)}ms"><i>${medal(x)}</i><span>${who1(x)}</span><em>${esc(x.v)}</em><b>+${x.pts}</b></div>`).join('')}</div>`;
     }
+    // 진행자: 사진 한 장을 누르면 그 사진만, 버튼을 누르면 모두 숨김 (끄면 다음 판에도 계속 숨김)
+    let picsOff = false; const picHide = {};
+    document.addEventListener('click', e => {
+        const b = e.target.closest('.mg-pichide');
+        if (b) { picsOff = !picsOff; b.textContent = picsOff ? '👁 사진 보이기' : '🙈 사진 숨기기'; b.closest('.mg-res').classList.toggle('pics-off', picsOff); return; }
+        const el = e.target.closest('#mh-stage [data-pic]'); if (el) { const k = mh.key + el.dataset.pic; picHide[k] = !picHide[k]; el.classList.toggle('off', picHide[k]); }
+    });
     function photoHtml(d) { // 색깔 찾기: 찍은 사진을 비슷한 순서대로 쫙
         const L = mh.res.filter(x => x.rgb), no = mh.res.filter(x => !x.rgb), st = $('mh-stage'), W = st.clientWidth || 1200, H = (st.clientHeight || 700) * .78;
         let c = 1, best = 0; for (let k = 1; k <= Math.max(1, L.length); k++) { const v = Math.min(W / k, H / Math.ceil(L.length / k) * .84); if (v > best) { best = v; c = k; } }
         const r = Math.max(1, Math.ceil(L.length / c));
-        return `<div class="mg-res"><div class="mg-rh"><b><i style="background:${css(d.rgb)}"></i>${esc(d.name)} 찾기 결과!</b><span>${L.length ? '비슷한 색을 찍은 순서예요' : '아무도 못 찍었어요'}</span></div>
+        return `<div class="mg-res ${picsOff ? 'pics-off' : ''}"><div class="mg-rh"><b><i style="background:${css(d.rgb)}"></i>${esc(d.name)} 찾기 결과!</b><span>${L.length ? '비슷한 색을 찍은 순서예요' : '아무도 못 찍었어요'}</span>${L.length ? `<button type="button" class="mg-pichide">${picsOff ? '👁 사진 보이기' : '🙈 사진 숨기기'}</button>` : ''}</div>
             <div class="mg-pics ${L.length > 14 ? 'many' : ''}" style="--c:${c};--r:${r};grid-template-rows:repeat(${r},minmax(0,1fr))">${L.map((x, i) => `<div class="${x.pts && x.rank === 1 ? 'top' : ''}" style="animation-delay:${Math.min(i * 90, 1800)}ms"><div class="ph" data-pic="${esc(x.id)}" style="background:${css(x.rgb)}"></div><p><i>${medal(x)}</i><span>${who1(x)}</span><em>${x.v}</em><b>+${x.pts}</b></p></div>`).join('')}</div>
             ${no.length ? `<div class="mg-no">못 찍은 사람: ${no.slice(0, 12).map(who1).join(', ')}${no.length > 12 ? ` 외 ${no.length - 12}명` : ''}</div>` : ''}</div>`;
     }
