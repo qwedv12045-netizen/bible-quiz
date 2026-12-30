@@ -15,7 +15,7 @@
         sheep:   { e: '🐑', n: '양 세기', rule: 'TV에 지나가는 <b>양만</b> 세세요!<br>다른 동물은 빼기', sec: 34 },
         vote:    { e: '🙋', n: '다수결 맞히기', rule: '<b>더 많은 사람</b>이 고를 것 같은<br>쪽을 고르세요!', sec: 20 },
         rps:     { e: '✊', n: '전체 가위바위보', rule: '<b>TV를 이긴 사람만</b> 살아남아요!<br>비기거나 지면 탈락', sec: 45 },
-        color:   { e: '🎨', n: '색깔 찾기', rule: 'TV와 <b>비슷한 색</b>을 찾아<br>폰 카메라로 찍으세요!', sec: 45 }
+        color:   { e: '🎨', n: '색깔 찾기', rule: 'TV와 <b>비슷한 색</b>을 찾아<br>폰 카메라로 찍으세요!', sec: 53 }
     };
     const KEYS = Object.keys(GAMES);
     const MAX_EACH = 10;
@@ -81,7 +81,40 @@
     let mh = null;
     const later = (fn, ms) => { if (mh) { const me = mh; mh.timers.push(setTimeout(() => { if (mh === me) fn(); }, ms)); } };
     const clearT = () => { if (mh) { mh.timers.forEach(clearTimeout); mh.timers = []; } };
-    window.miniStop = function () { if (mh) { clearT(); clearInterval(mh.tick); } mh = null; };
+    window.miniStop = function () { if (mh) { clearT(); clearInterval(mh.tick); dropPics(); } mh = null; };
+    // ----- 색깔 찾기 사진: 폰에서 암호로 잠가 보내고, 이 방의 진행자만 열 수 있음 (중계 서버는 못 봄 · 저장 안 함) -----
+    const b64 = u => { let t = ''; for (let i = 0; i < u.length; i += 8192) t += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(t); };
+    const unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+    const subtle = () => (window.crypto && window.crypto.subtle) || null;
+    const EC = { name: 'ECDH', namedCurve: 'P-256' };
+    const picKey = (mine, other) => subtle().deriveKey({ name: 'ECDH', public: other }, mine, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    async function makeKey(g) { // g: 이번 판(mh)
+        if (!subtle()) return;
+        try { const k = await subtle().generateKey(EC, false, ['deriveKey']); g.pub = b64(new Uint8Array(await subtle().exportKey('raw', k.publicKey))); g.priv = k.privateKey; } catch (e) {}
+    }
+    function dropPics() { Object.values(mh.pics).forEach(p => URL.revokeObjectURL(p.url)); mh.pics = {}; }
+    const sameColor = (a, b) => !!a && !!b && a.join() === b.join();
+    function setPic(id, v, blob) {
+        if (mh.pics[id]) URL.revokeObjectURL(mh.pics[id].url);
+        mh.pics[id] = { url: URL.createObjectURL(blob), v }; fillPics();
+    }
+    window.miniHostPic = async function (id, m) {
+        const g = mh, r = Number(m.r), v = Array.isArray(m.v) ? m.v.slice(0, 3).map(Number) : null;
+        const ok = () => g && mh === g && mh.r === r && mh.g === 'color' && (mh.phase === 'play' || mh.phase === 'result') && P()[id] && mh.ans[id] && sameColor(mh.ans[id].v, v);
+        if (!ok() || !g.priv || [m.k, m.iv, m.d].some(x => typeof x !== 'string') || m.d.length > 200000) return;
+        try {
+            const key = await picKey(g.priv, await subtle().importKey('raw', unb64(m.k), EC, false, []));
+            const u = new Uint8Array(await subtle().decrypt({ name: 'AES-GCM', iv: unb64(m.iv) }, key, unb64(m.d)));
+            if (u[0] === 0xFF && u[1] === 0xD8 && ok()) setPic(id, v, new Blob([u], { type: 'image/jpeg' }));
+        } catch (e) {}
+    };
+    function fillPics() { // 결과 화면에 사진 넣기 (늦게 온 사진도 도착하는 대로)
+        if (!mh || mh.phase !== 'result' || mh.g !== 'color') return;
+        document.querySelectorAll('#mh-stage [data-pic]').forEach(el => {
+            const p = mh.pics[el.dataset.pic]; if (!p || el.dataset.u === p.url) return;
+            el.dataset.u = p.url; const im = new Image(); im.alt = ''; im.src = p.url; el.replaceChildren(im);
+        });
+    }
     const P = () => (latestRoomData && latestRoomData.players) || {};
     const activeIds = () => Object.keys(P()).filter(id => P()[id].connected !== false);
 
@@ -108,7 +141,8 @@
         const list = buildList();
         Object.values(P()).forEach(p => { p.score = 0; p.progress = 0; p.total = list.length; p.finished = false; });
         Object.assign(latestRoomData, { category: 'mini', difficulty: 'easy', status: 'playing', questions: [], roundWinners: {}, miniTotal: list.length });
-        mh = { list, total: list.length, r: 0, step: 0, g: '', phase: 'wait', at: 0, endAt: Date.now() + 5000, data: {}, secret: {}, ans: {}, alive: {}, wins: {}, res: [], names: {}, timers: [], key: '', sentAt: 0, tick: null };
+        mh = { list, total: list.length, r: 0, step: 0, g: '', phase: 'wait', at: 0, endAt: Date.now() + 5000, data: {}, secret: {}, ans: {}, alive: {}, wins: {}, res: [], names: {}, timers: [], key: '', sentAt: 0, tick: null, pics: {}, pub: '', priv: null };
+        if (count('color')) makeKey(mh);
         $('host-movie-live-panel').classList.add('hidden');
         $('mh-code').textContent = currentRoomCode || '----';
         switchView('view-host-mini');
@@ -120,6 +154,7 @@
     function scores() { const s = {}; Object.entries(P()).forEach(([id, p]) => { s[id] = p.score || 0; }); return s; }
     function payload() {
         const m = { type: 'MINI', now: Date.now(), r: mh.r, s: mh.step, total: mh.total, g: mh.g, phase: mh.phase, at: mh.at, endAt: mh.endAt, data: mh.data };
+        if (mh.g === 'color' && mh.pub) m.pk = mh.pub;
         if (mh.g === 'rps' && mh.phase !== 'intro' && mh.phase !== 'result') m.alive = Object.keys(mh.alive);
         if (mh.phase === 'result') { m.res = mh.res.map(x => ({ id: x.id, v: x.v, rank: x.rank, pts: x.pts })); m.scores = scores(); }
         return m;
@@ -132,6 +167,7 @@
         if (mh.r >= mh.total) { miniHostFinish(); return; }
         mh.r++; mh.step = 1; mh.g = mh.list[mh.r - 1];
         Object.assign(mh, { phase: 'intro', ans: {}, alive: {}, wins: {}, res: [], data: {}, secret: {} });
+        dropPics();
         if (mh.g === 'balloon') mh.data.limit = 45 + rnd(46);
         if (mh.g === 'vote') { const v = VOTES[fresh('vote', VOTES.length)]; mh.data.opts = Math.random() < 0.5 ? v : [v[1], v[0]]; }
         if (mh.g === 'color') { const c = COLORS[fresh('color', COLORS.length)]; mh.data.name = c[0]; mh.data.rgb = c.slice(1); }
@@ -219,7 +255,7 @@
         }
         if (g === 'color') {
             const all = ids.filter(id => A[id]).map(id => ({ id, k: -A[id].pct, v: A[id].pct + '%', rgb: A[id].v }));
-            rows = rankPts(all.filter(x => -x.k >= 15)); zero = all.filter(x => -x.k < 15);
+            rows = rankPts(all.filter(x => -x.k >= 15)); zero = all.filter(x => -x.k < 15).sort((a, b) => a.k - b.k);
         }
         const used = new Set(rows.concat(zero).map(x => x.id));
         ids.filter(id => !used.has(id)).forEach(id => zero.push({ id, v: g === 'rps' ? '탈락' : '—' }));
@@ -229,7 +265,7 @@
         Object.values(P()).forEach(p => { p.progress = mh.r; });
         if (rows[0] && rows[0].pts) recordRoundWinner(mh.r - 1, rows[0].id, P()[rows[0].id].name);
         mh.phase = 'result';
-        const wait = mh.r >= mh.total ? 8000 : 7000; mh.endAt = Date.now() + wait;
+        const wait = g === 'color' && mh.res.some(x => x.rgb) ? 15000 : 9000; mh.endAt = Date.now() + wait; // 사진은 천천히 구경하게
         send(); renderHost(); sound(rows.some(x => x.pts) ? 'win' : 'no');
         later(nextRound, wait);
     }
@@ -272,7 +308,7 @@
         // 같은 이름으로 다시 들어와 번호(id)가 바뀐 사람은 답·생존을 이어 줌
         const name = P()[id] && P()[id].name;
         const oldId = Object.keys(mh.names).find(x => x !== id && mh.names[x] === name && !P()[x]);
-        if (oldId) [mh.ans, mh.alive, mh.wins].forEach(o => { if (o[oldId] !== undefined && o[id] === undefined) { o[id] = o[oldId]; delete o[oldId]; } });
+        if (oldId) [mh.ans, mh.alive, mh.wins, mh.pics].forEach(o => { if (o[oldId] !== undefined && o[id] === undefined) { o[id] = o[oldId]; delete o[oldId]; } });
         else if (!mh.names[id] && mh.g === 'rps' && mh.step === 1 && mh.phase === 'play') mh.alive[id] = 1;
         if (P()[id]) P()[id].total = mh.total;
         noteNames();
@@ -290,8 +326,13 @@
             if (mh.g === 'sheep') go(1000 + mh.data.run + 1500 + rnd(4000), mh.secret.n + rnd(5) - 2);
             if (mh.g === 'vote') go(1500 + rnd(5000), rnd(2));
             if (mh.g === 'rps') go(800 + rnd(3000), rnd(3));
-            if (mh.g === 'color') go(4000 + rnd(9000), mh.data.rgb.map(c => c + rnd(90) - 45));
+            if (mh.g === 'color') { const t = 4000 + rnd(9000); go(t, mh.data.rgb.map(c => c + rnd(90) - 45)); later(() => { if (mh.r === r && mh.ans[id]) botPic(id, mh.ans[id].v); }, t + 50); }
         });
+    }
+    function botPic(id, v) { // 테스트 참가자는 색만 칠한 연습용 사진
+        const c = document.createElement('canvas'); c.width = c.height = 200; const x = c.getContext('2d');
+        x.fillStyle = '#94a3b8'; x.fillRect(0, 0, 200, 200); x.fillStyle = css(v); x.beginPath(); x.arc(100, 100, 70, 0, 7); x.fill();
+        c.toBlob(b => { if (b && mh && mh.ans[id] && sameColor(mh.ans[id].v, v)) setPic(id, v, b); }, 'image/jpeg', .7);
     }
     function sound(k) { if (typeof fxSound === 'function') fxSound(k); }
 
@@ -304,14 +345,14 @@
         $('mh-title').innerHTML = mh.r ? `${mh.r} / ${mh.total} · ${g.e} ${g.n}` : `🎮 미니게임 ${mh.total}번`;
         $('mh-next').textContent = mh.phase === 'result' ? (mh.r >= mh.total ? '최종 결과 보기 🏆' : '다음 게임 ▶') : mh.phase === 'wait' || mh.phase === 'intro' ? '바로 시작 ▶' : '넘기기 ▶';
         const key = [mh.r, mh.step, mh.phase].join();
-        if (key !== mh.key) { mh.key = key; $('mh-stage').innerHTML = stageHtml(); mh.beep = 0; if (mh.g === 'sheep' && mh.phase === 'play') startHerd(); }
+        if (key !== mh.key) { mh.key = key; $('mh-stage').innerHTML = stageHtml(); mh.beep = 0; if (mh.g === 'sheep' && mh.phase === 'play') startHerd(); fillPics(); }
         renderSide(); hostLive(Date.now());
     }
     function bigText(e, t, s) { return `<div class="mg-c"><div class="mg-e">${e}</div><div class="mg-t">${t}</div><div class="mg-s">${s || ''}</div></div>`; }
     function stageHtml() {
         const g = GAMES[mh.g], d = mh.data;
         if (mh.phase === 'wait') return bigText('🎮', '미니게임', '곧 시작해요! 폰을 손에 들고 준비하세요');
-        if (mh.phase === 'intro') return bigText(g.e, g.n, g.rule + (mh.g === 'color' ? '<br><span class="mg-tip">📱 카메라를 써도 되냐고 물으면 "허용"을 누르세요</span>' : ''));
+        if (mh.phase === 'intro') return bigText(g.e, g.n, g.rule + (mh.g === 'color' ? '<br><span class="mg-tip">📱 카메라를 써도 되냐고 물으면 "허용"을 누르세요<br>📺 찍은 사진은 끝나면 여기에 나와요</span>' : ''));
         if (mh.phase === 'play') {
             if (mh.g === 'ten') return `<div class="mg-c"><div id="mh-clock" class="mg-clock">3</div><div id="mh-sub" class="mg-s"></div></div>`;
             if (mh.g === 'balloon') return `<div id="mh-count" class="mg-count"></div><div id="mh-balloons" class="mg-balloons"></div>`;
@@ -327,15 +368,32 @@
         // 결과
         const top = mh.res.filter(x => x.pts > 0), w = top.filter(x => x.rank === 1);
         const who = w.length ? (w.length <= 3 ? w.map(x => nm(x.id)).join(', ') : `${nm(w[0].id)} 외 ${w.length - 1}명`) : '';
+        if (!mh.res.length) return bigText('😅', '이번엔 점수가 없어요', '다음 게임에서 만나요');
+        if (mh.g === 'color') return photoHtml(d);
         if (mh.g === 'vote') {
             const [a, b] = d.c, t = Math.max(1, a + b);
-            return `<div class="mg-vote res"><div class="a ${a >= b ? 'win' : ''}">${esc(d.opts[0])}<b>${a}명</b><u style="width:${a / t * 100}%"></u></div><i>${a === b ? '무승부' : ''}</i><div class="b ${b >= a ? 'win' : ''}">${esc(d.opts[1])}<b>${b}명</b><u style="width:${b / t * 100}%"></u></div></div>
-                <div class="mg-foot">${a + b ? (a === b ? '똑같아요! 모두 +50점' : `더 많은 쪽 ${Math.max(a, b)}명 +100점`) : '아무도 안 골랐어요'}</div>`;
+            return `<div class="mg-res"><div class="mg-vote res"><div class="a ${a >= b ? 'win' : ''}">${esc(d.opts[0])}<b>${a}명</b><u style="width:${a / t * 100}%"></u></div><i>${a === b ? '무승부' : ''}</i><div class="b ${b >= a ? 'win' : ''}">${esc(d.opts[1])}<b>${b}명</b><u style="width:${b / t * 100}%"></u></div></div>
+                <div class="mg-rh"><span>${a + b ? (a === b ? '똑같아요! 모두 +50점' : `더 많은 쪽 ${Math.max(a, b)}명 +100점`) : '아무도 안 골랐어요'}</span></div>${rankHtml()}</div>`;
         }
-        if (mh.g === 'sheep') return bigText('🐑', `정답은 ${d.answer}마리!`, `다른 동물 ${d.others}마리는 빼기<br>${mh.res.some(x => x.pts === 100) ? `딱 맞힌 사람: <b>${who}</b>` : '딱 맞힌 사람이 없어요'}`);
-        if (mh.g === 'color') return `<div class="mg-c"><div class="mg-t">🎨 ${esc(d.name)}</div><div class="mg-sw"><div class="big" style="background:${css(d.rgb)}">정답 색</div>${mh.res.filter(x => x.rgb).slice(0, 11).map(x => `<div style="background:${css(x.rgb)}"><em>${nm(x.id)}<br>${x.v}</em></div>`).join('')}</div></div>`;
-        if (!w.length) return bigText('😅', '이번엔 점수가 없어요', mh.g === 'balloon' ? '모두 터졌거나 안 불었어요!' : '다음 게임에서 만나요');
-        return bigText('🏆', who, mh.g === 'ten' ? `${w[0].v} · 10초와 ${(w[0].k / 1000).toFixed(2)}초 차이!` : mh.g === 'balloon' ? `${w[0].v} 불었어요! (이번 풍선은 ${d.limit}번에 터져요)` : w[0].v.replace('👑 ', '끝까지 생존 · '));
+        const head = (t, sub) => `<div class="mg-res"><div class="mg-rh"><b>${t}</b><span>${sub}</span></div>${rankHtml()}</div>`;
+        if (mh.g === 'sheep') return head(`🐑 정답은 ${d.answer}마리!`, `다른 동물 ${d.others}마리는 빼기 · ${mh.res.some(x => x.pts === 100) ? `딱 맞힌 사람 ${w.length}명` : '딱 맞힌 사람이 없어요'}`);
+        if (!w.length) return head('😅 이번엔 점수가 없어요', mh.g === 'balloon' ? '모두 터졌거나 안 불었어요!' : '다음 게임에서 만나요');
+        return head(`🏆 ${who}`, mh.g === 'ten' ? `${w[0].v} · 10초와 ${(w[0].k / 1000).toFixed(2)}초 차이!` : mh.g === 'balloon' ? `${w[0].v} 불었어요! (이번 풍선은 ${d.limit}번에 터져요)` : w[0].v.replace('👑 ', '끝까지 생존 · '));
+    }
+    const medal = x => !x.pts ? '·' : x.rank === 1 ? '🥇' : x.rank === 2 ? '🥈' : x.rank === 3 ? '🥉' : x.rank + '위';
+    const who1 = x => nm(x.id) || esc(x.name);
+    function rankHtml() { // 이번 게임 결과: 모든 사람을 점수 순서대로 (위에서 아래로, 왼쪽 줄부터)
+        const n = mh.res.length, W = $('mh-stage').clientWidth || 1200;
+        const c = Math.max(1, Math.min(n <= 6 ? 1 : n <= 14 ? 2 : n <= 30 ? 3 : 4, Math.floor(W / 230))), r = Math.ceil(n / c);
+        return `<div class="mg-rank" style="--c:${c};--r:${Math.max(r, 5)};grid-template-rows:repeat(${Math.max(r, 5)},minmax(0,1fr))">${mh.res.map((x, i) => `<div class="${x.pts && x.rank === 1 ? 'top' : x.pts ? '' : 'zero'}" style="animation-delay:${Math.min(i * 50, 1200)}ms"><i>${medal(x)}</i><span>${who1(x)}</span><em>${esc(x.v)}</em><b>+${x.pts}</b></div>`).join('')}</div>`;
+    }
+    function photoHtml(d) { // 색깔 찾기: 찍은 사진을 비슷한 순서대로 쫙
+        const L = mh.res.filter(x => x.rgb), no = mh.res.filter(x => !x.rgb), st = $('mh-stage'), W = st.clientWidth || 1200, H = (st.clientHeight || 700) * .78;
+        let c = 1, best = 0; for (let k = 1; k <= Math.max(1, L.length); k++) { const v = Math.min(W / k, H / Math.ceil(L.length / k) * .84); if (v > best) { best = v; c = k; } }
+        const r = Math.max(1, Math.ceil(L.length / c));
+        return `<div class="mg-res"><div class="mg-rh"><b><i style="background:${css(d.rgb)}"></i>${esc(d.name)} 찾기 결과!</b><span>${L.length ? '비슷한 색을 찍은 순서예요' : '아무도 못 찍었어요'}</span></div>
+            <div class="mg-pics ${L.length > 14 ? 'many' : ''}" style="--c:${c};--r:${r};grid-template-rows:repeat(${r},minmax(0,1fr))">${L.map((x, i) => `<div class="${x.pts && x.rank === 1 ? 'top' : ''}" style="animation-delay:${Math.min(i * 90, 1800)}ms"><div class="ph" data-pic="${esc(x.id)}" style="background:${css(x.rgb)}"></div><p><i>${medal(x)}</i><span>${who1(x)}</span><em>${x.v}</em><b>+${x.pts}</b></p></div>`).join('')}</div>
+            ${no.length ? `<div class="mg-no">못 찍은 사람: ${no.slice(0, 12).map(who1).join(', ')}${no.length > 12 ? ` 외 ${no.length - 12}명` : ''}</div>` : ''}</div>`;
     }
     function startHerd() {
         const box = $('mh-herd'), shift = Math.max(0, mh.at - Date.now());
@@ -367,15 +425,12 @@
         else if (mh.g === 'color') { const b = Object.entries(mh.ans).sort((x, y) => y[1].pct - x[1].pct)[0]; sub.innerHTML = b ? `지금 1등 ${nm(b[0])} ${b[1].pct}% · ${done}명 찍음` : '이 색을 찾아서 찍으세요!'; }
     }
     function renderSide() {
-        const medal = r => r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : r ? r + '위' : '·';
-        const top = mh.res.length > 10 ? 6 : mh.res.length, rest = mh.res.length - top; // 사람이 많으면 전체 점수도 보이게 위쪽만
-        $('mh-list').innerHTML = mh.phase === 'result' ? mh.res.slice(0, top).map(x => `<div class="mg-li ${x.rank === 1 && x.pts ? 'top' : ''}"><i>${medal(x.pts ? x.rank : 0)}</i><span>${nm(x.id)}</span><em>${esc(x.v)}</em><b>+${x.pts}</b></div>`).join('') + (rest ? `<p class="text-sm text-slate-400 text-center font-bold">그 외 ${rest}명은 폰에서 확인하세요</p>` : '')
-            : `<p class="text-sm text-slate-400 text-center py-3">한 게임이 끝나면 결과가 여기에 나와요</p>`;
+        $('mh-total').classList.toggle('many', Object.keys(P()).length > 14); // 사람이 많으면 두 줄로
         $('mh-total').innerHTML = Object.entries(P()).sort((a, b) => (b[1].score || 0) - (a[1].score || 0)).map(([id, p], i, all) => `<div class="mg-li"><i>${1 + all.filter(x => (x[1].score || 0) > (p.score || 0)).length}</i><span>${esc(p.name)}${p.connected === false ? ' <small>(끊김)</small>' : ''}</span><b>${p.score || 0}점</b></div>`).join('');
     }
 
     // ==================== 참가자(폰) ====================
-    const mp = { active: false, r: 0, s: 0, phase: 'wait', g: '', total: 0, at: 0, endAt: 0, data: {}, mine: null, res: null, alive: null, key: '', tick: null, n: 0, sentN: -1, sentAt: 0, num: '', fall: 0 };
+    const mp = { active: false, r: 0, s: 0, phase: 'wait', g: '', total: 0, at: 0, endAt: 0, data: {}, mine: null, res: null, alive: null, key: '', tick: null, n: 0, sentN: -1, sentAt: 0, num: '', fall: 0, pic: null, pk: '' };
     let cam = null, camState = '';
     const off = () => rxP.bestRtt < 1e6 ? rxP.offset : mp.fall;   // 진행자 시계 - 내 시계
     const hnow = () => Date.now() + off();
@@ -397,11 +452,13 @@
         if (Number(m.now)) mp.fall = Number(m.now) - Date.now();
         const same = m.r === mp.r && m.s === mp.s, was = mp.phase;
         if (m.r < mp.r) return; // 늦게 온 옛 소식
-        if (!same) { mp.mine = null; mp.n = 0; mp.sentN = -1; mp.num = ''; }
-        Object.assign(mp, { r: m.r, s: m.s, phase: m.phase, g: m.g, total: m.total, at: m.at, endAt: m.endAt, data: m.data || {}, alive: m.alive || null, res: m.res || null });
+        if (!same) { mp.mine = null; mp.n = 0; mp.sentN = -1; mp.num = ''; mp.pic = null; }
+        Object.assign(mp, { r: m.r, s: m.s, phase: m.phase, g: m.g, total: m.total, at: m.at, endAt: m.endAt, data: m.data || {}, alive: m.alive || null, res: m.res || null, pk: m.pk || '' });
         if (m.mine && !mp.mine) { mp.mine = m.mine; if (mp.g === 'balloon') mp.n = Math.max(mp.n, m.mine.v); }
         if (m.scores && latestRoomData.players) Object.entries(m.scores).forEach(([id, s]) => { if (latestRoomData.players[id]) latestRoomData.players[id].score = s; });
         if (m.joined && mp.phase === 'play' && mp.mine) sendMine(); // 끊긴 사이 낸 답을 다시 보냄
+        if (m.joined && mp.pic) mp.pic.sent = false;
+        if (mp.pic && !mp.pic.sent && (m.joined || mp.phase === 'result')) sendPic();
         if (mp.phase === 'result' && was !== 'result') {
             const me = mp.res && mp.res.find(x => x.id === playerId); ping(2); camOff();
             if (me && me.pts && typeof fxFlash === 'function') fxFlash(true, `+${me.pts}`);
@@ -427,7 +484,7 @@
     function playerHtml() {
         const g = GAMES[mp.g], d = mp.data, m = mp.mine;
         if (mp.phase === 'wait' || !g) return center('🎮', '곧 시작해요!', 'TV를 보면서 준비하세요 📺');
-        if (mp.phase === 'intro') return center(g.e, g.n, g.rule + (mp.g === 'color' ? '<br><small>카메라를 써도 되냐고 물으면 <b>허용</b>을 눌러 주세요.<br>사진은 어디에도 보내지 않고 색깔만 보내요.</small>' : ''));
+        if (mp.phase === 'intro') return center(g.e, g.n, g.rule + (mp.g === 'color' ? '<br><small>카메라를 써도 되냐고 물으면 <b>허용</b>을 눌러 주세요.<br>찍은 사진은 끝나면 <b>TV에 나와요!</b> (저장은 안 해요)</small>' : ''));
         if (mp.phase === 'reveal') {
             const inn = mp.alive && mp.alive.includes(playerId), won = d.win.includes(playerId);
             return center(HANDS[d.tv], `TV는 ${HAND_NAMES[d.tv]}!`, `${m ? `나는 ${HANDS[m.v]} ${HAND_NAMES[m.v]}<br>` : ''}<b>${won ? '이겼어요! 살아남았어요 🎉' : inn ? '아무도 못 이겨서 한 번 더! 😆' : '탈락… 다른 사람을 응원해요 📣'}</b>`);
@@ -452,7 +509,7 @@
         }
         return `<div class="mp-cam"><div class="mp-target" style="background:${css(d.rgb)}"><b>${esc(d.name)}</b></div>
             <div class="mp-view"><video id="mp-video" playsinline muted autoplay></video><div class="ring"></div><div id="mp-cam-msg" class="mp-cam-msg"></div></div>
-            <div id="mp-shot" class="mp-shot">동그라미 안의 색이 찍혀요</div>
+            <div id="mp-shot" class="mp-shot">동그라미 안의 색이 찍혀요 · 사진은 TV에 나와요</div>
             <button type="button" id="mp-snap" class="mp-snap">📸 찍기</button>
             <label id="mp-file-l" class="mp-file">카메라가 안 보이면 여기를 누르세요<input type="file" id="mp-file" accept="image/*" capture="environment"></label></div>`;
     }
@@ -508,7 +565,7 @@
         }
     }
 
-    // ----- 카메라: 가운데 동그라미의 평균 색만 계산 (사진은 저장하거나 보내지 않음) -----
+    // ----- 카메라: 가운데 동그라미의 평균 색으로 점수를 매기고, 가장 비슷한 사진 1장만 TV로 보냄 -----
     async function camOn() {
         if (cam || camState === 'asking') { camAttach(); return; }
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camState = 'no'; camAttach(); return; }
@@ -526,7 +583,7 @@
         if (cam && v.srcObject !== cam) { v.srcObject = cam; const p = v.play(); if (p && p.catch) p.catch(() => {}); }
         const msg = $('mp-cam-msg');
         msg.innerHTML = camState === 'asking' ? '<div>카메라를 켜는 중…<br>물어보면 <b>허용</b>을 눌러 주세요</div>' : camState === 'no' ? '<div>아래 <b>사진 찍기</b>를 눌러<br>찾은 물건이 <b>사진 가운데</b> 오게<br>찍어 주세요</div>' : '';
-        if (camState === 'no' && !mp.mine) $('mp-shot').textContent = '사진 가운데의 색이 찍혀요';
+        if (camState === 'no' && !mp.mine) $('mp-shot').textContent = '사진 가운데의 색이 찍혀요 · 사진은 TV에 나와요';
         msg.classList.toggle('hidden', !msg.innerHTML);
         $('mp-snap').classList.toggle('hidden', camState === 'no'); $('mp-file-l').classList.toggle('main', camState === 'no');
         $('mp-file-l').firstChild.textContent = camState === 'no' ? '📸 사진 찍기' : '카메라가 안 보이면 여기를 누르세요';
@@ -539,20 +596,41 @@
         for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (Math.hypot(i - N / 2, j - N / 2) <= N / 2) { const k = (i * N + j) * 4; t[0] += d[k]; t[1] += d[k + 1]; t[2] += d[k + 2]; n++; }
         return t.map(v => Math.round(v / n));
     }
-    function shot(rgb) {
+    function square(src, w, h) { // TV에 보여 줄 작은 사진 (가운데 네모 + 색을 잰 동그라미)
+        const N = 360, c = document.createElement('canvas'), x = c.getContext('2d'), s = Math.min(w, h); c.width = c.height = N;
+        x.drawImage(src, (w - s) / 2, (h - s) / 2, s, s, 0, 0, N, N);
+        [['#000', 7], ['#fff', 4]].forEach(([k, lw]) => { x.strokeStyle = k; x.lineWidth = lw; x.beginPath(); x.arc(N / 2, N / 2, N * .13, 0, 7); x.stroke(); });
+        return c;
+    }
+    async function sendPic() {
+        const p = mp.pic; if (!p || p.sent || !mp.pk || !subtle()) return;
+        p.sent = true;
+        try {
+            const u = await new Promise((ok, no) => p.cv.toBlob(b => b ? b.arrayBuffer().then(ok, no) : no(), 'image/jpeg', .65));
+            const k = await subtle().generateKey(EC, false, ['deriveKey']), iv = window.crypto.getRandomValues(new Uint8Array(12));
+            const key = await picKey(k.privateKey, await subtle().importKey('raw', unb64(mp.pk), EC, false, []));
+            const d = b64(new Uint8Array(await subtle().encrypt({ name: 'AES-GCM', iv }, key, u))), pub = b64(new Uint8Array(await subtle().exportKey('raw', k.publicKey)));
+            if (mp.pic !== p) return; // 그사이 더 비슷한 사진을 찍음
+            if (!toHost({ type: 'MINI_PIC', r: p.r, v: p.v, k: pub, iv: b64(iv), d })) p.sent = false;
+        } catch (e) { p.sent = false; }
+    }
+    function shot(rgb, pic) {
         if (mp.g !== 'color' || mp.phase !== 'play') return;
         const pct = colorPct(rgb, mp.data.rgb), best = !mp.mine || pct > mp.mine.pct;
-        if (best) { mp.mine = { v: rgb, pct }; sendMine(); }
+        if (best) {
+            mp.mine = { v: rgb, pct }; sendMine();
+            mp.pic = { r: mp.r, v: rgb, cv: pic, sent: false }; clearTimeout(mp.picT); mp.picT = setTimeout(sendPic, 500); // 연달아 찍으면 마지막 것만
+        }
         $('mp-shot').innerHTML = `<i style="background:${css(rgb)}"></i> <b>${pct}%</b> 비슷해요${best ? '' : ` (최고 ${mp.mine.pct}%)`} · 또 찍어도 돼요!`;
         if (typeof fxSound === 'function') fxSound(pct >= 60 ? 'ok' : 'tick');
     }
     function snapVideo() {
         const v = $('mp-video'); if (!v || !v.videoWidth) { showToast('카메라가 아직 안 켜졌어요. 잠깐만요!'); return; }
-        shot(avgColor(v, v.videoWidth, v.videoHeight));
+        shot(avgColor(v, v.videoWidth, v.videoHeight), square(v, v.videoWidth, v.videoHeight));
     }
     function snapFile(f) {
         const u = URL.createObjectURL(f), im = new Image();
-        im.onload = () => { try { shot(avgColor(im, im.naturalWidth, im.naturalHeight)); } finally { URL.revokeObjectURL(u); } };
+        im.onload = () => { try { shot(avgColor(im, im.naturalWidth, im.naturalHeight), square(im, im.naturalWidth, im.naturalHeight)); } finally { URL.revokeObjectURL(u); } };
         im.onerror = () => { URL.revokeObjectURL(u); showToast('사진을 읽지 못했어요. 다시 찍어 주세요'); };
         im.src = u;
     }
