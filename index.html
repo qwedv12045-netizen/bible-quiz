@@ -250,10 +250,13 @@
         .live-ox-in .o { background: rgba(5,150,105,.25); border-color: #10b981; } .live-ox-in .x { background: rgba(225,29,72,.22); border-color: #f43f5e; } .live-ox-in .lose { opacity: .3; } .live-ox-in .win { box-shadow: 0 0 0 5px #fbbf24; }
         @media (min-width: 1024px) {
             html.tv-host body.host-live.live-over #host-movie-visual .movie-shot { max-height: max(180px, calc(100dvh - 38.5rem)); }
+            html.tv-host body.host-live.live-hinting #host-movie-visual .movie-shot { max-height: max(180px, calc(100dvh - 35.5rem)); }
             body.live-over .live-ox-in { min-height: max(230px, calc(100dvh - 38rem)); gap: .8rem; padding: 1rem; }
         }
         body.live-over #host-movie-revealed + div { display: none; } /* 정답이 이미 나왔으면 필요 없는 버튼 */
         @media (max-width: 640px) { body.live-timer #player-quiz-diff-badge, body.live-timer #player-quiz-cat-badge { display: none; } body.live-timer #view-player-quiz > div:first-child { gap: .5rem; } }
+        @media (max-width: 380px) { #player-live-x2:not(.hidden) ~ #player-rank-badge { display: none; } }
+        .live-hint { padding: .4rem 1rem; border-radius: .8rem; background: rgba(56,189,248,.16); border: 2px solid #38bdf8; color: #e0f2fe; font-weight: 900; font-size: 1.15rem; letter-spacing: .08em; word-break: keep-all; animation: mgPop .35s ease both; } html.tv-host #host-live-hint { font-size: 2.1rem; } #player-live-x2, #host-live-x2 { background: linear-gradient(90deg,#f97316,#e11d48); color: #fff; font-weight: 900; border-radius: .7rem; padding: .3rem .8rem; white-space: nowrap; }
         .live-picked { box-shadow: 0 0 0 4px #fbbf24; opacity: 1 !important; } .live-dim { opacity: .35; }
         /* ===== 🎮 미니게임 ===== */
         .mini-row { display: flex; align-items: center; justify-content: space-between; gap: .25rem; padding: .25rem .5rem; border-radius: .75rem; border: 2px solid #334155; background: rgba(30,41,59,.5); }
@@ -336,6 +339,7 @@
         @keyframes fxBump { 0% { transform: scale(1); } 35% { transform: scale(1.35); } 100% { transform: scale(1); } }
         /* 3. 문제 전환 */
         #fx-intro { position: fixed; inset: 0; z-index: 55; display: flex; align-items: center; justify-content: center; background: rgba(2,6,23,.82); pointer-events: none; animation: fxFade 1.25s ease both; }
+        #fx-intro span.x2 { text-align: center; line-height: 1.25; color: #fff; font-size: clamp(2.2rem, 7vw, 7rem) !important; } #fx-intro .x2 b { color: #fb923c; }
         #fx-intro span { font-size: clamp(3rem, 9vw, 9rem); font-weight: 900; color: #fde68a; animation: fxZoom 1.25s ease both; }
         @keyframes fxFade { 0% { opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
         @keyframes fxZoom { 0% { transform: scale(.6); } 20% { transform: scale(1.05); } 30% { transform: scale(1); } 100% { transform: scale(1.1); } }
@@ -992,6 +996,7 @@
                     <span id="player-quiz-progress" class="px-3 py-1 rounded-lg bg-amber-500/20 text-amber-400 font-black text-sm">
                         문제 1 / 10
                     </span>
+                    <span id="player-live-x2" class="hidden text-sm">🔥 점수 2배!</span>
                     <span id="player-quiz-cat-badge" class="px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-bold">
                         ✝️ 성경
                     </span>
@@ -1022,6 +1027,7 @@
             <!-- 문제 카드 -->
             <div id="player-question-card" class="p-5 sm:p-8 rounded-2xl bg-slate-900/90 border-2 border-amber-500/30 animate-pulse-border text-center space-y-4">
                 <span id="player-question-prompt" class="block text-xs font-bold tracking-widest text-slate-400 uppercase break-keep">다음 문장은 성경(개역개정) 구절일까요?</span>
+                <p id="player-live-hint" class="live-hint hidden"></p>
                 <!-- 영화 장면 비주얼 카드 -->
                 <div id="player-movie-visual" class="hidden w-full mx-auto rounded-xl overflow-hidden border border-amber-500/40 shadow-2xl bg-black"></div>
                 <blockquote id="player-verse-text" class="serif-font text-xl sm:text-3xl font-bold text-white leading-relaxed break-keep">
@@ -1125,6 +1131,7 @@
                 <div class="space-y-3 text-center lg:col-span-3">
                     <div class="flex items-center justify-between">
                         <span id="host-movie-q-num" class="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-400 text-xs font-black">문제 1 / 10</span>
+                        <span id="host-live-x2" class="hidden text-xl">🔥 점수 2배!</span>
                         <span id="host-live-timer" class="px-5 py-1 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-200 font-black text-3xl whitespace-nowrap"></span>
                         <button id="btn-host-next" onclick="hostNextMovieQuestion()" class="px-6 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 text-lg font-black shadow-lg transition">
                             다음 문제로 넘기기 →
@@ -1132,6 +1139,7 @@
                     </div>
                     <div id="host-movie-visual" class="rounded-xl overflow-hidden border border-slate-700 bg-black"></div>
                     <p id="host-movie-hint" class="text-sm font-medium text-slate-300 break-keep"></p>
+                    <p id="host-live-hint" class="live-hint hidden"></p>
                     <p id="host-movie-revealed" class="hidden py-2 rounded-xl bg-amber-500/20 border-2 border-amber-400 text-2xl font-black text-amber-300"></p>
                     <div class="flex flex-wrap justify-center gap-2">
                         <button type="button" id="btn-host-reveal" onclick="liveFinish()" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-black">📢 정답 공개 (모두에게)</button>
@@ -1466,6 +1474,31 @@
             try { localStorage.setItem('live-mode', liveMode); } catch (e) {}
             renderQCount(); updateStartButtonText();
         }
+        // 🎲 재미 요소 (끄고 켤 수 있음): x2 = 마지막 문제 점수 2배, combo = 3번 연속부터 보너스, hint = 시간이 지나면 글자 수 → 초성 힌트
+        const COMBO_FROM = 3, COMBO_PTS = 20;
+        let liveFun = (() => { const d = { x2: true, combo: true, hint: true }; try { const o = JSON.parse(localStorage.getItem('live-fun') || '{}'); Object.keys(d).forEach(k => { if (o[k] === false) d[k] = false; }); } catch (e) {} return d; })();
+        function toggleLiveFun(k) {
+            liveFun[k] = !liveFun[k];
+            try { localStorage.setItem('live-fun', JSON.stringify(liveFun)); } catch (e) {}
+            renderQCount();
+        }
+        function choHint(title) { // "세례 요한" → "ㅅㄹ ㅇㅎ", 숫자·영어는 첫 글자만
+            const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'; let shown = false;
+            return [...String(title || '')].map(ch => {
+                const c = ch.charCodeAt(0) - 0xAC00;
+                if (c >= 0 && c < 11172) { shown = true; return CHO[Math.floor(c / 588)]; }
+                if (/[0-9a-z]/i.test(ch)) { if (shown) return '○'; shown = true; return ch; }
+                return ch;
+            }).join('');
+        }
+        function liveHintText(now) { // 지금 보여 줄 힌트 (아직이면 빈 글)
+            const q = activeQuestions[live.idx];
+            if (!liveFun.hint || !isChatCategory(selectedCategory) || !q || !q.title || !live.startAt || live.over) return '';
+            const t = (now - live.startAt) / 1000, verse = selectedCategory === 'verse', L = live.limit;
+            const at1 = verse ? Infinity : L ? L / 3 : 15, at2 = verse ? (L ? L / 2 : 20) : L ? L * 2 / 3 : 30;
+            if (t >= at2) return `${/[가-힣]/.test(q.title) ? '초성은' : '첫 글자는'} ${choHint(q.title)}`;
+            return t >= at1 ? `정답은 ${[...q.title].filter(c => /[0-9a-z가-힣]/i.test(c)).length}글자` : '';
+        }
         const liveTimeKey = cat => liveMode === 'first' ? cat + ':first' : cat;
         const liveTeamOn = () => !!(latestRoomData && latestRoomData.teams && latestRoomData.teams.on);
         function liveTimeFor(cat, diff) {
@@ -1482,7 +1515,7 @@
         function livePoints(ms, limit, base) { return Math.round(base * (1 - (1 - LIVE_MIN) * Math.max(0, Math.min(1, ms / (limit * 1000))))); }
         function liveBegin() { // 새 문제 시작 (찬양은 노래가 나오기 시작할 때부터 시간을 잼)
             const q = activeQuestions[movieCurrentIndex];
-            live = { idx: movieCurrentIndex, shownAt: Date.now(), startAt: q && q.yt ? 0 : Date.now() + 1300, limit: liveTimeFor(selectedCategory, selectedDifficulty), first: isChatCategory(selectedCategory) && liveMode === 'first', hits: {}, picks: {}, over: false, sentAt: Date.now() };
+            live = { idx: movieCurrentIndex, shownAt: Date.now(), startAt: q && q.yt ? 0 : Date.now() + 1300, limit: liveTimeFor(selectedCategory, selectedDifficulty), first: isChatCategory(selectedCategory) && liveMode === 'first', x2: movieCurrentIndex === latestRoomData.liveX2, hint: '', hits: {}, picks: {}, over: false, sentAt: Date.now() };
         }
         function liveWaiting() { // 아직 못 맞힌(답을 안 낸) 연결된 사람
             const done = isChatCategory(selectedCategory) ? live.hits : live.picks;
@@ -1493,18 +1526,21 @@
         }
         function liveWire() {
             if (!live) return null;
-            const o = { idx: live.idx, first: live.first, limit: live.limit, over: live.over, left: live.startAt && live.limit ? Math.max(0, live.startAt + live.limit * 1000 - Date.now()) : -1, hits: {}, picked: Object.keys(live.picks) };
-            Object.entries(live.hits).sort((a, b) => a[1].ms - b[1].ms).forEach(([id, h], i) => { o.hits[id] = [h.pts, i + 1]; });
+            const o = { idx: live.idx, first: live.first, x2: live.x2, hint: live.hint, limit: live.limit, over: live.over, left: live.startAt && live.limit ? Math.max(0, live.startAt + live.limit * 1000 - Date.now()) : -1, hits: {}, picked: Object.keys(live.picks) };
+            Object.entries(live.hits).sort((a, b) => a[1].ms - b[1].ms).forEach(([id, h], i) => { o.hits[id] = [h.pts + h.bonus, i + 1, h.bonus ? h.combo : 0]; });
             if (live.over) o.picks = live.picks;
             return o;
         }
         function liveHit(pId, ms) { // 맞힌 사람 점수 주기
             const p = latestRoomData.players[pId]; if (!p || live.hits[pId]) return 0;
-            const base = (DIFFICULTY_CONFIG[selectedDifficulty] || DIFFICULTY_CONFIG.easy).points;
+            const base = (DIFFICULTY_CONFIG[selectedDifficulty] || DIFFICULTY_CONFIG.easy).points * (live.x2 ? 2 : 1);
             const pts = isChatCategory(selectedCategory) && live.limit && !live.first ? livePoints(ms, live.limit, base) : base;
-            live.hits[pId] = { ms, pts }; p.score = (p.score || 0) + pts; p.progress = live.idx + 1; liveMark(p, live.idx, '1');
+            // 연속 정답 보너스 (선착순에선 잘하는 사람만 더 앞서가므로 없음). 팀 점수에는 안 들어감
+            let combo = 1; for (let i = live.idx - 1; i >= 0 && (p.marks || '')[i] === '1'; i--) combo++;
+            const bonus = liveFun.combo && !live.first && combo >= COMBO_FROM ? COMBO_PTS : 0;
+            live.hits[pId] = { ms, pts, bonus, combo }; p.score = (p.score || 0) + pts + bonus; p.progress = live.idx + 1; liveMark(p, live.idx, '1');
             if (Object.keys(live.hits).length === 1) recordRoundWinner(live.idx, pId, p.name);
-            return pts;
+            return pts + bonus;
         }
         function liveMs() { return live.startAt ? Math.max(0, Date.now() - live.startAt) : 0; }
         // 이 문제를 끝냄: 틀린 사람 표시, 팀 점수 확정
@@ -1536,6 +1572,8 @@
                 if (allDone) { if (!live.doneAt) live.doneAt = now; } else live.doneAt = 0;
                 if ((live.doneAt && now - live.doneAt > 500) || (live.startAt && live.limit && now > live.startAt + live.limit * 1000 + 700)) { liveFinish(); return; }
             }
+            const hint = liveHintText(now);
+            if (hint !== live.hint) { live.hint = hint; if (hint) fxSound('tick'); if (!live.over) { renderHostMoviePanel(); broadcastMovieRoundState(); } }
             if (now - live.sentAt > 5000) broadcastMovieRoundState(); // 놓친 폰이 있어도 곧 따라오게
             if (!el) return;
             const left = live.startAt && live.limit ? Math.max(0, Math.min(live.limit, Math.ceil((live.startAt + live.limit * 1000 - now) / 1000))) : -1;
@@ -1555,9 +1593,10 @@
                 // 내 답이 진행자에게 안 갔으면 다시 보냄
                 if (livePick && !w.over && !w.picked.includes(playerId) && Date.now() - livePick.at > 1500) sendLivePick();
                 if (w.over && q && w.picks) { const v = w.picks[playerId]; playerAnswers[w.idx] = { choice: v === undefined ? null : v, isCorrect: v === q.isBible }; }
-                if (w.over && liveP.flash !== w.idx && livePhoneSet.done !== liveKey(w.idx)) { livePhoneSet.done = liveKey(w.idx); if (w.picked.includes(playerId)) fxFlash(!!mine, mine ? `+${mine[0]}점` : ''); }
-            } else if (mine && livePhoneSet.done !== liveKey(w.idx)) { livePhoneSet.done = liveKey(w.idx); fxFlash(true, `+${mine[0]}점`); }
+                if (w.over && liveP.flash !== w.idx && livePhoneSet.done !== liveKey(w.idx)) { livePhoneSet.done = liveKey(w.idx); if (w.picked.includes(playerId)) fxFlash(!!mine, mine ? livePlus(mine) : ''); }
+            } else if (mine && livePhoneSet.done !== liveKey(w.idx)) { livePhoneSet.done = liveKey(w.idx); fxFlash(true, livePlus(mine)); }
         }
+        const livePlus = h => `+${h[0]}점${h[2] ? ` 🔥${h[2]}연속` : ''}`;
         function liveKey(i) { return (latestRoomData && latestRoomData.gid || '') + ':' + i; }
         function sendLivePick() {
             if (!livePick || !hostConn || !hostConn.open) return false;
@@ -2642,7 +2681,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-48-modes';
+        const QUIZ_VER = '2026-12-mqtt-49-fun';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -3213,13 +3252,19 @@
             const inp = document.getElementById('qcount-input'); inp.value = n; inp.max = max;
             document.getElementById('qcount-max').textContent = `(1~${max}문제)`;
             const tr = document.getElementById('live-time-row'), chatCat = isChatCategory(selectedCategory);
-            tr.classList.toggle('hidden', !chatCat);
+            tr.classList.toggle('hidden', !isLiveCategory(selectedCategory)); tr.innerHTML = '';
+            const first = chatCat && liveMode === 'first', btn = (on, fn, txt) => `<button type="button" class="dopt ${on ? 'on' : ''}" onclick="${fn}">${txt}</button>`;
             if (chatCat) {
-                const t = liveTimeFor(selectedCategory), first = liveMode === 'first', btn = (on, fn, txt) => `<button type="button" class="dopt ${on ? 'on' : ''}" onclick="${fn}">${txt}</button>`;
+                const t = liveTimeFor(selectedCategory);
                 tr.innerHTML = `<div class="w-full flex flex-wrap items-center justify-between gap-2"><span class="text-sm font-black text-amber-400">🏅 점수 방식 <span class="text-xs font-medium text-slate-400">${first ? '먼저 맞힌 사람만 100점, 바로 끝' : '여러 명이 맞히고, 빠를수록 높은 점수'}</span></span>
                     <div class="flex gap-1">${btn(!first, "setLiveMode('time')", '⏱ 시간 점수')}${btn(first, "setLiveMode('first')", '🏃 선착순')}</div></div>
                     <div class="w-full flex flex-wrap items-center justify-between gap-2"><span class="text-sm font-black text-amber-400">⏱ 문제당 시간</span>
                     <div class="flex flex-wrap gap-1">${(first ? [0] : []).concat(LIVE_TIME_CHOICES).map(v => btn(v === t, `setLiveTime(${v})`, v ? v + '초' : '제한 없음')).join('')}</div></div>`;
+            }
+            if (isLiveCategory(selectedCategory)) {
+                const fun = (k, txt) => btn(liveFun[k], `toggleLiveFun('${k}')`, `${liveFun[k] ? '✓ ' : ''}${txt}`);
+                tr.innerHTML += `<div id="live-fun-row" class="w-full flex flex-wrap items-center justify-between gap-2"><span class="text-sm font-black text-amber-400">🎲 재미 <span class="text-xs font-medium text-slate-400">누르면 켜고 꺼요</span></span>
+                    <div class="flex flex-wrap gap-1">${fun('x2', '마지막 2배')}${first ? '' : fun('combo', '🔥 3연속 보너스')}${chatCat ? fun('hint', '💡 힌트') : ''}</div></div>`;
             }
             document.getElementById('qcount-quick').innerHTML = [5, 10, 15, 20, 25, 30, 50, 100].filter(v => v <= max)
                 .map(v => `<button type="button" class="dopt ${v === n ? 'on' : ''}" onclick="setQCount(${v})">${v}</button>`).join('');
@@ -4271,7 +4316,7 @@
                 });
             });
             mixPool().forEach(q => add('m' + (q.text || '') + (q.title || '')));
-            add('live1'); // 다 같이 한 문제씩 푸는 방식이 없는 화면, // 미니게임이 없는 예전 화면은 새로고침하고 들어오게
+            add('live2'); // 다 같이 한 문제씩 푸는 방식이 없는 화면, // 미니게임이 없는 예전 화면은 새로고침하고 들어오게
             quizDataSigCache = 'd' + h.toString(36) + '-' + mixPool().length;
             return quizDataSigCache;
         }
@@ -4925,6 +4970,7 @@
             document.getElementById('host-live-diff-badge').textContent = diffLabelFor(selectedCategory, selectedDifficulty);
 
             live = null; latestRoomData.teamLive = []; latestRoomData.liveFirst = isChatCategory(selectedCategory) && liveMode === 'first';
+            latestRoomData.liveX2 = isLiveCategory(selectedCategory) && liveFun.x2 && activeQuestions.length >= 3 ? activeQuestions.length - 1 : -1;
             if (isLiveCategory(selectedCategory)) {
                 movieCurrentIndex = 0;
                 movieAnswerRevealedIndex = -1;
@@ -5004,6 +5050,8 @@
             document.getElementById('host-movie-visual').classList.toggle('live-ox', ox);
             syncPraiseForQuestion(q);
             document.getElementById('host-movie-hint').textContent = ox ? '' : q.text;
+            const lh = document.getElementById('host-live-hint'); lh.classList.toggle('hidden', !live || !live.hint || revealed); document.body.classList.toggle('live-hinting', !!(live && live.hint && !revealed)); lh.textContent = live && live.hint ? `💡 ${live.hint}` : '';
+            document.getElementById('host-live-x2').classList.toggle('hidden', !(live && live.x2));
             document.getElementById('host-chat-title').textContent = ox ? '🙋 답 낸 사람' : live && live.first ? (liveTeamOn() ? '🏃 먼저 과반수가 맞힌 팀이 점수!' : '🏃 선착순! 먼저 맞히면 점수') : '⏱ 빨리 맞힐수록 높은 점수!';
             const ansEl = document.getElementById('host-movie-answer');
             if (ansEl) {
@@ -5031,13 +5079,13 @@
 
             const nameOf = id => escapeHtml((latestRoomData.players[id] || {}).name || '');
             if (ox) {
-                logEl.innerHTML = nPick ? `<div class="flex flex-wrap gap-1.5">${Object.entries(L.picks).map(([id, v]) => `<span class="px-2.5 py-1 rounded-lg font-black ${!L.over ? 'bg-slate-800 text-slate-100' : v === q.isBible ? 'bg-emerald-500/25 text-emerald-200' : 'bg-rose-500/20 text-rose-300'}">${!L.over ? '✅' : v === q.isBible ? '⭕' : '❌'} ${nameOf(id)}</span>`).join('')}</div>`
+                logEl.innerHTML = nPick ? `<div class="flex flex-wrap gap-1.5">${Object.entries(L.picks).map(([id, v]) => `<span class="px-2.5 py-1 rounded-lg font-black ${!L.over ? 'bg-slate-800 text-slate-100' : v === q.isBible ? 'bg-emerald-500/25 text-emerald-200' : 'bg-rose-500/20 text-rose-300'}">${!L.over ? '✅' : v === q.isBible ? '⭕' : '❌'} ${nameOf(id)}${L.over && L.hits[id] && L.hits[id].bonus ? ` 🔥${L.hits[id].combo}` : ''}</span>`).join('')}</div>`
                     : '<p class="text-sm text-slate-400 text-center py-4">폰에서 O 또는 X를 누르세요!<br>모두 누르면 정답이 나와요</p>';
                 return;
             }
             // 맞힌 사람은 빠른 순서대로 위에, 그 아래 채팅 (정답 글자는 끝날 때까지 안 보여 줌)
             const hits = Object.entries(L.hits).sort((a, b) => a[1].ms - b[1].ms);
-            const top = hits.map(([id, h], i) => `<div class="live-hit"><i>${['🥇', '🥈', '🥉'][i] || (i + 1) + '등'}</i><span>${nameOf(id)}</span><em>${(h.ms / 1000).toFixed(1)}초</em><b>+${h.pts}</b></div>`).join('');
+            const top = hits.map(([id, h], i) => `<div class="live-hit"><i>${['🥇', '🥈', '🥉'][i] || (i + 1) + '등'}</i><span>${nameOf(id)}</span><em>${(h.ms / 1000).toFixed(1)}초</em><b>${h.bonus ? `🔥${h.combo} ` : ''}+${h.pts + h.bonus}</b></div>`).join('');
             const talk = movieChatMessages.filter(m => !m.isCorrect).map(m => `
                     <div class="px-2.5 py-1 rounded-lg bg-slate-900 text-slate-300"><span class="font-bold text-amber-400">${escapeHtml(m.name)}:</span> ${escapeHtml(m.text)}</div>`).reverse().join('');
             logEl.innerHTML = top + talk || `<p class="text-sm text-slate-400 text-center py-4">폰에서 답을 적어 보내세요!<br>${L.first ? '먼저 맞히면 바로 끝나요' : '여러 명이 맞힐 수 있어요'}</p>`;
@@ -5583,6 +5631,9 @@
             if (!q) return;
 
             document.getElementById('player-quiz-progress').textContent = `문제 ${idx + 1} / ${total}`;
+            const lp = currentRole === 'player' && isLiveCategory(selectedCategory) && liveP && liveP.idx === idx ? liveP : null, ph = document.getElementById('player-live-hint');
+            document.getElementById('player-live-x2').classList.toggle('hidden', !(lp && lp.x2));
+            ph.classList.toggle('hidden', !(lp && lp.hint && !lp.over)); document.getElementById('player-question-prompt').classList.toggle('hidden', !!(lp && lp.hint && !lp.over)); if (lp && lp.hint) ph.textContent = `💡 ${lp.hint}`;
             document.getElementById('player-quiz-cat-badge').textContent = catConfig.shortLabel;
             document.getElementById('player-quiz-diff-badge').textContent = diffLabelFor(selectedCategory, selectedDifficulty);
             document.getElementById('player-progress-bar').style.width = `${Math.round(((idx + 1) / total) * 100)}%`;
@@ -5634,14 +5685,14 @@
                 const lv = currentRole === 'player' ? liveP : null, mine = lv && lv.hits[playerId], over = movieAnswerRevealedIndex === idx || (currentRole === 'solo' && !!movieRoundWinner);
                 const winText = document.getElementById('movie-round-winner-text'), ansText = document.getElementById('movie-round-answer-text');
                 if (over) {
-                    const head = currentRole === 'solo' ? '🎉 정답!' : mine ? `🎉 맞혔어요! +${mine[0]}점 (${mine[1]}번째)` : lv && lv.first && movieRoundWinner && !liveTeamOn() ? `🏃 ${movieRoundWinner.name}님이 먼저 맞혔어요!` : '📢 정답 공개!';
+                    const head = currentRole === 'solo' ? '🎉 정답!' : mine ? `🎉 맞혔어요! ${livePlus(mine)} (${mine[1]}번째)` : lv && lv.first && movieRoundWinner && !liveTeamOn() ? `🏃 ${movieRoundWinner.name}님이 먼저 맞혔어요!` : '📢 정답 공개!';
                     winnerBanner.classList.remove('hidden');
                     winText.textContent = head;
                     ansText.textContent = `정답: ${answerLabel(q)}`;
                     showAnswerOverlay(q, idx, head);
                 } else {
                     winnerBanner.classList.toggle('hidden', !mine);
-                    if (mine) { winText.textContent = `🎉 정답! +${mine[0]}점 (${mine[1]}번째)`; ansText.textContent = '다른 친구들을 기다려요…'; }
+                    if (mine) { winText.textContent = `🎉 정답! ${livePlus(mine)} (${mine[1]}번째)`; ansText.textContent = '다른 친구들을 기다려요…'; }
                     hideAnswerOverlay();
                     answerOverlayShownIdx = -1;
                 }
@@ -5729,7 +5780,7 @@
             st.textContent = over ? '다음 문제를 기다려요…' : `답을 냈어요! 모두 내면 정답이 나와요 (${w ? w.picked.length : 1} / ${all}명)`;
             if (over) {
                 const ok = picked !== null && picked === q.isBible;
-                showAnswerOverlay({ title: '', ox: q.isBible ? 'O' : 'X', why: `${q.reference || ''} · ${q.explanation || ''}` }, idx, picked === null ? (sent ? '📢 정답 공개!' : '⏰ 답을 못 냈어요') : ok ? '⭕ 맞혔어요!' : '❌ 아쉬워요!');
+                showAnswerOverlay({ title: '', ox: q.isBible ? 'O' : 'X', why: `${q.reference || ''} · ${q.explanation || ''}` }, idx, picked === null ? (sent ? '📢 정답 공개!' : '⏰ 답을 못 냈어요') : ok ? `⭕ 맞혔어요!${w && w.hits[playerId] ? ' ' + livePlus(w.hits[playerId]) : ''}` : '❌ 아쉬워요!');
             } else { hideAnswerOverlay(); answerOverlayShownIdx = -1; }
             livePhoneTick();
         }
@@ -6106,10 +6157,10 @@
 
         // 3. 문제 전환 + 8. 내 순위 + 테마 맞추기 + 휴대폰 채팅 정답 화면: 짧은 주기로 살펴봄
         let introShown = -1, introKey = '', flashedWin = '', lastScoresSent = '', scoresAt = 0;
-        function showIntro(n, total) {
-            const old = $('fx-intro'); if (old) old.remove();
+        function showIntro(n, total, x2) {
+            ['fx-intro', 'fx-celebrate'].forEach(id => { const old = $(id); if (old) old.remove(); }); // 앞 문제 축하 화면이 남아 있으면 치움
             const el = document.createElement('div'); el.id = 'fx-intro';
-            el.innerHTML = `<span>문제 ${n} / ${total}</span>`;
+            el.innerHTML = x2 ? '<span class="x2">🔥 마지막 역전 문제!<br><b>점수 2배</b></span>' : `<span>문제 ${n} / ${total}</span>`;
             document.body.appendChild(el); fxSound('tick');
             setTimeout(() => el.remove(), 1300);
         }
@@ -6121,7 +6172,7 @@
                 if (key !== introKey) { introKey = key; introShown = -1; }
                 if (isLiveCategory(selectedCategory) && movieCurrentIndex !== introShown && !$('view-host-scoreboard').classList.contains('hidden')) {
                     introShown = movieCurrentIndex;
-                    showIntro(movieCurrentIndex + 1, activeQuestions.length);
+                    showIntro(movieCurrentIndex + 1, activeQuestions.length, movieCurrentIndex === rd.liveX2);
                 }
                 // 각자 푸는 퀴즈: 참가자들에게 점수만 가볍게 보내기 (내 순위 표시용, 2초에 한 번)
                 if (!isLiveCategory(rd.category) && rd.category !== 'reaction' && rd.category !== 'mini' && Date.now() - scoresAt > 2000) {
@@ -6920,10 +6971,10 @@
                     const need = ms.filter(p => !(p.connected === false && !p.isBot && !/[01]/.test((p.marks || '')[i] || '')));
                     if (!need.length) continue;
                     const yes = need.filter(p => (p.marks || '')[i] === '1').length, no = need.filter(p => (p.marks || '')[i] === '0').length;
-                    if (yes >= major(need.length)) { all++; done++; }
+                    if (yes >= major(need.length)) { all++; done++; score += TEAM_PTS * (isLiveCategory(rd.category) && i === rd.liveX2 ? 2 : 1); }
                     else if (need.length - no < major(need.length)) done++;
                 }
-                return { ti, score: all * TEAM_PTS, all, done, total, members: ms.length };
+                return { ti, score, all, done, total, members: ms.length };
             });
         }
         function teamPush() {
