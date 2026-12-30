@@ -1,5 +1,6 @@
 // ===== 🔔 골든벨: 틀리면 탈락, 끝까지 남은 사람이 우승. 중간에 패자부활전 =====
 // 문제는 "내 문제" 모양({mine:1, kind:'ox'|'mc'|'text', ...})으로 바꿔서 같은 화면을 씀.
+// 팀전이면(bell.team) 끝까지 한 명이라도 남은 팀이 우승. 규칙은 개인전과 같고 끝나는 때만 다름
 // 상태는 latestRoomData.bell = { alive:[id], at:{id: 탈락한 문제 번호}, late:{id:1}, miss:{id:1}, mode:'play'|'revive', start, res, win }
 (function () {
     const $ = id => document.getElementById(id), esc = t => escapeHtml(t), on = () => selectedCategory === 'bell';
@@ -34,15 +35,20 @@
         const show = currentRole === 'host' && on(); el.classList.toggle('hidden', !show); if (!show) return;
         el.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><span class="text-sm font-black text-amber-400">2. 어떤 문제로 할까요? <span class="text-xs font-medium text-slate-400">여러 개를 섞어도 돼요</span></span>
             <span class="flex flex-wrap gap-1.5">${Object.entries(SRC).map(([k, t]) => `<button type="button" class="dopt text-sm ${src[k] ? 'on' : ''}" onclick="bellSrc('${k}')">${src[k] ? '✓ ' : ''}${t} (${pool(k).length})</button>`).join('')}</span></div>
-            <p class="text-xs font-bold text-slate-300 break-keep">🔔 틀리거나 시간 안에 못 내면 탈락! 모두 틀리면 아무도 탈락하지 않아요. 정답이 나온 뒤 <b class="text-violet-300">💫 패자부활전</b>을 누르면 탈락한 친구들이 다시 들어올 수 있어요.</p>`;
+            <p class="text-xs font-bold text-slate-300 break-keep">🔔 틀리면 탈락! 모두 틀리면 모두 생존. 정답이 나온 뒤 <b class="text-violet-300">💫 패자부활전</b>을 누르면 탈락한 친구들이 다시 도전해요. 👥 팀전은 <b class="text-amber-300">끝까지 남은 팀</b>이 우승!</p>`;
     };
 
     // ---------- 진행자: 규칙 ----------
     const has = id => !!(latestRoomData.players || {})[id];
     const outs = b => Object.keys(latestRoomData.players || {}).filter(id => !b.alive.includes(id));
+    // 팀전
+    const teamOf = id => latestRoomData.teams && latestRoomData.teams.map ? latestRoomData.teams.map[id] : undefined;
+    const teamIds = (b, t) => b.alive.filter(id => has(id) && teamOf(id) === t);
+    const usedTeams = ids => [...new Set(ids.map(teamOf).filter(t => t !== undefined))].sort();
+    const TN = t => `${teamInfo.T[t].e} ${teamInfo.T[t].n}`;
     window.bellStart = function () {
         delete latestRoomData.bell; if (!on()) return;
-        const ids = Object.keys(latestRoomData.players); latestRoomData.bell = { alive: ids, at: {}, late: {}, miss: {}, mode: 'play', start: ids.length, res: null, win: false };
+        const ids = Object.keys(latestRoomData.players); latestRoomData.bell = { alive: ids, at: {}, late: {}, miss: {}, mode: 'play', team: teamInfo.on(latestRoomData) && usedTeams(ids).length > 1, start: ids.length, res: null, win: false };
     };
     // 이번 문제에서 꼭 답해야 하는 사람 (평소엔 살아 있는 사람, 패자부활전엔 탈락한 사람)
     window.bellMust = id => { const b = B(); return !b || b.alive.includes(id) === (b.mode === 'play'); };
@@ -60,6 +66,7 @@
         const b = B(); if (!b) return; const P = latestRoomData.players, hit = id => !!L.hits[id];
         b.alive = b.alive.filter(has);
         window.sbNow = true; // 점수판도 바로
+        const before = b.team ? usedTeams(b.alive) : [];
         const res = { idx: L.idx, mode: b.mode, out: [], back: [], safe: [], all: false };
         if (b.mode === 'revive') {
             res.back = outs(b).filter(hit); res.back.forEach(id => { b.alive.push(id); delete b.at[id]; delete b.late[id]; delete b.miss[id]; });
@@ -71,7 +78,8 @@
             b.alive.forEach(id => { if (hit(id)) delete b.miss[id]; });
             b.alive = b.alive.filter(id => !res.out.includes(id)); res.out.forEach(id => { b.at[id] = L.idx; delete b.miss[id]; });
         }
-        b.res = res; b.win = b.mode === 'play' && b.alive.length === 1 && b.start > 1;
+        if (b.team) { const now = usedTeams(b.alive); res.gone = before.filter(t => !now.includes(t)); res.again = now.filter(t => !before.includes(t)); }
+        b.res = res; b.win = b.mode === 'play' && (b.team ? usedTeams(b.alive).length === 1 : b.alive.length === 1 && b.start > 1);
         Object.entries(P).forEach(([id, p]) => { p.score = 100 * (b.alive.includes(id) ? L.idx + 1 : b.at[id] || 0); }); // 한 문제 버틸 때마다 100점
     };
     const origKick = window.kickPlayer;
@@ -80,15 +88,21 @@
     window.bellCelebrate = function () {
         const b = B(), r = b && b.res; if (!r) return;
         if (b.win) { showWin(); return; }
-        const [t, s] = r.mode === 'revive' ? (r.back.length ? [`${r.back.length}명 부활!`, names(r.back, 5)] : ['아무도 못 살아났어요', '다음 기회에!'])
+        const [t0, s0] = r.mode === 'revive' ? (r.back.length ? [`${r.back.length}명 부활!`, names(r.back, 5)] : ['아무도 못 살아났어요', '다음 기회에!'])
             : r.all ? ['모두 생존!', '다 같이 틀려서 아무도 탈락하지 않아요'] : r.out.length ? [`${b.alive.length}명 생존!`, `탈락: ${names(r.out, 5)}`] : ['전원 생존!', '한 명도 탈락하지 않았어요'];
+        let t = t0, s = s0;
+        if (b.team) { // 어느 팀이 모두 떨어졌거나 다시 살아났으면 크게, 아래에는 팀마다 남은 사람 수
+            const cnt = usedTeams(Object.keys(latestRoomData.players)).map(x => `${teamInfo.T[x].e} ${teamIds(b, x).length}명`).join('  ');
+            if (r.gone.length) t = `${r.gone.map(x => teamInfo.T[x].n).join(', ')} 모두 탈락!`; else if (r.again.length) t = `${r.again.map(x => teamInfo.T[x].n).join(', ')} 부활!`;
+            s = `${cnt}${r.out.length || r.back.length ? '\n' + s0 : ''}`;
+        }
         const old = $('bell-pop'); if (old) old.remove();
         const el = document.createElement('div'); el.id = 'bell-pop'; el.className = r.mode === 'revive' ? 'rv' : r.out.length ? 'cut' : ''; el.innerHTML = `<b>${r.mode === 'revive' ? '💫' : r.out.length ? '🔔' : '😮'} ${esc(t)}</b><p>${esc(s)}</p>`;
         document.body.appendChild(el); fxSound(r.mode === 'revive' && !r.back.length || r.out.length ? 'no' : 'ok'); setTimeout(() => el.remove(), 3200);
     };
     function showWin() {
         const b = B(); if (!b || $('bell-win')) return;
-        const el = document.createElement('div'); el.id = 'bell-win'; el.innerHTML = `<div><i>🔔</i><p>골든벨을 울렸어요!</p><h2>${esc(names(b.alive, 6))}</h2><small>화면을 누르면 닫혀요</small></div>`;
+        const el = document.createElement('div'); el.id = 'bell-win'; el.innerHTML = `<div><i>🔔</i><p>골든벨을 울렸어요!</p><h2>${b.team ? esc(TN(usedTeams(b.alive)[0])) : esc(names(b.alive, 6))}</h2>${b.team ? `<p>끝까지 남은 사람: ${esc(names(b.alive, 8))}</p>` : ''}<small>화면을 누르면 닫혀요</small></div>`;
         el.onclick = () => el.remove(); document.body.appendChild(el); fxSound('win'); setTimeout(() => el.remove(), 9000);
         [0, 700, 1500].forEach(d => setTimeout(() => { if (typeof confetti === 'function') confetti({ particleCount: 140, spread: 100, origin: { y: .6 }, zIndex: 9999 }); }, d));
     }
@@ -145,8 +159,13 @@
         const b = B(); if (!(b && currentRole === 'host' && latestRoomData.status === 'playing')) return origSB.apply(this, arguments);
         const P = latestRoomData.players, r = b.res || { out: [], back: [], safe: [] }, a = b.alive.filter(has), o = outs(b).sort((x, y) => (b.at[y] || 0) - (b.at[x] || 0));
         const chip = (id, c) => `<span data-pid="${esc(id)}" class="${c} ${P[id].connected === false ? 'off' : ''} ${r.out.includes(id) ? 'now' : r.back.includes(id) ? 'up' : ''}">${r.back.includes(id) ? '💫 ' : ''}${esc(P[id].name)}${r.safe.includes(id) ? ' 📶' : ''}<button type="button" onclick="kickPlayer('${esc(id)}')" aria-label="내보내기">✕</button></span>`;
-        $('btn-team-eye').classList.add('hidden');
+        const tm = teamInfo.on(latestRoomData), eye = $('btn-team-eye'); eye.classList.toggle('hidden', !tm); eye.textContent = teamInfo.hidden() ? '👁 점수 보이기' : '🙈 점수 숨기기'; if (tm) teamInfo.push();
         $('host-finished-summary').innerHTML = `🔔 생존 <span class="text-amber-300 font-black">${a.length}</span> / ${Object.keys(P).length}명`;
+        if (tm) { // 팀마다 한 칸: 남은 사람(밝게) → 탈락한 사람(흐리게)
+            const all = Object.keys(P), ts = usedTeams(all), sum = i => ((latestRoomData.teamScores || [])[i] || 0) + teamInfo.base(latestRoomData, i);
+            $('host-live-scoreboard-list').innerHTML = `<div class="bell-board bell-teams ${all.length > 16 ? 'many' : ''}" style="--n:${ts.length}">${ts.map(t => { const A = a.filter(id => teamOf(id) === t), O = o.filter(id => teamOf(id) === t), big = all.length > 16, V = big ? O.filter(id => r.out.includes(id)) : O, rest = O.length - V.length; return `<section class="${A.length ? '' : 'gone'}" style="--tc:${teamInfo.T[t].c}"><h4><span>${TN(t)}</span><em>${A.length ? `${A.length}명 생존` : '모두 탈락'}</em><b>${latestRoomData.teamHide ? '???' : sum(t).toLocaleString() + '점'}</b></h4><div>${A.map(id => chip(id, 'a')).join('')}${V.map(id => chip(id, 'o')).join('')}${rest ? `<span class="o">💤 ${V.length ? '그 전에 ' : ''}${rest}명 탈락</span>` : ''}</div></section>`; }).join('')}</div>`;
+            return;
+        }
         $('host-live-scoreboard-list').innerHTML = `<div class="bell-board ${a.length + o.length > 16 ? 'many' : ''}"><div class="lv"><b>🔔 생존 <em>${a.length}</em>명</b><div>${a.map(id => chip(id, 'a')).join('')}</div></div>${o.length ? `<div class="ot"><b>💤 탈락 ${o.length}명</b><div>${o.map(id => chip(id, 'o')).join('')}</div></div>` : ''}</div>`;
     };
 
@@ -157,7 +176,8 @@
         s.classList.toggle('hidden', !b); document.body.classList.toggle('bell-phone', !!b); if (!b) return r;
         const alive = b.alive.includes(playerId), rv = b.mode === 'revive', rest = window.bellRest(playerId), over = movieAnswerRevealedIndex === movieCurrentIndex, res = b.res, w = liveP && liveP.idx === movieCurrentIndex ? liveP : null, n = b.alive.length;
         const [c, t] = !over && rest ? ['rest', `😌 이번엔 쉬어요! 친구들의 패자부활전이에요`] : !over && rv ? ['rv', '💫 패자부활전! 맞히면 다시 살아나요'] : alive ? ['live', `🔔 생존! 남은 사람 ${n}명`] : b.late[playerId] ? ['dead', '👀 연습으로 풀어요 · 패자부활전 때 들어와요'] : ['dead', `💤 탈락 · 연습으로 풀며 부활전을 기다려요 (남은 사람 ${n}명)`];
-        s.className = 'bell-' + c; s.textContent = t;
+        const my = b.team ? teamOf(playerId) : undefined, mates = my === undefined ? 0 : teamIds(b, my).length;
+        s.className = 'bell-' + c; s.textContent = my === undefined || (!over && rv) ? t : alive ? `🔔 생존! 우리 팀 ${mates}명 · 모두 ${n}명 남음` : mates ? `💤 탈락 · 우리 팀 ${mates}명이 버티고 있어요. 응원해요!` : '💤 우리 팀 모두 탈락 · 부활전을 기다려요!';
         if (!over && rest) {
             [...document.querySelectorAll('#king-mc-controls [data-n]'), $('ox-btn-o'), $('ox-btn-x')].forEach(x => { x.disabled = true; x.classList.add('live-dim'); });
             const i = $('input-movie-chat'); i.disabled = true; i.placeholder = '이번 문제는 쉬어요';
@@ -168,7 +188,7 @@
         }
         if (over && res && res.idx === movieCurrentIndex) {
             const hit = !!(w && w.hits[playerId]);
-            $('answer-overlay-head').textContent = b.win && alive ? '🔔 골든벨 우승! 🎉' : res.back.includes(playerId) ? '💫 부활했어요!' : res.out.includes(playerId) ? '💤 아쉽게 탈락… 부활전을 기다려요!' : res.safe.includes(playerId) ? '📶 연결이 끊겨서 이번 한 번은 봐줄게요!'
+            $('answer-overlay-head').textContent = b.win && (b.team ? mates > 0 : alive) ? (b.team ? '🔔 우리 팀 우승! 🎉' : '🔔 골든벨 우승! 🎉') : res.back.includes(playerId) ? '💫 부활했어요!' : res.out.includes(playerId) ? '💤 아쉽게 탈락… 부활전을 기다려요!' : res.safe.includes(playerId) ? '📶 연결이 끊겨서 이번 한 번은 봐줄게요!'
                 : rv ? (alive ? '📢 정답 공개!' : '아쉬워요! 다음 부활전을 기다려요') : alive ? (res.all ? '😮 모두 틀려서 모두 생존!' : `⭕ 생존! 남은 사람 ${n}명`) : hit ? '⭕ 맞혔어요! (연습)' : '📢 정답 공개!';
         }
         return r;
@@ -182,6 +202,13 @@
             const w = rd.bell.alive.filter(id => rd.players[id]), me = currentRole === 'player' && w.includes(playerId), nq = (rd.questions || []).length;
             $('results-title').textContent = !nq || !w.length ? '🔔 골든벨 결과' : w.length === 1 ? `🔔 골든벨 우승: ${rd.players[w[0]].name}! 🎉` : w.length <= 4 ? `🔔 끝까지 생존: ${w.map(id => rd.players[id].name).join(', ')}! 🎉` : `🔔 ${w.length}명이 끝까지 살아남았어요! 🎉`;
             $('results-subtitle').textContent = `${me ? '축하해요! 끝까지 살아남았어요 · ' : ''}${nq}문제 진행 · 한 문제 버틸 때마다 100점`;
+            if (rd.bell.team && teamInfo.on(rd)) {
+                const sc = {}; Object.keys(rd.players).forEach(id => { const t = rd.teams.map[id]; if (t !== undefined) sc[t] = Math.max(sc[t] || 0, rd.players[id].score || 0); }); // 이번 판에서 가장 오래 버틴 팀, 같으면 남은 사람이 많은 팀
+                Object.keys(sc).forEach(t => { if (sc[t]) sc[t] += 10 * w.filter(id => rd.teams.map[id] === +t).length; });
+                const top = Math.max(0, ...Object.values(sc)), win = Object.keys(sc).filter(t => top && sc[t] === top), mine = currentRole === 'player' && win.includes(String(rd.teams.map[playerId]));
+                $('results-title').textContent = !win.length ? '🔔 골든벨 결과' : `🔔 골든벨 ${win.length > 1 ? '공동 ' : ''}우승: ${win.map(TN).join(', ')}! 🎉`;
+                $('results-subtitle').textContent = `${mine ? '축하해요! 우리 팀이 이겼어요 · ' : ''}${nq}문제 진행 · 팀이 한 문제 버틸 때마다 100점, 남은 사람 1명에 10점${(rd.teamBase || []).some(v => v > 0) ? ' · 앞 게임 점수에 이어서' : ''}`;
+            }
         }
         return r;
     };
@@ -196,6 +223,8 @@
         .bell-board > div > div { flex: 1; display: flex; flex-wrap: wrap; gap: .4rem; } .bell-board span { display: inline-flex; align-items: center; gap: .3rem; padding: .3rem .8rem; border-radius: 9999px; font-weight: 900; font-size: 1.15rem; white-space: nowrap; } .bell-board .a { background: rgba(245,158,11,.22); border: 2px solid #fbbf24; color: #fff; } .bell-board .o { background: #1e293b; border: 2px solid #475569; color: #94a3b8; font-size: .95rem; } .bell-board .off { opacity: .5; } .bell-board .now { background: #9f1239; border-color: #fb7185; color: #fff; animation: mgPop .4s both; } .bell-board .up { background: #6d28d9; border-color: #c4b5fd; animation: mgPop .4s both; }
         #host-live-scoreboard-list > .bell-board { border: 0; padding: 0; background: none; } .bell-board.many { gap: .35rem; } .bell-board.many > div > div { gap: .25rem; } .bell-board.many .a { font-size: .95rem; padding: .1rem .55rem; } .bell-board.many .o { font-size: .75rem; padding: .05rem .4rem; border-width: 1px; } .bell-in { text-align: center; } .bell-in b { font-size: .45em; color: #ddd6fe; }
         .bell-board button { opacity: .35; font-size: .75em; padding: 0 .2rem; } .bell-board button:hover { opacity: 1; }
+        .bell-board.bell-teams { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: .6rem; } .bell-teams section { border: 3px solid var(--tc); border-radius: 1rem; background: rgba(15,23,42,.9); padding: .4rem .7rem .5rem; min-width: 0; } .bell-teams section.gone { opacity: .55; } .bell-teams h4 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .6rem; font-weight: 900; font-size: 1.2rem; color: #fff; margin-bottom: .3rem; white-space: nowrap; } .bell-teams h4 span { all: unset; color: var(--tc); } .bell-teams h4 em { flex: 1; font-size: 1rem; color: #fde68a; } .bell-teams h4 b { color: #fbbf24; font-size: 1.35rem; } .bell-teams section > div { display: flex; flex-wrap: wrap; gap: .3rem; } .bell-teams .a { border-color: var(--tc); font-size: 1rem; padding: .15rem .65rem; } .bell-teams .o { font-size: .85rem; padding: .1rem .5rem; } @media (max-width: 1023px) { .bell-board.bell-teams { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        #bell-pop p { white-space: pre-line; } #bell-win h2 + p { font-size: 1.5rem; margin: .6rem; }
         #btn-bell-revive { background: #7c3aed; color: #fff; } body.bell-revive #host-movie-live-panel { border-color: #a78bfa; box-shadow: 0 0 0 3px #7c3aed; }
         #bell-pop { position: fixed; left: 50%; top: 42%; z-index: 55; transform: translate(-50%,-50%); padding: 1.6rem 3rem; border-radius: 2rem; background: #0f172a; border: 5px solid #fbbf24; text-align: center; color: #fff; font-weight: 900; pointer-events: none; box-shadow: 0 20px 80px #000; animation: bellPop 3.2s both; max-width: 86vw; } #bell-pop b { font-size: clamp(2.2rem, 5vw, 5rem); color: #fde68a; white-space: nowrap; } #bell-pop p { font-size: clamp(1.2rem, 2.2vw, 2.2rem); word-break: keep-all; } #bell-pop.cut { border-color: #fb7185; } #bell-pop.rv { border-color: #a78bfa; } #bell-pop.rv b { color: #ddd6fe; }
         @keyframes bellPop { 0% { opacity: 0; } 8% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }

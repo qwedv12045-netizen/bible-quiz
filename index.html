@@ -2719,7 +2719,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2026-12-mqtt-52-bell';
+        const QUIZ_VER = '2026-12-mqtt-53-bellteam';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -4512,7 +4512,7 @@
                 });
             });
             mixPool().forEach(q => add('m' + (q.text || '') + (q.title || '')));
-            add('live5'); // 다 같이 한 문제씩 푸는 방식이 없는 화면, // 미니게임이 없는 예전 화면은 새로고침하고 들어오게
+            add('live6'); // 다 같이 한 문제씩 푸는 방식이 없는 화면, // 미니게임이 없는 예전 화면은 새로고침하고 들어오게
             quizDataSigCache = 'd' + h.toString(36) + '-' + mixPool().length;
             return quizDataSigCache;
         }
@@ -4681,6 +4681,7 @@
                         finished: false,
                         connected: true
                     };
+                    if (latestRoomData.status === 'playing') teamInfo.late(); // 도중에 온 사람도 팀에 넣기
                     bellJoin(pId);
                 }
 
@@ -7059,7 +7060,7 @@
             { n: '빨강팀', e: '🔴', c: '#ef4444' }, { n: '파랑팀', e: '🔵', c: '#3b82f6' },
             { n: '초록팀', e: '🟢', c: '#22c55e' }, { n: '노랑팀', e: '🟡', c: '#eab308' }];
         const liveTeamCat = c => isChatCategory(c) || c === 'mine'; // 문제마다 과반수가 맞힌 순간의 점수를 적어 두는 퀴즈
-        const TEAM_CATS = ['mine', 'bible', 'king', 'mix', 'movie', 'person', 'praise', 'verse'];
+        const TEAM_CATS = ['bell', 'mine', 'bible', 'king', 'mix', 'movie', 'person', 'praise', 'verse'];
         const TEAM_PTS = 100;
         let tcfg = { n: 0, map: {} };
         try { const v = JSON.parse(localStorage.getItem('team-cfg') || '{}'); if (v.n >= 2 && v.n <= 4) tcfg.n = v.n; } catch (e) {}
@@ -7098,6 +7099,7 @@
         const tBase = (rd, i) => ((rd && rd.teamBase) || [])[i] || 0;
         const eyeBtn = () => `<button type="button" class="team-eye" onclick="teamHideToggle()">${tShow.hide ? '👁 점수 보이기' : '🙈 점수 숨기기'}</button>`;
         const teamOn = rd => !!(rd && rd.teams && rd.teams.on && catOk(rd.category));
+        window.teamInfo = { T: TEAMS, on: rd => teamOn(rd), base: (rd, i) => tBase(rd, i), push: () => teamPush(), hidden: () => tShow.hide, late: () => { if (teamOn(latestRoomData) && fillTeams()) latestRoomData.teams.map = Object.assign({}, tcfg.map); } }; // 골든벨에서 씀
         const tName = i => TEAMS[i] ? `${TEAMS[i].e} ${TEAMS[i].n}` : '';
 
         // ---------- 진행자: 팀 정하기 ----------
@@ -7155,7 +7157,7 @@
             row.innerHTML = `<span class="text-amber-400 font-black">👥 팀 대항전</span>${b(0, '개인전')}${b(2, '2팀')}${b(3, '3팀')}${b(4, '4팀')}`
                 + (tcfg.n ? `<button type="button" onclick="teamShuffle()" class="px-2 py-0.5 rounded-lg bg-violet-600 text-white border border-violet-400">🎲 랜덤으로 나누기</button><span class="text-slate-400 font-medium">이름을 끌어서 다른 팀 칸에 놓으세요</span>` : '<span class="text-slate-500 font-medium">✕ 누르면 추방</span>')
                 + (tcfg.n ? teamRowScore() : '')
-                + (tcfg.n && !ok ? '<span class="text-rose-300">· 반응속도·그림·미니게임·골든벨은 팀 대항전이 안 돼요</span>' : '');
+                + (tcfg.n && !ok ? '<span class="text-rose-300">· 반응속도·그림·미니게임은 팀 대항전이 안 돼요</span>' : '');
         }
         const origLobby = window.renderHostLobbyPlayers;
         window.renderHostLobbyPlayers = function (playersObj) {
@@ -7273,6 +7275,10 @@
             return TEAMS.slice(0, rd.teams.n).map((t, ti) => {
                 const ms = members(rd, ti).map(id => rd.players[id]);
                 let all = 0, done = 0, score = 0;
+                if (rd.category === 'bell' && rd.bell) { // 골든벨: 우리 팀이 버틴 문제 × 100점 + 남은 사람 1명에 10점
+                    all = Math.max(0, ...ms.map(p => p.score || 0)) / 100; const left = members(rd, ti).filter(id => rd.bell.alive.includes(id)).length; score = all ? all * 100 + left * 10 : 0;
+                    return { ti, score, sum: score + tBase(rd, ti), all, done: all, left, total, members: ms.length };
+                }
                 if (liveTeamCat(rd.category)) {
                     (rd.teamLive || []).forEach(e => { if (!e) return; if (e.c) done++; if (e.p[ti]) { all++; score += e.p[ti]; } });
                     return { ti, score, sum: score + tBase(rd, ti), all, done, total, members: ms.length };
@@ -7354,8 +7360,8 @@
                 return `<div class="team-final p-4 rounded-2xl border-4 ${r.ti === myT ? 'bg-amber-500/15' : 'bg-slate-900/90'}" style="border-color:${t.c}">
                     <div class="flex items-center justify-between"><span class="text-xl font-black" style="color:${t.c}">${k + 1}위 · ${t.e} ${t.n}${r.ti === myT ? ' <span class="text-amber-300 text-sm">(우리 팀)</span>' : ''}</span>
                     <span class="text-2xl font-black text-amber-400">${carried ? `<small class="text-sm text-slate-300">이번 +${r.score.toLocaleString()} · </small>` : ''}${r.sum.toLocaleString()}점</span></div>
-                    <div class="text-sm text-slate-300 mt-1">과반수가 맞힌 문제 <b class="text-white">${r.all}</b>개 / ${r.total}문제</div>
-                    <div class="flex flex-wrap gap-1.5 mt-2">${ms.map(([id, p]) => `<span class="px-2 py-1 rounded-lg bg-slate-800 text-sm font-bold ${id === playerId ? 'text-amber-300' : 'text-slate-200'}">${escapeHtml(p.name)} <span class="text-xs text-slate-400">${((p.marks || '').match(/1/g) || []).length}개 맞힘</span></span>`).join('')}</div>
+                    <div class="text-sm text-slate-300 mt-1">${r.left === undefined ? `과반수가 맞힌 문제 <b class="text-white">${r.all}</b>개 / ${r.total}문제` : r.left ? `🔔 끝까지 <b class="text-white">${r.left}명</b> 생존` : `💤 <b class="text-white">${r.all}</b>문제 버팀`}</div>
+                    <div class="flex flex-wrap gap-1.5 mt-2">${ms.map(([id, p]) => `<span class="px-2 py-1 rounded-lg bg-slate-800 text-sm font-bold ${id === playerId ? 'text-amber-300' : 'text-slate-200'}">${escapeHtml(p.name)} <span class="text-xs text-slate-400">${r.left !== undefined && rd.bell.alive.includes(id) ? '🔔 ' : ''}${((p.marks || '').match(/1/g) || []).length}개 맞힘</span></span>`).join('')}</div>
                 </div>`;
             }).join('');
         };
@@ -7447,7 +7453,7 @@
     </script>
     <script src="mini-games.js?v=mini5"></script>
     <script src="my-quiz.js?v=my2"></script>
-    <script src="golden-bell.js?v=bell1"></script>
+    <script src="golden-bell.js?v=bell2"></script>
     <script>
     /* 점수판은 모아서 그리기: 여러 명이 동시에 답해도 0.9초에 한 번만, 보이는 내용이 그대로면 안 그림 */
     (function () {
