@@ -15,7 +15,8 @@
         sheep:   { e: '🐑', n: '양 세기', rule: 'TV에 지나가는 <b>양만</b> 세세요!<br>다른 동물은 빼기', sec: 34 },
         vote:    { e: '🙋', n: '다수결 맞히기', rule: '<b>더 많은 사람</b>이 고를 것 같은<br>쪽을 고르세요!', sec: 20 },
         rps:     { e: '✊', n: '전체 가위바위보', rule: '<b>TV를 이긴 사람만</b> 살아남아요!<br>비기거나 지면 탈락', sec: 45 },
-        color:   { e: '🎨', n: '색깔 찾기', rule: 'TV와 <b>비슷한 색</b>을 찾아<br>폰 카메라로 찍으세요!', sec: 53 }
+        color:   { e: '🎨', n: '색깔 찾기', rule: 'TV와 <b>비슷한 색</b>을 찾아<br>폰 카메라로 찍으세요!', sec: 53 },
+        box:     { e: '🎁', n: '역전 상자', rule: '점수가 <b>낮은 절반</b>이<br>상자를 하나 골라요!', sec: 24 }
     };
     const KEYS = Object.keys(GAMES);
     const MAX_EACH = 10;
@@ -51,7 +52,7 @@
     // ==================== 대기실 설정 ====================
     let cfg = (() => {
         const v = store('mini-cfg');
-        return v && v.counts ? { counts: Object.assign({}, v.counts), ordered: !!v.ordered } : { counts: { ten: 2, balloon: 2, sheep: 2, vote: 3, rps: 1, color: 1 }, ordered: false };
+        return v && v.counts ? { counts: Object.assign({ box: 1 }, v.counts), ordered: !!v.ordered } : { counts: { ten: 2, balloon: 2, sheep: 2, vote: 3, rps: 1, color: 1, box: 1 }, ordered: false };
     })();
     const count = k => Math.max(0, Math.min(MAX_EACH, Math.floor(Number(cfg.counts[k])) || 0));
     window.miniTotal = () => KEYS.reduce((a, k) => a + count(k), 0);
@@ -118,8 +119,18 @@
     const P = () => (latestRoomData && latestRoomData.players) || {};
     const activeIds = () => Object.keys(P()).filter(id => P()[id].connected !== false);
 
-    function buildList() {
-        const list = []; KEYS.forEach(k => { for (let i = 0; i < count(k); i++) list.push(k); });
+    const BOX = [50, 100, 200]; // 상자 세 개에 섞어서 들어 있음
+    function buildList() { // 역전 상자는 처음에 나오면 뜻이 없어서, 다른 게임들 사이에 고르게 (마지막 상자는 마지막 게임 바로 앞)
+        const list = buildGames(), n = count('box'), L = list.length; if (!n) return list;
+        const out = list.slice(); for (let i = n; i >= 1; i--) out.splice(L < 2 ? L : Math.max(1, Math.round(i * (L - 1) / n)), 0, 'box');
+        return out;
+    }
+    function boxWho() { // 점수가 낮은 절반 (점수가 모두 같으면 모두)
+        const ids = Object.keys(P()), sc = ids.map(id => P()[id].score || 0).sort((a, b) => a - b), cut = sc[Math.ceil(ids.length / 2) - 1];
+        return sc[0] === sc[sc.length - 1] ? ids : ids.filter(id => (P()[id].score || 0) <= cut && (P()[id].score || 0) < sc[sc.length - 1]);
+    }
+    function buildGames() {
+        const list = []; KEYS.filter(k => k !== 'box').forEach(k => { for (let i = 0; i < count(k); i++) list.push(k); });
         if (cfg.ordered) return list;
         // 같은 게임이 되도록 연달아 안 나오게 섞음
         let best = null, bestDup = 1e9;
@@ -170,6 +181,7 @@
         dropPics();
         if (mh.g === 'balloon') mh.data.limit = 45 + rnd(46);
         if (mh.g === 'vote') { const v = VOTES[fresh('vote', VOTES.length)]; mh.data.opts = Math.random() < 0.5 ? v : [v[1], v[0]]; }
+        if (mh.g === 'box') { mh.data.who = boxWho(); mh.secret = { box: {} }; }
         if (mh.g === 'color') { const c = COLORS[fresh('color', COLORS.length)]; mh.data.name = c[0]; mh.data.rgb = c.slice(1); }
         if (mh.g === 'sheep') {
             const n = 7 + rnd(14), others = mh.r > 1 || Math.random() < 0.5 ? 2 + rnd(5) : 1 + rnd(3), run = 8000 + n * 120;
@@ -186,14 +198,14 @@
         clearT();
         const now = Date.now();
         mh.phase = 'play'; mh.ans = {};
-        const T = { ten: [3000, 20000], balloon: [3000, 12000], sheep: [1000, (mh.data.run || 0) + 13000], vote: [0, 12000], rps: [0, 7000], color: [300, 30000] }[mh.g];
+        const T = { ten: [3000, 20000], balloon: [3000, 12000], sheep: [1000, (mh.data.run || 0) + 13000], vote: [0, 12000], rps: [0, 7000], color: [300, 30000], box: [0, 10000] }[mh.g];
         mh.at = now + T[0]; mh.endAt = mh.at + T[1];
         if (mh.g === 'rps' && mh.step === 1) Object.keys(P()).forEach(id => { mh.alive[id] = 1; });
         send(); renderHost(); bots();
     }
     const GRACE = 1300; // 인터넷이 느린 폰을 조금 더 기다림
     function waiting() { // 아직 답을 안 낸, 연결된 사람
-        return activeIds().filter(id => !mh.ans[id] && (mh.g !== 'rps' || mh.alive[id]));
+        return activeIds().filter(id => !mh.ans[id] && (mh.g !== 'rps' || mh.alive[id]) && (mh.g !== 'box' || mh.data.who.includes(id)));
     }
     function hostTick() {
         if (!mh) return;
@@ -257,6 +269,11 @@
             const all = ids.filter(id => A[id]).map(id => ({ id, k: -A[id].pct, v: A[id].pct + '%', rgb: A[id].v }));
             rows = rankPts(all.filter(x => -x.k >= 15)); zero = all.filter(x => -x.k < 15).sort((a, b) => a.k - b.k);
         }
+        if (g === 'box') {
+            const got = ids.filter(id => A[id]).map(id => ({ id, n: A[id].pts })).sort((a, b) => b.n - a.n);
+            rows = got.map(x => ({ id: x.id, v: '🎁 열었어요', rank: 1 + got.filter(y => y.n > x.n).length, pts: x.n }));
+            zero = ids.filter(id => !mh.data.who.includes(id)).map(id => ({ id, v: '앞서가는 중' }));
+        }
         const used = new Set(rows.concat(zero).map(x => x.id));
         ids.filter(id => !used.has(id)).forEach(id => zero.push({ id, v: g === 'rps' ? '탈락' : '—' }));
         zero.forEach(x => { x.rank = 0; x.pts = 0; });
@@ -300,6 +317,7 @@
             if (g === 'sheep') { if (now < mh.at + mh.data.run - 1500) return; mh.ans[id] = { v: Math.max(0, Math.min(99, Math.floor(v))) }; }
             if (g === 'vote') { if (v !== 0 && v !== 1) return; mh.ans[id] = { v }; }
             if (g === 'rps') { if (![0, 1, 2].includes(v) || !mh.alive[id]) return; mh.ans[id] = { v }; }
+            if (g === 'box') { if (![0, 1, 2].includes(v) || !mh.data.who.includes(id)) return; const b = mix(BOX); mh.ans[id] = { v, pts: b[v], all: b }; renderHost(); }
         }
         hostLive(now);
     };
@@ -308,6 +326,7 @@
         // 같은 이름으로 다시 들어와 번호(id)가 바뀐 사람은 답·생존을 이어 줌
         const name = P()[id] && P()[id].name;
         const oldId = Object.keys(mh.names).find(x => x !== id && mh.names[x] === name && !P()[x]);
+        if (mh.g === 'box' && mh.data.who) { const w = mh.data.who, i = oldId ? w.indexOf(oldId) : -1; if (i >= 0) w[i] = id; else if (!oldId && !mh.names[id] && !w.includes(id)) w.push(id); }
         if (oldId) [mh.ans, mh.alive, mh.wins, mh.pics].forEach(o => { if (o[oldId] !== undefined && o[id] === undefined) { o[id] = o[oldId]; delete o[oldId]; } });
         else if (!mh.names[id] && mh.g === 'rps' && mh.step === 1 && mh.phase === 'play') mh.alive[id] = 1;
         if (P()[id]) P()[id].total = mh.total;
@@ -325,6 +344,7 @@
             if (mh.g === 'balloon') { const n = 30 + rnd(45); for (let i = 1; i <= 8; i++) go(3000 + i * 1300, Math.round(n * i / 8)); }
             if (mh.g === 'sheep') go(1000 + mh.data.run + 1500 + rnd(4000), mh.secret.n + rnd(5) - 2);
             if (mh.g === 'vote') go(1500 + rnd(5000), rnd(2));
+            if (mh.g === 'box') go(800 + rnd(4000), rnd(3));
             if (mh.g === 'rps') go(800 + rnd(3000), rnd(3));
             if (mh.g === 'color') { const t = 4000 + rnd(9000); go(t, mh.data.rgb.map(c => c + rnd(90) - 45)); later(() => { if (mh.r === r && mh.ans[id]) botPic(id, mh.ans[id].v); }, t + 50); }
         });
@@ -359,6 +379,7 @@
             if (mh.g === 'sheep') return `<div class="mg-field"><div id="mh-herd"></div><div id="mh-field-msg" class="mg-c"></div></div>`;
             if (mh.g === 'vote') return `<div class="mg-vote"><div class="a">${esc(d.opts[0])}</div><i>VS</i><div class="b">${esc(d.opts[1])}</div></div><div id="mh-sub" class="mg-foot"></div>`;
             if (mh.g === 'rps') return `<div class="mg-c"><div id="mh-hand" class="mg-hand shake">✊</div><div class="mg-t">${mh.step}번째 판 · ${Object.keys(mh.alive).length}명 도전!</div><div id="mh-sub" class="mg-s"></div></div>`;
+            if (mh.g === 'box') return `<div class="mg-c"><div class="mg-e mg-box">🎁🎁🎁</div><div class="mg-t">상자를 골라요!</div><div id="mh-sub" class="mg-s"></div><div id="mh-box" class="mg-names"></div></div>`;
             return `<div class="mg-color" style="background:${css(d.rgb)}"><b>${esc(d.name)}</b><span id="mh-sub"></span></div>`;
         }
         if (mh.phase === 'reveal') {
@@ -377,6 +398,7 @@
         }
         const head = (t, sub) => `<div class="mg-res"><div class="mg-rh"><b>${t}</b><span>${sub}</span></div>${rankHtml()}</div>`;
         if (mh.g === 'sheep') return head(`🐑 정답은 ${d.answer}마리!`, `다른 동물 ${d.others}마리는 빼기 · ${mh.res.some(x => x.pts === 100) ? `딱 맞힌 사람 ${w.length}명` : '딱 맞힌 사람이 없어요'}`);
+        if (mh.g === 'box') return head(top.length ? '🎁 상자를 열었어요!' : '😅 아무도 안 열었어요', top.length ? `가장 큰 선물 +${Math.max(...top.map(x => x.pts))}점! 이제 따라잡을 수 있어요` : '다음 기회에 만나요');
         if (!w.length) return head('😅 이번엔 점수가 없어요', mh.g === 'balloon' ? '모두 터졌거나 안 불었어요!' : '다음 게임에서 만나요');
         return head(`🏆 ${who}`, mh.g === 'ten' ? `${w[0].v} · 10초와 ${(w[0].k / 1000).toFixed(2)}초 차이!` : mh.g === 'balloon' ? `${w[0].v} 불었어요! (이번 풍선은 ${d.limit}번에 터져요)` : w[0].v.replace('👑 ', '끝까지 생존 · '));
     }
@@ -428,7 +450,9 @@
             const m = $('mh-field-msg'), t = now - mh.at, html = t < 0 ? '<div class="mg-t">양이 몇 마리일까요?</div>' : t < mh.data.run ? '' : `<div class="mg-t">양은 몇 마리였나요?</div><div class="mg-s">폰에 숫자를 적어 보내세요<br>${done} / ${total}명 보냈어요</div>`;
             if (m.innerHTML !== html) m.innerHTML = html;
         } else if (mh.g === 'rps') { const h = $('mh-hand'); if (h) h.textContent = HANDS[Math.floor(now / 160) % 3]; sub.textContent = `폰에서 가위·바위·보를 고르세요! (${done} / ${total}명)`; }
-        else if (mh.g === 'vote') sub.textContent = `${done} / ${total}명 골랐어요`;
+        else if (mh.g === 'box') {
+            const who = mh.data.who.filter(id => P()[id]), h = who.slice(0, 40).map(id => `<span class="${mh.ans[id] ? '' : 'wait'}">${mh.ans[id] ? '🎁 ' : ''}${nm(id)}</span>`).join(''), b = $('mh-box'); sub.textContent = `점수가 낮은 ${who.length}명만 열 수 있어요 · ${done}명 골랐어요`; if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; }
+        } else if (mh.g === 'vote') sub.textContent = `${done} / ${total}명 골랐어요`;
         else if (mh.g === 'color') { const b = Object.entries(mh.ans).sort((x, y) => y[1].pct - x[1].pct)[0]; sub.innerHTML = b ? `지금 1등 ${nm(b[0])} ${b[1].pct}% · ${done}명 찍음` : '이 색을 찾아서 찍으세요!'; }
     }
     function renderSide() {
@@ -501,8 +525,8 @@
             const tail = mp.r >= mp.total ? '잠시 후 최종 결과!' : '다음 게임을 기다려요…';
             const extra = mp.g === 'sheep' ? `정답 ${d.answer}마리 · ` : '';
             if (!x) return center('👋', '다음 게임부터 같이 해요', tail);
-            const head = x.pts ? (mp.g === 'vote' ? '많은 쪽!' : mp.g === 'sheep' ? (x.pts === 100 ? '정답!' : '아깝다!') : x.rank + '등!') : x.v === '—' ? '답을 안 냈어요' : '아쉬워요!';
-            return center(x.pts ? (x.rank === 1 ? '🥇' : x.rank === 2 ? '🥈' : x.rank === 3 ? '🥉' : '👏') : '😅', head, `${extra}${x.v === '—' ? '' : esc(x.v)}<br><b>+${x.pts}점</b><br><small>${tail}</small>`);
+            const head = mp.g === 'box' ? (x.pts ? (x.pts === 200 ? '대박!' : '선물 도착!') : x.v === '—' ? '상자를 안 골랐어요' : '친구들이 상자를 열었어요') : x.pts ? (mp.g === 'vote' ? '많은 쪽!' : mp.g === 'sheep' ? (x.pts === 100 ? '정답!' : '아깝다!') : x.rank + '등!') : x.v === '—' ? '답을 안 냈어요' : '아쉬워요!';
+            return center(mp.g === 'box' ? (x.pts ? '🎁' : '📣') : x.pts ? (x.rank === 1 ? '🥇' : x.rank === 2 ? '🥈' : x.rank === 3 ? '🥉' : '👏') : '😅', head, `${extra}${x.v === '—' ? '' : esc(x.v)}<br><b>+${x.pts}점</b><br><small>${tail}</small>`);
         }
         // 하는 중
         if (mp.g === 'ten') return m ? center('⏱', '눌렀어요!', '기록은 결과에서 공개돼요 🤫') : `<button type="button" id="mp-ten" class="mp-pad"><span id="mp-ten-t" class="mp-clock">3</span><span id="mp-ten-s" class="mp-s"></span></button>`;
@@ -510,6 +534,10 @@
         if (mp.g === 'sheep') return m ? center('🐑', `${m.v}마리로 보냈어요!`, '정답은 TV에서 곧 공개돼요') : `<div id="mp-watch">${center('📺', 'TV를 보세요!', '<b>양만</b> 세세요. 몇 마리일까요?')}</div>
             <div id="mp-keys" class="hidden mp-keys"><div class="mp-t">🐑 양은 몇 마리?</div><div id="mp-num" class="mp-num">?</div><div class="mp-grid">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '⌫', 0].map(k => `<button type="button" data-k="${k}">${k}</button>`).join('')}<button type="button" data-k="ok" class="ok">보내기</button></div></div>`;
         if (mp.g === 'vote') return m ? center('🙋', esc(d.opts[m.v]), '골랐어요! 많은 쪽이면 +100점') : `<div class="mp-two">${d.opts.map((o, i) => `<button type="button" data-v="${i}" class="v${i}">${esc(o)}</button>`).join('')}</div>`;
+        if (mp.g === 'box') {
+            if (!(d.who || []).includes(playerId)) return center('📣', '앞서가는 중!', '이번엔 쉬어요. 친구들이 상자를 열어요<br><b>따라잡힐 수도 있어요!</b>');
+            return m ? center('🎁', `${m.v + 1}번 상자!`, '두근두근… TV를 보세요 📺') : `<div class="mp-three"><div class="mp-t">🎁 역전 기회! 하나만 골라요</div>${[1, 2, 3].map((n, i) => `<button type="button" data-v="${i}"><b>🎁</b>${n}번</button>`).join('')}</div>`;
+        }
         if (mp.g === 'rps') {
             if (mp.alive && !mp.alive.includes(playerId)) return center('📣', '탈락했어요', '남은 사람을 응원해요!');
             return m ? center(HANDS[m.v], `${HAND_NAMES[m.v]}!`, '두근두근… TV를 보세요 📺') : `<div class="mp-three"><div class="mp-t">${mp.s}번째 판! 무엇을 낼까요?</div>${HANDS.map((h, i) => `<button type="button" data-v="${i}"><b>${h}</b>${HAND_NAMES[i]}</button>`).join('')}</div>`;
@@ -669,5 +697,6 @@
         document.body.classList.toggle('mini-host', v === 'view-host-mini');
         document.body.classList.toggle('mini-phone', v === 'view-player-mini');
     };
-    window.__mini = { get h() { return mh; }, p: mp, colorPct, GAMES, VOTES, COLORS, buildList };
+    window.__mini = { get h() { return mh; }, p: mp, colorPct, GAMES, VOTES, COLORS, buildList, boxWho };
+    const bx = document.createElement('style'); bx.textContent = '.mg-names span.wait { background: #334155; color: #cbd5e1; } .mg-box { animation: mgPop .6s both; letter-spacing: .15em; }'; document.head.appendChild(bx);
 })();

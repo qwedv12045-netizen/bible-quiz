@@ -65,7 +65,7 @@
     const hp = (b, id) => b.hp && b.hp[id] !== undefined ? b.hp[id] : b.max || 1; // 남은 목숨 (적혀 있지 않으면 하나도 안 잃음)
     window.bellStart = function () {
         delete latestRoomData.bell; if (!on()) return;
-        const ids = Object.keys(latestRoomData.players); latestRoomData.bell = { alive: ids, at: {}, late: {}, miss: {}, mode: 'play', team: teamInfo.on(latestRoomData) && usedTeams(ids).length > 1, start: ids.length, res: null, win: false, max: lives, hp: {} };
+        const ids = Object.keys(latestRoomData.players); latestRoomData.bell = { alive: ids, at: {}, late: {}, miss: {}, mode: 'play', team: teamInfo.on(latestRoomData) && usedTeams(ids).length > 1, start: ids.length, res: null, win: false, max: lives, hp: {}, pick: {}, bonus: {} };
     };
     // 이번 문제에서 꼭 답해야 하는 사람 (평소엔 살아 있는 사람, 패자부활전엔 탈락한 사람)
     window.bellMust = id => { const b = B(); return !b || b.alive.includes(id) === (b.mode === 'play'); };
@@ -74,10 +74,22 @@
         const b = B(); if (!b || latestRoomData.status !== 'playing' || b.alive.includes(id) || b.at[id] !== undefined) return;
         if (live && live.idx === 0 && !live.over) { b.alive.push(id); b.start++; } else { b.at[id] = 0; b.late[id] = 1; }
     };
+    // 🔮 우승자 맞히기: 탈락한 사람이 끝까지 남을 사람을 찍음. 남은 사람이 많을 때 찍을수록 점수가 큼 (30~90점 → 우승자를 넘지 못함)
+    const pickPts = n => Math.max(30, Math.min(90, n * 10)), canPick = (b, id) => !b.alive.includes(id) && !b.win && b.alive.length > 1;
+    window.bellPick = function (id, m) {
+        const b = B(), to = String(m.to || ''); if (!b || latestRoomData.status !== 'playing' || !has(id) || !canPick(b, id) || !b.alive.includes(to) || !has(to)) return;
+        b.pick = b.pick || {}; const old = b.pick[id]; if (old && b.alive.includes(old.to)) return; // 찍은 사람이 살아 있으면 못 바꿈
+        b.pick[id] = { to, pts: pickPts(b.alive.length) }; window.sbNow = true; window.renderHostScoreboard(); broadcastCustomPayload(movieRoundPayload());
+    };
+    function payPicks(b) { // 게임이 끝날 때 한 번만
+        if (b.paid) return; b.paid = true; b.bonus = {};
+        Object.entries(b.pick || {}).forEach(([id, k]) => { if (has(id) && !b.alive.includes(id) && b.alive.includes(k.to)) { b.bonus[id] = k.pts; latestRoomData.players[id].score = (latestRoomData.players[id].score || 0) + k.pts; } });
+    }
     window.bellRename = function (a, z) {
         const b = B(); if (!b) return; const f = L => (L || []).map(x => x === a ? z : x);
         b.alive = f(b.alive); if (b.res) { b.res.out = f(b.res.out); b.res.back = f(b.res.back); b.res.safe = f(b.res.safe); b.res.hurt = f(b.res.hurt); }
-        [b.at, b.late, b.miss, b.hp || {}].forEach(o => { if (o[a] !== undefined) { o[z] = o[a]; delete o[a]; } });
+        Object.values(b.pick || {}).forEach(k => { if (k.to === a) k.to = z; });
+        [b.at, b.late, b.miss, b.hp || {}, b.pick || {}, b.bonus || {}].forEach(o => { if (o[a] !== undefined) { o[z] = o[a]; delete o[a]; } });
     };
     window.bellClose = function (L) { // 문제 하나가 끝남
         const b = B(); if (!b) return; const P = latestRoomData.players, hit = id => !!L.hits[id];
@@ -96,6 +108,7 @@
             b.alive = b.alive.filter(id => !res.out.includes(id)); res.out.forEach(id => { b.at[id] = L.idx; delete b.miss[id]; });
         }
         if (b.team) { const now = usedTeams(b.alive); res.gone = before.filter(t => !now.includes(t)); res.again = now.filter(t => !before.includes(t)); }
+        b.alive.forEach(id => { if (b.pick) delete b.pick[id]; }); // 부활한 사람은 다시 도전자
         b.res = res; b.win = b.mode === 'play' && (b.team ? usedTeams(b.alive).length === 1 : b.alive.length === 1 && b.start > 1);
         Object.entries(P).forEach(([id, p]) => { p.score = 100 * (b.alive.includes(id) ? L.idx + 1 : b.at[id] || 0); }); // 한 문제 버틸 때마다 100점
     };
@@ -148,6 +161,7 @@
             const rest = activeQuestions.slice(played); rd.questions = activeQuestions = activeQuestions.slice(0, played);
             if (rest.length) { const seen = loadSeen(); rest.forEach(q => { delete seen[questionKey(q)]; }); saveSeen(seen); } // 안 나온 문제는 다음에 나오게
             if (open) Object.values(rd.players).forEach(p => { p.marks = (p.marks || '').slice(0, played); });
+            if (played) payPicks(b);
         }
         return origForce.apply(this, arguments);
     };
@@ -175,7 +189,8 @@
     window.renderHostScoreboard = function () {
         const b = B(); if (!(b && currentRole === 'host' && latestRoomData.status === 'playing')) return origSB.apply(this, arguments);
         const P = latestRoomData.players, r = b.res || { out: [], back: [], safe: [], hurt: [] }, a = b.alive.filter(has), o = outs(b).sort((x, y) => (b.at[y] || 0) - (b.at[x] || 0));
-        const chip = (id, c) => `<span data-pid="${esc(id)}" class="${c} ${P[id].connected === false ? 'off' : ''} ${r.out.includes(id) ? 'now' : r.back.includes(id) ? 'up' : r.hurt.includes(id) ? 'hurt' : ''}">${r.back.includes(id) ? '💫 ' : ''}${esc(P[id].name)}${r.safe.includes(id) ? ' 📶' : ''}${c === 'a' && b.max > 1 ? `<i>❤️${hp(b, id)}</i>` : ''}<button type="button" onclick="kickPlayer('${esc(id)}')" aria-label="내보내기">✕</button></span>`;
+        const fans = {}; Object.values(b.pick || {}).forEach(k => { fans[k.to] = (fans[k.to] || 0) + 1; });
+        const chip = (id, c) => `<span data-pid="${esc(id)}" class="${c} ${P[id].connected === false ? 'off' : ''} ${r.out.includes(id) ? 'now' : r.back.includes(id) ? 'up' : r.hurt.includes(id) ? 'hurt' : ''}">${r.back.includes(id) ? '💫 ' : ''}${esc(P[id].name)}${r.safe.includes(id) ? ' 📶' : ''}${c === 'a' && b.max > 1 ? `<i>❤️${hp(b, id)}</i>` : ''}${c === 'a' && fans[id] ? `<i class="fan">🔮${fans[id]}</i>` : ''}<button type="button" onclick="kickPlayer('${esc(id)}')" aria-label="내보내기">✕</button></span>`;
         const tm = teamInfo.on(latestRoomData), eye = $('btn-team-eye'); eye.classList.toggle('hidden', !tm); eye.textContent = teamInfo.hidden() ? '👁 점수 보이기' : '🙈 점수 숨기기'; if (tm) teamInfo.push();
         $('host-finished-summary').innerHTML = `🔔 생존 <span class="text-amber-300 font-black">${a.length}</span> / ${Object.keys(P).length}명`;
         if (tm) { // 팀마다 한 칸: 남은 사람(밝게) → 탈락한 사람(흐리게)
@@ -187,10 +202,21 @@
     };
 
     // ---------- 폰 ----------
+    let gOpen = false, gKey = '';
+    function guessBox(b) { // 탈락한 사람 폰: 누가 끝까지 남을지 찍기
+        const el = $('bell-guess'), k = b && (b.pick || {})[playerId], P = latestRoomData && latestRoomData.players || {}, mine = k && b.alive.includes(k.to) ? k : null;
+        const show = !!b && latestRoomData.status === 'playing' && !b.alive.includes(playerId) && (mine || canPick(b, playerId));
+        el.classList.toggle('hidden', !show); if (!show) { gKey = ''; gOpen = false; return; }
+        const L = b.alive.filter(has), key = [mine ? mine.to : '', k ? 1 : 0, gOpen, L.join()].join('|'); if (key === gKey) return; gKey = key;
+        if (mine) { el.innerHTML = `<p>🔮 내가 찍은 사람: <b>${esc(P[mine.to].name)}</b> <small>끝까지 남으면 +${mine.pts}점!</small></p>`; return; }
+        el.innerHTML = `<button type="button" class="gb">🔮 ${k ? '찍은 사람이 탈락했어요! 다시 찍기' : '누가 끝까지 남을까요?'} <small>맞히면 +${pickPts(b.alive.length)}점</small></button>${gOpen ? `<div>${L.map(id => `<button type="button" data-to="${esc(id)}">${esc(P[id].name)}</button>`).join('')}</div>` : ''}`;
+        el.querySelector('.gb').onclick = () => { gOpen = !gOpen; guessBox(B()); };
+        el.querySelectorAll('[data-to]').forEach(x => { x.onclick = () => { if (!hostConn || !hostConn.open) { showToast('연결이 끊겼어요. 잠시만요!'); return; } hostConn.send({ type: 'BELL_PICK', to: x.dataset.to }); gOpen = false; guessBox(B()); }; });
+    }
     const origPhone = window.renderPlayerCurrentQuestion;
     window.renderPlayerCurrentQuestion = function () {
         const r = origPhone.apply(this, arguments), b = currentRole === 'player' ? B() : null, s = $('bell-strip');
-        s.classList.toggle('hidden', !b); document.body.classList.toggle('bell-phone', !!b); if (!b) return r;
+        s.classList.toggle('hidden', !b); document.body.classList.toggle('bell-phone', !!b); guessBox(b); if (!b) return r;
         const alive = b.alive.includes(playerId), rv = b.mode === 'revive', rest = window.bellRest(playerId), over = movieAnswerRevealedIndex === movieCurrentIndex, res = b.res, w = liveP && liveP.idx === movieCurrentIndex ? liveP : null, n = b.alive.length;
         const hearts = alive && b.max > 1 ? ' ' + '❤️'.repeat(hp(b, playerId)) + '🖤'.repeat(Math.max(0, b.max - hp(b, playerId))) : '';
         const [c, t] = !over && rest ? ['rest', `😌 이번엔 쉬어요! 친구들의 패자부활전이에요`] : !over && rv ? ['rv', '💫 패자부활전! 맞히면 다시 살아나요'] : alive ? ['live', `🔔 생존!${hearts} 남은 사람 ${n}명`] : b.late[playerId] ? ['dead', '👀 연습으로 풀어요 · 패자부활전 때 들어와요'] : ['dead', `💤 탈락 · 연습으로 풀며 부활전을 기다려요 (남은 사람 ${n}명)`];
@@ -221,8 +247,10 @@
             const w = rd.bell.alive.filter(id => rd.players[id]), me = currentRole === 'player' && w.includes(playerId), nq = (rd.questions || []).length;
             $('results-title').textContent = !nq || !w.length ? '🔔 골든벨 결과' : w.length === 1 ? `🔔 골든벨 우승: ${rd.players[w[0]].name}! 🎉` : w.length <= 4 ? `🔔 끝까지 생존: ${w.map(id => rd.players[id].name).join(', ')}! 🎉` : `🔔 ${w.length}명이 끝까지 살아남았어요! 🎉`;
             $('results-subtitle').textContent = `${me ? '축하해요! 끝까지 살아남았어요 · ' : ''}${nq}문제 진행 · 한 문제 버틸 때마다 100점`;
+            const bo = rd.bell.bonus || {}, hitP = Object.keys(bo).filter(id => rd.players[id]);
+            if (hitP.length) $('results-subtitle').textContent += ` · 🔮 우승자 맞힘: ${hitP.slice(0, 5).map(id => `${rd.players[id].name} +${bo[id]}`).join(', ')}${hitP.length > 5 ? ` 외 ${hitP.length - 5}명` : ''}`;
             if (rd.bell.team && teamInfo.on(rd)) {
-                const sc = {}; Object.keys(rd.players).forEach(id => { const t = rd.teams.map[id]; if (t !== undefined) sc[t] = Math.max(sc[t] || 0, rd.players[id].score || 0); }); // 이번 판에서 가장 오래 버틴 팀, 같으면 남은 사람이 많은 팀
+                const sc = {}; Object.keys(rd.players).forEach(id => { const t = rd.teams.map[id]; if (t !== undefined) sc[t] = Math.max(sc[t] || 0, (rd.players[id].score || 0) - (bo[id] || 0)); }); // 이번 판에서 가장 오래 버틴 팀, 같으면 남은 사람이 많은 팀
                 Object.keys(sc).forEach(t => { if (sc[t]) sc[t] += 10 * w.filter(id => rd.teams.map[id] === +t).length; });
                 const top = Math.max(0, ...Object.values(sc)), win = Object.keys(sc).filter(t => top && sc[t] === top), mine = currentRole === 'player' && win.includes(String(rd.teams.map[playerId]));
                 $('results-title').textContent = !win.length ? '🔔 골든벨 결과' : `🔔 골든벨 ${win.length > 1 ? '공동 ' : ''}우승: ${win.map(TN).join(', ')}! 🎉`;
@@ -238,6 +266,7 @@
         body.bell-phone #player-rank-badge, body.bell-phone #player-quiz-diff-badge { display: none !important; }
         #bell-strip { padding: .6rem .9rem; border-radius: 1rem; text-align: center; font-weight: 900; font-size: 1.05rem; color: #fff; word-break: keep-all; border: 2px solid; } #bell-strip.hidden { display: none; }
         #bell-strip.bell-live { background: rgba(245,158,11,.22); border-color: #fbbf24; color: #fde68a; } #bell-strip.bell-dead { background: #1e293b; border-color: #64748b; color: #cbd5e1; } #bell-strip.bell-rv { background: #7c3aed; border-color: #c4b5fd; } #bell-strip.bell-rest { background: rgba(16,185,129,.2); border-color: #34d399; color: #a7f3d0; }
+        #bell-guess { padding: .5rem; border-radius: 1rem; background: rgba(124,58,237,.22); border: 2px solid #8b5cf6; text-align: center; font-weight: 900; color: #ede9fe; } #bell-guess.hidden { display: none; } #bell-guess p b { color: #fde68a; font-size: 1.15em; } #bell-guess small { color: #c4b5fd; } #bell-guess .gb { width: 100%; padding: .35rem; } #bell-guess > div { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; max-height: 11rem; overflow-y: auto; padding-top: .4rem; } #bell-guess [data-to] { padding: .5rem .9rem; border-radius: 9999px; background: #1e1b4b; border: 2px solid #a78bfa; color: #fff; } .bell-board .a i.fan { color: #ddd6fe; }
         .bell-board { grid-column: 1 / -1; display: flex; flex-direction: column; gap: .6rem; } .bell-board > div { display: flex; align-items: flex-start; gap: .8rem; } .bell-board > div > b { flex: none; min-width: 8rem; font-size: 1.15rem; color: #fbbf24; padding-top: .2rem; } .bell-board em { font-style: normal; font-size: 1.6rem; } .bell-board .ot > b { color: #94a3b8; }
         .bell-board > div > div { flex: 1; display: flex; flex-wrap: wrap; gap: .4rem; } .bell-board span { display: inline-flex; align-items: center; gap: .3rem; padding: .3rem .8rem; border-radius: 9999px; font-weight: 900; font-size: 1.15rem; white-space: nowrap; } .bell-board .a { background: rgba(245,158,11,.22); border: 2px solid #fbbf24; color: #fff; } .bell-board .o { background: #1e293b; border: 2px solid #475569; color: #94a3b8; font-size: .95rem; } .bell-board .a i { font-style: normal; font-size: .8em; color: #fecaca; } .bell-board .a.hurt { background: #7f1d1d; animation: mgPop .4s both; } .bell-board .off { opacity: .5; } .bell-board .now { background: #9f1239; border-color: #fb7185; color: #fff; animation: mgPop .4s both; } .bell-board .up { background: #6d28d9; border-color: #c4b5fd; animation: mgPop .4s both; }
         #host-live-scoreboard-list > .bell-board { border: 0; padding: 0; background: none; } .bell-board.many { gap: .35rem; } .bell-board.many > div > div { gap: .25rem; } .bell-board.many .a { font-size: .95rem; padding: .1rem .55rem; } .bell-board.many .o { font-size: .75rem; padding: .05rem .4rem; border-width: 1px; } .bell-in { text-align: center; } .bell-in b { font-size: .45em; color: #ddd6fe; }

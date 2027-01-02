@@ -132,6 +132,7 @@
         /* 태블릿(아이패드)·TV 진행자 화면: 가로를 넓게 쓰고, 대기실 설정은 시작 버튼 위 칸 안에서만 스크롤 */
         body.in-lobby #toast-box { bottom: auto; top: .5rem; } /* 안내 글이 시작 버튼을 가리지 않게 */
         #mini-rows { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.4rem), 1fr)); }
+        @media (min-width: 1100px) and (max-width: 1400px) { #mini-rows { grid-template-columns: repeat(3, minmax(0, 1fr)); } #mini-rows > * { font-size: .78rem; padding-left: .4rem; padding-right: .4rem; } #mini-rows input { width: 2rem; } #mini-rows .mini-row > div { gap: .15rem; } #mini-rows .mini-row > div button { width: 1.6rem; } #mini-rows .mini-name { font-size: .76rem; } }
         #mix-rows { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
         #king-boxes { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.6rem), 1fr)); }
         @media (min-width: 768px) {
@@ -201,6 +202,7 @@
         .rx-wait   { background: #1e293b; color: #cbd5e1; border-color: #334155; }
         .rx-armed  { background: #450a0a; color: #fecaca; border-color: #dc2626; }
         .rx-go     { background: #22c55e; color: #052e16; border-color: #bbf7d0; box-shadow: 0 0 90px rgba(34, 197, 94, .8); }
+        .rx-fake0  { background: #eab308; color: #422006; border-color: #fef08a; } .rx-fake1 { background: #2563eb; color: #eff6ff; border-color: #93c5fd; } .rx-fake2 { background: #9333ea; color: #faf5ff; border-color: #d8b4fe; } .rx-fake3 { background: #ea580c; color: #fff7ed; border-color: #fdba74; }
         .rx-early  { background: #78350f; color: #fde68a; border-color: #f59e0b; }
         .rx-tapped { background: #1e3a8a; color: #dbeafe; border-color: #60a5fa; }
         .rx-result { background: #0f172a; color: #fde68a; border-color: #f59e0b; }
@@ -792,6 +794,7 @@
                                 <span>번</span>
                             </div>
                             <div id="rx-rounds-quick" class="flex gap-1"></div>
+                            <div class="flex items-center gap-1.5"><span class="text-amber-300 font-black">😜 속임수 불</span><div id="rx-fake-opt" class="flex gap-1"></div><span class="text-xs text-slate-400 font-medium">초록불이 아닌데 누르면 0점!</span></div>
                         </div>
                     </div>
                     <div id="mini-section" class="hidden p-2.5 rounded-2xl bg-slate-900/80 border border-slate-700 space-y-2">
@@ -809,8 +812,8 @@
                     </div>
                     <div id="draw-section" class="hidden p-3 rounded-2xl bg-slate-900/80 border border-slate-700 space-y-2">
                                 <div class="flex items-center justify-between flex-wrap gap-2">
-                                    <span class="text-sm font-black text-amber-400">2. 그림 맞히기 설정</span>
-                                    <span class="text-xs text-slate-400">그릴 사람은 돌아가면서 자동으로 정해져요 · 단어는 그리는 사람 폰에만 보여요</span>
+                                    <span class="text-sm font-black text-amber-400">2. 그림 방식</span>
+                                    <div id="draw-opt-mode" class="flex flex-wrap gap-1"></div>
                                 </div>
                                 <div class="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-300">
                                     <span>그림 수 (1~30)</span>
@@ -1009,6 +1012,7 @@
         <!-- 5A. 참가자 풀이 화면 (성경 O/X 및 글로 답하는 퀴즈 공용) -->
         <section id="view-player-quiz" class="hidden glass-card rounded-3xl p-4 sm:p-10 space-y-5">
             <div id="bell-strip" class="hidden"></div>
+            <div id="bell-guess" class="hidden"></div>
             <div class="flex items-center justify-between gap-4 flex-wrap">
                 <div class="flex items-center gap-2 flex-wrap">
                     <span id="player-quiz-progress" class="px-3 py-1 rounded-lg bg-amber-500/20 text-amber-400 font-black text-sm">
@@ -1466,7 +1470,7 @@
                 label: '🎮 미니게임',
                 shortLabel: '🎮 미니게임',
                 icon: '🎮',
-                desc: '10초 맞히기 · 풍선 불기 · 양 세기 · 다수결 · 가위바위보 · 색깔 찾기',
+                desc: '10초 맞히기 · 풍선 불기 · 양 세기 · 다수결 · 가위바위보 · 색깔 찾기 · 역전 상자',
                 prompt: 'TV를 보면서 폰으로 함께 하세요!'
             },
             reaction: {
@@ -2719,7 +2723,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2027-01-mqtt-55-belllife';
+        const QUIZ_VER = '2027-01-mqtt-56-fun4';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -4211,8 +4215,9 @@
         function buildDiffDesc(catKey, diffKey) {
             const cfg = DIFFICULTY_CONFIG[diffKey];
             const count = gameQuestionCount(catKey, diffKey);
-            if (catKey === 'reaction') return `${rxRounds()}라운드 · 빨리 누른 순서대로 점수`;
+            if (catKey === 'reaction') return `${rxRounds()}라운드 · 빨리 누른 순서대로 점수${rxFakeOn ? ' · 😜 속임수 불' : ''}`;
             if (catKey === 'mini') return `모두 ${miniTotal()}번 · 약 ${miniMinutes()}분`;
+            if (catKey === 'draw' && drawAllOn()) return drawDesc();
             if (catKey === 'draw') return `${drawCfg.rounds}그림 · 그림마다 ${drawCfg.time}초 · 맞힌 사람 100점 · 그린 사람 50점`;
             if (catKey === 'mix') return count ? `${count}문제 · 각자 폰에서 자기 속도로 · 맞히면 ${cfg.points}점 (답은 한 번만)` : '아래에서 문제를 담아 주세요';
             if (catKey === 'king') return `${count}문제 (OX ${kingCounts.ox} · 객관식 ${kingCounts.mc}) · ${kingTimeLimit() ? `문제당 ${kingTimeLimit()}초` : '시간 제한 없음'} · 문제당 ${cfg.points}점`;
@@ -4512,7 +4517,7 @@
                 });
             });
             mixPool().forEach(q => add('m' + (q.text || '') + (q.title || '')));
-            add('live7'); // 다 같이 한 문제씩 푸는 방식이 없는 화면, // 미니게임이 없는 예전 화면은 새로고침하고 들어오게
+            add('live8'); // 다 같이 한 문제씩 푸는 방식이 없는 화면, // 미니게임이 없는 예전 화면은 새로고침하고 들어오게
             quizDataSigCache = 'd' + h.toString(36) + '-' + mixPool().length;
             return quizDataSigCache;
         }
@@ -4705,6 +4710,7 @@
             const pId = conn.playerId;
             if (!pId || !latestRoomData.players[pId]) return; // 입장하지 않았거나 추방된 사람의 메시지는 무시
             if (typeof msg.type === 'string' && msg.type.indexOf('DRAW_') === 0) { drawHostMsg(pId, msg); return; }
+            if (msg.type === 'BELL_PICK') { bellPick(pId, msg); return; }
             if (msg.type === 'MINI_ANS') { miniHostMsg(pId, msg); return; }
             if (msg.type === 'MINI_PIC') { miniHostPic(pId, msg); return; }
 
@@ -4725,7 +4731,7 @@
                 // 반응속도: 폰과 진행자 시계 맞추기
                 try { conn.send({ type: 'RX_PONG', t0: msg.t0, h: Date.now() }); } catch (e) {}
             } else if (msg.type === 'RX_TAP') {
-                rxRecordTap(pId, Number(msg.round), Number(msg.ms), !!msg.early);
+                rxRecordTap(pId, Number(msg.round), Number(msg.ms), !!msg.early, !!msg.fake);
             }
         }
 
@@ -4839,6 +4845,17 @@
             const inp = document.getElementById('rx-rounds-input'); if (inp) inp.value = rxRoundsCfg;
             const box = document.getElementById('rx-rounds-quick');
             if (box) box.innerHTML = [3, 5, 10, 15, 20].map(n => `<button type="button" class="dopt ${rxRoundsCfg === n ? 'on' : ''}" onclick="setRxRounds(${n})">${n}번</button>`).join('');
+            const fk = document.getElementById('rx-fake-opt');
+            if (fk) fk.innerHTML = [[1, '켜기'], [0, '끄기']].map(([v, t]) => `<button type="button" class="dopt ${rxFakeOn === !!v ? 'on' : ''}" onclick="setRxFake(${v})">${t}</button>`).join('');
+        }
+        // 😜 속임수 불: 초록불 전에 다른 색 불이나 비슷한 글자가 잠깐 켜짐 (누르면 부정출발). 언제 켜질지는 미리 폰에 알려 줌
+        const RX_FAKES = [['🟡', '노란불!'], ['🔵', '파란불!'], ['🟣', '보라불!'], ['🥕', '당근!']], RX_FAKE_MS = 750;
+        let rxFakeOn = (() => { try { return localStorage.getItem('rx-fake') !== '0'; } catch (e) { return true; } })();
+        function setRxFake(on) { rxFakeOn = !!on; try { localStorage.setItem('rx-fake', on ? '1' : '0'); } catch (e) {} renderRxRounds(); updateStartButtonText(); }
+        function rxMakeFakes() { // 불 켜지기 전 시각들 [{t, k}] — 한 번도 없는 판도 있어서 미리 알 수 없음
+            const x = Math.random(), n = !rxFakeOn ? 0 : x < .25 ? 0 : x < .7 ? 1 : 2, out = []; let t = 1600 + Math.random() * 1800;
+            for (let i = 0; i < n; i++) { let k; do { k = Math.floor(Math.random() * RX_FAKES.length); } while (out.length && out[0].k === k); out.push({ t: Math.round(t), k }); t += RX_FAKE_MS + 700 + Math.random() * 1500; }
+            return { list: out, end: n ? t : 0 };
         }
         const RX_POINTS = [100, 80, 60, 40];   // 1~4등, 그 뒤로는 RX_POINT_REST
         const RX_POINT_REST = 20;
@@ -4879,18 +4896,19 @@
             rx.round++;
             rx.phase = 'armed';
             rx.taps = {};
-            rx.last = null;
-            const delay = 2500 + Math.random() * 3000; // 2.5~5.5초 뒤 랜덤하게 불이 켜짐
-            rx.goAt = Date.now() + delay;
+            rx.last = null; rx.fake = -1;
+            const fk = rxMakeFakes(), delay = fk.end || 2500 + Math.random() * 3000; // 2.5~5.5초 뒤 랜덤하게 불이 켜짐 (속임수가 있으면 그 뒤에)
+            rx.goAt = Date.now() + delay; rx.fakes = fk.list.map(f => ({ at: rx.goAt - delay + f.t, k: f.k }));
+            fk.list.forEach(f => { rxLater(() => { if (rx && rx.phase === 'armed') { rx.fake = f.k; rxRenderHost(); } }, f.t); rxLater(() => { if (rx && rx.fake >= 0) { rx.fake = -1; rxRenderHost(); } }, f.t + RX_FAKE_MS); });
             broadcastCustomPayload(rxStatePayload());
             rxRenderHost();
-            rxLater(() => { if (!rx) return; rx.phase = 'go'; rxRenderHost(); rxBotTaps(); rxCheckAllTapped(); }, delay);
+            rxLater(() => { if (!rx) return; rx.fake = -1; rx.phase = 'go'; rxRenderHost(); rxBotTaps(); rxCheckAllTapped(); }, delay);
             rxLater(rxHostEndRound, delay + RX_WINDOW + RX_GRACE); // 인터넷이 느린 폰의 기록도 받을 수 있게 조금 더 기다림
         }
 
         function rxStatePayload() {
             if (!rx) return { type: 'RX', phase: 'wait', round: 0, total: rxRounds() };
-            if (rx.phase === 'armed' || rx.phase === 'go') return { type: 'RX', phase: 'armed', round: rx.round, total: rx.total, goAt: rx.goAt };
+            if (rx.phase === 'armed' || rx.phase === 'go') return { type: 'RX', phase: 'armed', round: rx.round, total: rx.total, goAt: rx.goAt, fakes: rx.fakes };
             if (rx.phase === 'result' && rx.last) return { type: 'RX', phase: 'result', round: rx.round, total: rx.total, results: rx.last, scores: rxScores() };
             return { type: 'RX', phase: 'wait', round: rx.round, total: rx.total };
         }
@@ -4905,11 +4923,11 @@
             return Object.entries(latestRoomData.players || {}).filter(([, p]) => p.isBot || p.connected !== false).map(([id]) => id);
         }
 
-        function rxRecordTap(pId, round, ms, early) {
+        function rxRecordTap(pId, round, ms, early, fake) {
             if (!rx || round !== rx.round || !(rx.phase === 'armed' || rx.phase === 'go') || rx.taps[pId]) return;
             if (!latestRoomData.players[pId]) return;
             if (!early && !(ms >= 0 && ms <= RX_WINDOW)) return;
-            rx.taps[pId] = early ? { early: true } : { ms: Math.round(ms) };
+            rx.taps[pId] = early ? { early: true, fake: !!fake } : { ms: Math.round(ms) };
             rxRenderHost();
             rxCheckAllTapped();
         }
@@ -4945,7 +4963,7 @@
                     results.push({ id, name: players[id].name, ms: t.ms, rank: i + 1, pts });
                 });
             Object.entries(rx.taps).filter(([id, t]) => t.early && players[id])
-                .forEach(([id]) => results.push({ id, name: players[id].name, early: true, pts: 0 }));
+                .forEach(([id, t]) => results.push({ id, name: players[id].name, early: true, fake: t.fake, pts: 0 }));
             Object.entries(players).filter(([id]) => !rx.taps[id])
                 .forEach(([id, p]) => results.push({ id, name: p.name, miss: true, pts: 0 }));
             Object.values(players).forEach(p => { p.progress = rx.round; });
@@ -4967,7 +4985,7 @@
         }
 
         function rxSetLight(el, bigEl, subEl, cls, big, sub) {
-            el.className = el.className.replace(/\brx-(wait|armed|go|early|tapped|result)\b/g, '').trim() + ' rx-' + cls;
+            el.className = el.className.replace(/\brx-(wait|armed|go|early|tapped|result|fake\d)\b/g, '').trim() + ' rx-' + cls;
             bigEl.innerHTML = big;
             subEl.innerHTML = sub || '';
         }
@@ -4987,8 +5005,10 @@
             const tapped = Object.keys(rx.taps).length;
             if (rx.phase === 'wait') {
                 rxSetLight(light, big, sub, 'wait', '곧 시작해요!', '초록불이 켜지면 폰 화면을 최대한 빨리 누르세요!<br><span style="opacity:.75">불 켜지기 전에 누르면 부정출발 (0점)</span>');
+            } else if (rx.phase === 'armed' && rx.fake >= 0) {
+                rxSetLight(light, big, sub, 'fake' + rx.fake, RX_FAKES[rx.fake].join(' '), '');
             } else if (rx.phase === 'armed') {
-                rxSetLight(light, big, sub, 'armed', '🔴 준비…', `초록불이 켜지면 누르세요!<br><span style="opacity:.7">부정출발 ${Object.values(rx.taps).filter(t => t.early).length}명</span>`);
+                rxSetLight(light, big, sub, 'armed', '🔴 준비…', `초록불이 켜지면 누르세요!<br><span style="opacity:.7">${rxFakeOn ? '다른 색에는 속지 마세요 😜 · ' : ''}부정출발 ${Object.values(rx.taps).filter(t => t.early).length}명</span>`);
             } else if (rx.phase === 'go') {
                 rxSetLight(light, big, sub, 'go', '지금 누르세요!', `${tapped} / ${ids.length}명 누름`);
             } else if (rx.phase === 'result') {
@@ -5006,7 +5026,7 @@
             if (rx.phase === 'result' && rx.last) {
                 title.textContent = `라운드 ${rx.round} 순위`;
                 list.innerHTML = rx.last.map(r => {
-                    if (r.early) return row(`⚠️ ${escapeHtml(r.name)}`, '<span class="text-amber-300">부정출발</span>', 'bg-amber-900/40 border border-amber-700/50');
+                    if (r.early) return row(`${r.fake ? '😜' : '⚠️'} ${escapeHtml(r.name)}`, `<span class="text-amber-300">${r.fake ? '속았어요!' : '부정출발'}</span>`, 'bg-amber-900/40 border border-amber-700/50');
                     if (r.miss) return row(`· ${escapeHtml(r.name)}`, '<span class="text-slate-500">안 누름</span>', 'bg-slate-800/60');
                     const medal = r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : `${r.rank}등`;
                     return row(`${medal} ${escapeHtml(r.name)}`, `<span class="text-slate-300 text-base">${r.ms}ms</span> <span class="text-emerald-400">+${r.pts}</span>`, r.rank === 1 ? 'bg-amber-500/25 border border-amber-400' : 'bg-slate-800');
@@ -5017,7 +5037,7 @@
                     const t = rx.taps[id];
                     const nm = escapeHtml(players[id].name);
                     if (!t) return row(`· ${nm}`, '<span class="text-slate-500">…</span>', 'bg-slate-800/60');
-                    if (t.early) return row(`⚠️ ${nm}`, '<span class="text-amber-300">부정출발</span>', 'bg-amber-900/40');
+                    if (t.early) return row(`${t.fake ? '😜' : '⚠️'} ${nm}`, `<span class="text-amber-300">${t.fake ? '속았어요!' : '부정출발'}</span>`, 'bg-amber-900/40');
                     return row(`✅ ${nm}`, '<span class="text-emerald-300">누름</span>', 'bg-emerald-900/40');
                 }).join('') || '<p class="text-slate-500 text-sm">참가자가 없어요</p>';
             } else {
@@ -5032,7 +5052,7 @@
         }
 
         // ---------- 참가자(폰) 쪽 ----------
-        const rxP = { active: false, offset: 0, bestRtt: Infinity, phase: 'wait', round: 0, total: 5, goLocal: 0, tapped: false, timer: null };
+        const rxP = { fx: [], fake: -1, active: false, offset: 0, bestRtt: Infinity, phase: 'wait', round: 0, total: 5, goLocal: 0, tapped: false, timer: null };
 
         function rxPlayerEnter() {
             clearTimeout(rxP.timer);
@@ -5045,7 +5065,7 @@
 
         function rxPlayerLeave() {
             if (typeof drawPlayerLeave === 'function') drawPlayerLeave();
-            clearTimeout(rxP.timer);
+            clearTimeout(rxP.timer); rxFakeOff();
             rxP.active = false;
         }
 
@@ -5079,19 +5099,27 @@
             document.getElementById('rx-p-round').textContent = rxP.round ? `⚡ 라운드 ${rxP.round} / ${rxP.total}` : '⚡ 반응속도';
         }
 
+        function rxFakeOff() { rxP.fx.forEach(clearTimeout); rxP.fx = []; rxP.fake = -1; }
+        const RX_ARMED = ['armed', '🔴 준비…', '초록불이 켜지면 누르세요!<br>먼저 누르면 부정출발!'];
         function rxPlayerMsg(msg) {
             if (!rxP.active) {
                 if (!(latestRoomData && latestRoomData.category === 'reaction' && latestRoomData.status === 'playing')) return;
                 rxPlayerEnter();
             }
-            clearTimeout(rxP.timer);
+            clearTimeout(rxP.timer); rxFakeOff();
             rxP.round = Number(msg.round) || 0;
             rxP.total = Number(msg.total) || rxRounds();
             if (msg.phase === 'armed') {
-                rxP.phase = 'armed';
+                rxP.phase = 'armed'; rxP.fxAt = 0;
                 rxP.tapped = false;
                 rxP.goLocal = Number(msg.goAt) - rxP.offset;
-                rxRenderPad('armed', '🔴 준비…', '초록불이 켜지면 누르세요!<br>먼저 누르면 부정출발!');
+                rxRenderPad(...RX_ARMED);
+                (msg.fakes || []).slice(0, 4).forEach(f => {
+                    const k = Number(f.k), t = Number(f.at) - rxP.offset - Date.now(); if (!RX_FAKES[k] || !(t > -RX_FAKE_MS)) return;
+                    const live = () => rxP.active && rxP.phase === 'armed' && !rxP.tapped;
+                    rxP.fx.push(setTimeout(() => { if (live()) { rxP.fake = k; rxRenderPad('fake' + k, RX_FAKES[k].join(' '), ''); } }, Math.max(0, t)));
+                    rxP.fx.push(setTimeout(() => { if (live()) { rxP.fake = -1; rxP.fxAt = Date.now(); rxRenderPad(...RX_ARMED); } }, t + RX_FAKE_MS));
+                });
                 rxP.timer = setTimeout(rxGoGreen, Math.max(0, rxP.goLocal - Date.now()));
             } else if (msg.phase === 'result') {
                 rxP.phase = 'result';
@@ -5101,7 +5129,7 @@
                 const mine = (msg.results || []).find(r => r.id === playerId);
                 const tail = rxP.round >= rxP.total ? '잠시 후 최종 결과!' : '다음 라운드를 기다려요…';
                 if (!mine || mine.miss) rxRenderPad('result', '못 눌렀어요 😢', `0점 · ${tail}`);
-                else if (mine.early) rxRenderPad('early', '부정출발! 😅', `이번 라운드 0점 · ${tail}`);
+                else if (mine.early) rxRenderPad('early', mine.fake ? '속았어요! 😜' : '부정출발! 😅', `이번 라운드 0점 · ${tail}`);
                 else {
                     const medal = mine.rank === 1 ? '🥇 1등!' : mine.rank === 2 ? '🥈 2등!' : mine.rank === 3 ? '🥉 3등!' : `${mine.rank}등`;
                     rxRenderPad('result', medal, `${mine.ms}ms · +${mine.pts}점<br>${tail}`);
@@ -5116,7 +5144,7 @@
 
         function rxGoGreen() {
             if (!rxP.active || rxP.phase !== 'armed') return;
-            rxP.phase = 'go';
+            rxFakeOff(); rxP.phase = 'go';
             rxRenderPad('go', '지금!', '누르세요!');
         }
 
@@ -5129,9 +5157,10 @@
             clearTimeout(rxP.timer);
             const send = (m) => { try { if (hostConn && hostConn.open) hostConn.send(Object.assign({ type: 'RX_TAP', round: rxP.round }, m)); } catch (err) {} };
             if (now < rxP.goLocal) {
+                const fooled = rxP.fake >= 0 || rxP.fxAt > now - 400; rxFakeOff();
                 rxP.phase = 'early';
-                send({ early: true });
-                rxRenderPad('early', '부정출발! 😅', '초록불이 켜진 다음에 눌러야 해요<br>이번 라운드는 0점');
+                send({ early: true, fake: fooled });
+                rxRenderPad('early', fooled ? '속았어요! 😜' : '부정출발! 😅', '초록불이 켜진 다음에 눌러야 해요<br>이번 라운드는 0점');
                 return;
             }
             const ms = Math.round(now - rxP.goLocal);
@@ -6578,7 +6607,7 @@
         bible: ['노아의 방주|방주|노아방주', '무지개', '십자가', '물고기', '다윗과 골리앗|골리앗|다윗골리앗', '사자', '뱀', '선악과|사과', '별', '양', '목자|목동', '왕관', '비둘기', '고래|큰물고기|요나', '지팡이', '십계명|돌판', '바벨탑', '홍해', '낙타', '당나귀|나귀', '구유|말구유', '촛불|초', '포도', '빵|떡', '천사', '기도|기도하는손', '성경책|성경', '교회', '종', '물 위를 걷는 예수님|물위를걷는예수님|물위를걸으심|물위를걷다', '오병이어|떡다섯개와물고기두마리', '아기 예수님|아기예수|아기예수님', '동방박사', '목수', '그물', '배|고깃배', '우물', '나무', '무덤|빈무덤', '어린양|어린 양', '방패', '칼', '나팔', '등불|등잔', '가시면류관', '열쇠', '사다리|야곱의사다리', '불기둥|불', '구름기둥|구름', '만나', '메추라기', '돌', '물맷돌|물매'],
         easy: ['사과', '바나나', '자동차|차', '비행기', '우산', '눈사람', '기린', '코끼리', '피자', '아이스크림', '시계', '안경', '자전거', '집', '해|태양', '달', '꽃', '축구공|공', '케이크|생일케이크', '선물|선물상자', '크리스마스트리|트리', '산타|산타클로스|산타할아버지', '로켓', '휴대폰|핸드폰|스마트폰|폰', '텔레비전|티비|tv', '피아노', '기타', '토끼', '고양이', '강아지|개', '거북이', '문어', '펭귄', '햄버거', '라면', '김밥', '수박', '딸기', '모자', '신발|운동화', '가방', '연필', '책', '의자', '컴퓨터', '버스', '기차', '배', '해바라기', '눈', '비', '번개', '산', '바다', '돼지', '닭', '소', '말', '공룡', '눈사람', '풍선', '왕', '로봇', '하트', '손', '치킨|통닭', '떡볶이', '아이스크림콘', '팽이']
     };
-    let drawCfg = { rounds: 8, time: 80, words: 'mix' };
+    let drawCfg = { rounds: 8, time: 80, words: 'mix', mode: 'guess' }; // mode: guess(한 명이 그리고 맞히기) | all(다 같이 그리고 투표)
     try { Object.assign(drawCfg, JSON.parse(localStorage.getItem('draw-cfg') || '{}')); } catch (e) {}
     // 진행자가 직접 적은 단어 ("단어" 또는 "단어|다른 정답"). 이 컴퓨터에만 저장되고 참가자 폰으로는 보내지 않음
     let drawMine = [];
@@ -6631,6 +6660,7 @@
     function drawRenderOpts() {
         const box = (id, key, opts) => { const el = document.getElementById(id); if (el) el.innerHTML = opts.map(([v, l]) => `<button type="button" class="dopt ${drawCfg[key] === v ? 'on' : ''}" onclick="drawSetCfg('${key}', ${typeof v === 'number' ? v : `'${v}'`})">${l}</button>`).join(''); };
         const ri = document.getElementById('draw-rounds-input'); if (ri) ri.value = drawCfg.rounds;
+        box('draw-opt-mode', 'mode', [['guess', '💬 한 명이 그리고 맞히기'], ['all', '🖍 다 같이 그리고 투표']]);
         box('draw-opt-rounds', 'rounds', [5, 8, 10, 15, 20].map(n => [n, String(n)]));
         box('draw-opt-time', 'time', [[60, '60초'], [80, '80초'], [100, '100초'], [120, '120초']]);
         box('draw-opt-words', 'words', [['bible', '✝️ 성경'], ['easy', '🍎 일반'], ['mix', '🔀 섞어서'], ['mine', `✏️ 내가 정하기${drawMine.length ? ` (${drawMine.length})` : ''}`]]);
@@ -6896,8 +6926,8 @@
     function drawPlayerFit() {
         if (!dp.active || D$('view-player-draw').classList.contains('hidden')) return;
         const board = D$('dp-board'), cv = D$('dp-canvas'), top = board.getBoundingClientRect().top;
-        const room = dIsDrawer() ? window.innerHeight - top - 170 : window.innerHeight * 0.42;
-        dFit(board, cv, board.parentElement.clientWidth, Math.max(180, room), dp.strokes);
+        const room = dIsDrawer() ? window.innerHeight - top - (document.body.classList.contains('da-phone') ? D$('dp-tools').offsetHeight + 84 : 170) : window.innerHeight * 0.42;
+        dFit(board, cv, board.parentElement.clientWidth - 24, Math.max(180, room), dp.strokes); // 24 = 카드 안쪽 여백
     }
     function dSendHost(m) { try { if (hostConn && hostConn.open) hostConn.send(m); } catch (e) {} }
     function dSendFull() { // 아직 안 보낸 점까지 모두 포함하므로 대기 목록은 비움
@@ -7038,7 +7068,7 @@
                     <div class="min-w-0">
                         <div class="text-xs font-black text-slate-400">그림 ${i + 1}</div>
                         <div class="text-xl font-black text-amber-300">${escapeHtml(g.word)}</div>
-                        <div class="text-sm text-slate-300">✏️ ${escapeHtml(g.drawer)} · ${g.winner ? `🎉 ${escapeHtml(g.winner)} 정답` : '😅 아무도 못 맞힘'}</div>
+                        <div class="text-sm text-slate-300">${g.all !== undefined ? (g.drawer ? `🏆 ${escapeHtml(g.drawer)} · ❤️ ${g.n}표 (${g.all}명이 그림)` : `${g.all}명이 그림 · 표 없음`) : ''}${g.all !== undefined ? '' : `✏️ ${escapeHtml(g.drawer)} · ${g.winner ? `🎉 ${escapeHtml(g.winner)} 정답` : '😅 아무도 못 맞힘'}`}</div>
                     </div>
                 </div>`).join('') || '<p class="text-sm text-slate-400">그린 그림이 없어요</p>';
         };
@@ -7276,7 +7306,7 @@
                 const ms = members(rd, ti).map(id => rd.players[id]);
                 let all = 0, done = 0, score = 0;
                 if (rd.category === 'bell' && rd.bell) { // 골든벨: 우리 팀이 버틴 문제 × 100점 + 남은 사람 1명에 10점
-                    all = Math.max(0, ...ms.map(p => p.score || 0)) / 100; const left = members(rd, ti).filter(id => rd.bell.alive.includes(id)).length; score = all ? all * 100 + left * 10 : 0;
+                    all = Math.max(0, ...members(rd, ti).map(id => (rd.players[id].score || 0) - ((rd.bell.bonus || {})[id] || 0))) / 100; const left = members(rd, ti).filter(id => rd.bell.alive.includes(id)).length; score = all ? all * 100 + left * 10 : 0;
                     return { ti, score, sum: score + tBase(rd, ti), all, done: all, left, total, members: ms.length };
                 }
                 if (liveTeamCat(rd.category)) {
@@ -7451,9 +7481,10 @@
         setInterval(fit, 1500);
     })();
     </script>
-    <script src="mini-games.js?v=mini5"></script>
+    <script src="mini-games.js?v=mini6"></script>
     <script src="my-quiz.js?v=my2"></script>
-    <script src="golden-bell.js?v=bell4"></script>
+    <script src="golden-bell.js?v=bell5"></script>
+    <script src="draw-all.js?v=all1"></script>
     <script>
     /* 점수판은 모아서 그리기: 여러 명이 동시에 답해도 0.9초에 한 번만, 보이는 내용이 그대로면 안 그림 */
     (function () {
