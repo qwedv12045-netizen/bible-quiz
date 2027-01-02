@@ -4,26 +4,27 @@
 // 상태는 latestRoomData.bell = { alive:[id], at:{id: 탈락한 문제 번호}, late:{id:1}, miss:{id:1}, mode:'play'|'revive', start, res, win }
 (function () {
     const $ = id => document.getElementById(id), esc = t => escapeHtml(t), on = () => selectedCategory === 'bell';
-    const SRC = { king: '🏆 바이블 킹', bible: '✝️ 성경 구절 OX', mine: '✏️ 내 문제' };
-    let src = { king: true, bible: false, mine: false };
+    const SRC = { bible: '✝️ 성경 구절 OX', mine: '✏️ 내 문제' };
+    let src = { bible: true, mine: false }, lv = 'all'; // lv: 난이도 all | easy | medium | hard (성경 구절 OX만)
     try { const v = JSON.parse(localStorage.getItem('bell-src') || 'null'); if (v) Object.keys(src).forEach(k => { src[k] = !!v[k]; }); } catch (e) {}
-    if (!Object.values(src).some(Boolean)) src.king = true;
+    if (!Object.values(src).some(Boolean)) src.bible = true;
+    try { const d = localStorage.getItem('bell-lv'); if (MIX_DIFFS.some(x => x[0] === d)) lv = d; } catch (e) {}
     const B = () => (latestRoomData && latestRoomData.category === 'bell' && latestRoomData.bell) || null;
     window.bellOn = () => !!B();
 
     // ---------- 문제 ----------
     const conv = {
-        king: () => ((QUESTION_BANK.king || {}).easy || []).map(q => Object.assign({ mine: 1, kind: q.kind, text: q.text, explanation: `${q.reference} · ${q.explanation}`, sk: questionKey(q) }, q.kind === 'mc' ? { choices: q.choices, answer: q.answer } : { isBible: q.isBible })),
-        bible: () => ['easy', 'medium', 'hard'].flatMap(d => (QUESTION_BANK.bible || {})[d] || []).map(q => ({ mine: 1, kind: 'ox', text: `“${q.text}”\n진짜 성경 구절일까요?`, isBible: q.isBible, explanation: [q.reference, q.explanation].filter(Boolean).join(' · '), sk: questionKey(q) })),
+        bible: () => (lv === 'all' ? ['easy', 'medium', 'hard'] : [lv]).flatMap(d => (QUESTION_BANK.bible || {})[d] || []).map(q => ({ mine: 1, kind: 'ox', text: `“${q.text}”\n진짜 성경 구절일까요?`, isBible: q.isBible, explanation: [q.reference, q.explanation].filter(Boolean).join(' · '), sk: questionKey(q) })),
         mine: () => myReady()
     };
     const pool = k => conv[k]();
     window.bellPool = () => Object.keys(SRC).filter(k => src[k]).flatMap(pool);
     window.pickBellQuestions = function () {
         const all = window.bellPool(), got = pickFreshQuestions(all, qCountFor('bell'));
-        return src.mine && !src.king && !src.bible && __my.data.order ? all.filter(q => got.includes(q)) : got; // 내 문제만이면 적은 순서 지키기
+        return src.mine && !src.bible && __my.data.order ? all.filter(q => got.includes(q)) : got; // 내 문제만이면 적은 순서 지키기
     };
-    window.bellLabel = () => Object.keys(SRC).filter(k => src[k]).map(k => SRC[k].replace(/^\S+ /, '')).join(' + ');
+    window.bellLabel = () => Object.keys(SRC).filter(k => src[k]).map(k => SRC[k].replace(/^\S+ /, '') + (k === 'bible' && lv !== 'all' ? `(${MIX_DIFFS.find(x => x[0] === lv)[1].replace(/^\S+ /, '')})` : '')).join(' + ');
+    window.bellLevel = function (d) { lv = d; try { localStorage.setItem('bell-lv', d); } catch (e) {} updateStartButtonText(); };
     window.bellSrc = function (k) {
         if (k === 'mine' && !src.mine && !myReady().length) { showToast('아직 만든 문제가 없어요. 문제를 먼저 적어 주세요!'); myOpen(); return; }
         src[k] = !src[k]; if (!Object.values(src).some(Boolean)) { src[k] = true; showToast('문제 종류를 하나는 골라야 해요.'); }
@@ -33,8 +34,9 @@
     window.renderBellRow = function () {
         const el = $('bell-row'); if (!el) return;
         const show = currentRole === 'host' && on(); el.classList.toggle('hidden', !show); if (!show) return;
-        el.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><span class="text-sm font-black text-amber-400">2. 어떤 문제로 할까요? <span class="text-xs font-medium text-slate-400">여러 개를 섞어도 돼요</span></span>
-            <span class="flex flex-wrap gap-1.5">${Object.entries(SRC).map(([k, t]) => `<button type="button" class="dopt text-sm ${src[k] ? 'on' : ''}" onclick="bellSrc('${k}')">${src[k] ? '✓ ' : ''}${t} (${pool(k).length})</button>`).join('')}</span></div>
+        el.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><span class="text-sm font-black text-amber-400">2. 문제 고르기</span>
+            <span class="flex flex-wrap gap-1.5">${Object.entries(SRC).map(([k, t]) => `<button type="button" class="dopt text-sm ${src[k] ? 'on' : ''}" onclick="bellSrc('${k}')">${src[k] ? '✓ ' : ''}${t} (${pool(k).length})</button>`).join('')}</span>
+            <span id="bell-lv" class="flex flex-wrap items-center gap-1.5"><span class="text-sm font-black text-emerald-300">난이도</span>${src.bible ? MIX_DIFFS.map(([d, t]) => `<button type="button" class="dopt text-sm ${lv === d ? 'on' : ''}" onclick="bellLevel('${d}')">${t}</button>`).join('') : '<span class="text-xs font-bold text-slate-400">내 문제는 난이도가 없어요</span>'}</span></div>
             <p class="text-xs font-bold text-slate-300 break-keep">🔔 틀리면 탈락! 모두 틀리면 모두 생존. 정답이 나온 뒤 <b class="text-violet-300">💫 패자부활전</b>을 누르면 탈락한 친구들이 다시 도전해요. 👥 팀전은 <b class="text-amber-300">끝까지 남은 팀</b>이 우승!</p>`;
     };
 
