@@ -2719,7 +2719,7 @@
         // - 폰이 데이터망이든 와이파이든, 서로 다른 네트워크여도 연결됩니다.
         // - 기존 PeerJS와 같은 모양(Peer / connect / on / send)으로 만들어 아래 앱 코드를 그대로 씁니다.
         // ==========================================
-        const QUIZ_VER = '2027-01-mqtt-54-belllv';
+        const QUIZ_VER = '2027-01-mqtt-55-belllife';
         const MQ_NS = 'biblequiz-9c1f/';
         const BROKERS = (window.QUIZ_BROKERS && window.QUIZ_BROKERS.length) ? window.QUIZ_BROKERS : [
             'wss://broker.emqx.io:8084/mqtt',
@@ -4217,7 +4217,7 @@
             if (catKey === 'mix') return count ? `${count}문제 · 각자 폰에서 자기 속도로 · 맞히면 ${cfg.points}점 (답은 한 번만)` : '아래에서 문제를 담아 주세요';
             if (catKey === 'king') return `${count}문제 (OX ${kingCounts.ox} · 객관식 ${kingCounts.mc}) · ${kingTimeLimit() ? `문제당 ${kingTimeLimit()}초` : '시간 제한 없음'} · 문제당 ${cfg.points}점`;
             if (isChatCategory(catKey)) { const t = liveTimeFor(catKey, diffKey); return `${count}문제 · ${t ? `문제당 ${t}초` : '시간 제한 없음'} · ${liveMode === 'first' ? `선착순 ${cfg.points}점` : `빨리 맞힐수록 높은 점수 (최고 ${cfg.points}점)`}`; }
-            if (catKey === 'bell') return `최대 ${count}문제 · 문제당 ${liveTimeFor('bell')}초 · 틀리면 탈락`;
+            if (catKey === 'bell') return `최대 ${count}문제 · 문제당 ${liveTimeFor('bell')}초 · ${bellRule()}`;
             if (catKey === 'mine') { const t = liveTimeFor('mine'); return count ? `${count}문제 · ${t ? `문제당 ${t}초` : '시간 제한 없음'} · ${cfg.points}점` : '아래에서 문제를 만들어 주세요'; }
             if (catKey === 'bible') return `${count}문제 · TV에 문제가 나와요 · ${cfg.timeLimit ? `${cfg.timeLimit}초` : '모두 답하면 정답 공개'} · ${cfg.points}점`;
             const time = cfg.timeLimit > 0 ? `문제당 ${cfg.timeLimit}초` : '제한시간 없음';
@@ -4512,7 +4512,7 @@
                 });
             });
             mixPool().forEach(q => add('m' + (q.text || '') + (q.title || '')));
-            add('live6'); // 다 같이 한 문제씩 푸는 방식이 없는 화면, // 미니게임이 없는 예전 화면은 새로고침하고 들어오게
+            add('live7'); // 다 같이 한 문제씩 푸는 방식이 없는 화면, // 미니게임이 없는 예전 화면은 새로고침하고 들어오게
             quizDataSigCache = 'd' + h.toString(36) + '-' + mixPool().length;
             return quizDataSigCache;
         }
@@ -7453,7 +7453,7 @@
     </script>
     <script src="mini-games.js?v=mini5"></script>
     <script src="my-quiz.js?v=my2"></script>
-    <script src="golden-bell.js?v=bell3"></script>
+    <script src="golden-bell.js?v=bell4"></script>
     <script>
     /* 점수판은 모아서 그리기: 여러 명이 동시에 답해도 0.9초에 한 번만, 보이는 내용이 그대로면 안 그림 */
     (function () {
